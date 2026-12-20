@@ -1,0 +1,19 @@
+"""The literal scan's allowlist: one file, one reason per entry, no inline waivers.
+
+``ALLOWED_VALUES`` are allowed anywhere. ``ALLOWED_SITES`` are allowed only in the named file
+(path relative to ``services/api``). A site entry that no longer matches a literal fails
+``tests/test_scan.py::test_no_allowed_site_is_stale``. Add an entry only for a number that is
+not a rule; a rule belongs in ``cotraining.settings``.
+"""
+
+from __future__ import annotations
+
+ALLOWED_VALUES: dict[int | float, str] = {
+    0: "zero and identity",
+    1: "unit step and identity",
+    -1: "last index",
+}
+
+ALLOWED_SITES: dict[tuple[str, int | float], str] = {
+    ("cotraining/http/openapi.py", 2): "JSON indent width of the schema dump, not a rule",
+}

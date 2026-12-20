@@ -1,0 +1,126 @@
+"""The one typed settings object: every config key of BRIEF, SPEC 6A and TECH-SPEC section 5.
+
+This module is the only place a numeric rule may be written as a literal (AC-X1). Domain code
+receives a ``Settings`` instance as an argument; ``tools/scan.py`` fails the check when one of
+these defaults appears as a literal anywhere else under ``cotraining/``.
+
+W0 settings are code defaults only: no environment override exists until a slice needs one.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import enum
+from dataclasses import dataclass, field
+
+
+class Weekday(enum.Enum):
+    """A day of the week by name, so no weekday index joins the literal-scan set."""
+
+    MONDAY = "monday"
+    TUESDAY = "tuesday"
+    WEDNESDAY = "wednesday"
+    THURSDAY = "thursday"
+    FRIDAY = "friday"
+    SATURDAY = "saturday"
+    SUNDAY = "sunday"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlanLock:
+    """A weekly instant in the pact's own timezone."""
+
+    weekday: Weekday
+    hour: int
+    minute: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class IntRange:
+    """An inclusive integer range."""
+
+    min: int
+    max: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Settings:
+    """All domain numbers in one frozen object."""
+
+    # --- BRIEF: Config defaults (BRIEF:288-302); video_max_seconds is retired (SPEC:362) ---
+    plan_lock: PlanLock = field(
+        default_factory=lambda: PlanLock(weekday=Weekday.SUNDAY, hour=20, minute=0)
+    )  # BRIEF:290 Sunday 20:00 pact time
+    weekly_target_range: IntRange = field(
+        default_factory=lambda: IntRange(min=1, max=6)
+    )  # BRIEF:291
+    upload_max_mb: int = 50  # BRIEF:293, capped by snap_max_mb for snaps (SPEC:362)
+    verify_timeout_hours: int = 24  # BRIEF:294
+    rescue_window_hours: int = 24  # BRIEF:295
+    rescues_per_week: int = 1  # BRIEF:296
+    reschedules_per_user_per_week: int = 1  # BRIEF:297
+    pause_max_days: int = 14  # BRIEF:298
+    nudges_per_day: int = 3  # BRIEF:299
+    callout_after_minutes: int = 60  # BRIEF:300
+    media_retention_days: int = 90  # BRIEF:301
+    reliability_window_weeks: int = 8  # BRIEF:302
+
+    # --- SPEC 6A: Config defaults (SPEC:345-360) ---
+    snaps_per_session_min: int = 2  # SPEC:347
+    snaps_per_session_max: int = 3  # SPEC:347
+    snap_window_seconds: int = 120  # SPEC:348 background prompt window
+    snap_edge_margin_minutes: int = 5  # SPEC:349
+    snap_min_gap_minutes: int = 5  # SPEC:350
+    snap_trigger_tolerance_seconds: int = 15  # SPEC:351
+    dual_capture_max_gap_ms: int = 1500  # SPEC:352 sequential fallback
+    snap_max_mb: int = 8  # SPEC:353
+    session_min_minutes: int = 15  # SPEC:354
+    session_max_hours: int = 4  # SPEC:355
+    session_grace_minutes: int = 15  # SPEC:356 auto-end after the intended length
+    live_snap_target_seconds: int = 10  # SPEC:357
+    chat_message_max_chars: int = 500  # SPEC:358
+    streak_risk_hours: int = 24  # SPEC:359
+    streak_milestones: tuple[int, ...] = (2, 4, 8, 12, 26, 52)  # SPEC:360 weeks
+
+    # --- TECH-SPEC section 5 (TECH-SPEC:118-130) ---
+    moment_wake_lead_seconds: int = 90  # TECH:120 job start latency budget (ADR-01)
+    foreground_ack_seconds: int = 5  # TECH:121
+    snap_upload_grace_seconds: int = 60  # TECH:122
+    upload_sas_minutes: int = 5  # TECH:123
+    read_sas_minutes: int = 5  # TECH:124
+    magic_link_minutes: int = 15  # TECH:125
+    snap_max_pixels: int = 4_000_000  # TECH:126 decode cap (T11)
+    snap_display_px: int = 1600  # TECH:127
+    snap_thumb_px: int = 320  # TECH:127
+    ws_heartbeat_seconds: int = 25  # TECH:128
+    ws_max_connections_per_user: int = 3  # TECH:129 (T11)
+    uploads_lifecycle_days: int = 1  # TECH:130 quarantine container
+
+    # --- Operational (W0): not a spec key; see docs/DECISIONS.md W0 decision 5 ---
+    job_heartbeat_seconds: int = 5  # idle workers' heartbeat interval
+
+
+DEFAULTS = Settings()
+
+
+def _numbers(value: object) -> set[int | float]:
+    if isinstance(value, bool):
+        return set()
+    if isinstance(value, int | float):
+        return {value}
+    if isinstance(value, tuple | list):
+        out: set[int | float] = set()
+        for item in value:
+            out |= _numbers(item)
+        return out
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        out = set()
+        for f in dataclasses.fields(value):
+            out |= _numbers(getattr(value, f.name))
+        return out
+    return set()
+
+
+def settings_default_values() -> frozenset[int | float]:
+    """Every number in the default settings, flattened; the literal scan's reference set."""
+    return frozenset(_numbers(DEFAULTS))

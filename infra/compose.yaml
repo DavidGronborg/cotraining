@@ -1,0 +1,85 @@
+# CoTraining local environment (AC-0.1): api, tick, moment, media, postgres 16 and azurite.
+#   docker compose -f infra/compose.yaml up -d --build --wait
+#   curl -fsS http://localhost:4710/health
+#   docker compose -f infra/compose.yaml down -v
+#
+# Host ports (all on 127.0.0.1, clear of AgentFabrikken's 4000, 4900-4901 and 4930 block):
+#   api 4710, postgres 4711, azurite blob 4712, queue 4713, table 4714.
+#
+# Synthetic and local only. The one credential below is a dev-only placeholder, not a secret.
+# No storage account key and no connection string is written anywhere: W0 services need no storage.
+# The workers are idle heartbeat loops in W0 (no queue consumed, D6).
+
+name: cotraining
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: services/worker/Dockerfile
+  image: cotraining:dev
+  restart: "no"
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 10
+  start_period: 10s
+
+x-worker-health: &worker-health
+  <<: *health
+  test: ["CMD", "python", "-m", "cotraining.jobs.heartbeat", "--check", "--path", "/tmp/heartbeat", "--max-age", "30"]
+
+services:
+  api:
+    <<: *app
+    command: ["api"]
+    ports:
+      - "127.0.0.1:4710:8000"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+
+  tick:
+    <<: *app
+    command: ["tick"]
+    healthcheck: *worker-health
+
+  moment:
+    <<: *app
+    command: ["moment"]
+    healthcheck: *worker-health
+
+  media:
+    <<: *app
+    command: ["media"]
+    healthcheck: *worker-health
+
+  postgres:
+    image: postgres:16.16
+    environment:
+      POSTGRES_USER: cotraining
+      # Local development placeholder, NOT a secret: it guards nothing outside this machine's
+      # loopback-bound container. Hosted credentials come from Container Apps secrets (W1+).
+      POSTGRES_PASSWORD: dev-only-not-a-secret
+      POSTGRES_DB: cotraining
+    ports:
+      - "127.0.0.1:4711:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-U", "cotraining", "-d", "cotraining"]
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: ["azurite", "-l", "/data", "--blobHost", "0.0.0.0", "--queueHost", "0.0.0.0", "--tableHost", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:4712:10000"
+      - "127.0.0.1:4713:10001"
+      - "127.0.0.1:4714:10002"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "nc", "-z", "127.0.0.1", "10000"]
+
+volumes:
+  pgdata:

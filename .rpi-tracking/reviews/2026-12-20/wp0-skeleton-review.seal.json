@@ -1,0 +1,437 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp0-skeleton",
+  "run": "wf-wave-wp0-skeleton",
+  "label": "review:wp0-skeleton",
+  "sealedAt": "2026-12-20T20:50:37.425Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-20/wp0-skeleton-review.md",
+    "sha256": "c92c4b87456113544c480f37f56d845dd4fd3c508b57127411538b14dcd4907b"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "d1a69040164f1691ab68be776f874fa86116020e"
+  },
+  "head": "d1a69040164f1691ab68be776f874fa86116020e",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "5bb57e1e97354cf1b4b8b552a5b3ad15f351bb6525b75607a2b6ce8dffd5a9c8",
+  "files": [
+    {
+      "status": "A",
+      "path": ".dockerignore",
+      "sha256": "8cb77bad2cd0e873c0eaeea6c4465f038e3a9ce0cbc121cc2e6e9275c462be3f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": ".editorconfig",
+      "sha256": "85bccbd23a9070becfe1dc0dbb9ad7305fb2bb98f92f54cb9856d7d6eca4ebfe",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": ".gitattributes",
+      "sha256": "be53271f536f849171fc1ddb1dab13a43c79f5083f8bb892bde86d2124b1ae95",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": ".gitignore",
+      "sha256": "9f665554ea707853ad1ee0979cfcf42353b004f866214fadee2ac3200094281e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "CLAUDE.md",
+      "sha256": "61ca20dffa9aead753141b5cb7f0e037dab4af178128c51e545aa8be5fd8b949",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "infra/compose.yaml",
+      "sha256": "374048208fe7a06e9ceb64e0d97b070d2dd2366d30f3b05e86a12118617a50c3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "package-lock.json",
+      "sha256": "d1dd58e04514672e71e092f080c6e2d1ef8ae75019e9c950b7419e6b4896bdcc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "package.json",
+      "sha256": "6f0b59aad26d18c1d51164127a703bc9344813f8180094ae6ecc3c15d0712743",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "4b944703db7087fc2804ac3886a992ca3f4243c0875a48b4d92377f344036ce9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/package.json",
+      "sha256": "e869dd152e986fedc53696581a02dbf10a0a052c214fdd9686bff053e253d76b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/scripts/check-stale.mjs",
+      "sha256": "884b3795e89bd8a8cbc4b8b7431990d6dcdb6e37d30e36a9c08e07372dff0e01",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/scripts/generate.mjs",
+      "sha256": "e85b573d4a56a10466ef9ac3366ea2e6c1bc34b20cf191d94c907f9891eacead",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/src/index.ts",
+      "sha256": "628aca8592cf70da4424053cf8074b4c78efabb1b6157f922bcf12d1d286196b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "2527dbadb1ae4f8ff6ba61760cb1f2a659d0fc82cc1ce55af430baa91ba78bca",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "packages/contracts/tsconfig.json",
+      "sha256": "6e8aa5ca0effc0b6edd707e566de33fa8d6d798eb5cc39aa5dd9db3d7f8ca3c0",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/check.mjs",
+      "sha256": "30b056305ef1be5d779aa242d59d05bd069e9b1952770a38a6eff644bd2f61ad",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/.python-version",
+      "sha256": "7b55f8e67b5623c4bef3fa691288da9437d79d3aba156de48d481db32ac7d16d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/__init__.py",
+      "sha256": "36b0c19018227d5e58f4c8accdf561597cf1e387ccf497255b7ad463959655b3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/__init__.py",
+      "sha256": "d9a2ffd6e865ff2f354f50bf35d39636867b5071ee5c3fe5ac2d43e5bbf37ead",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "5182f509d44a1a866dc95fbd52c31583cf1e06225a4efc7214b34bd428aa8c30",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/__init__.py",
+      "sha256": "21da0f3608f4702500ef5367a2ba2b97030229ed69efd4a6b34629c6f57ca78f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/snap_window.py",
+      "sha256": "606ab45fd573a4cd69099dca38aef25b592404412a67008598c486492bff6b29",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/entrypoints.py",
+      "sha256": "f43b10015f8939d5f8cfaf7699a52710cd857bba1cefebdeb815b9b4f52623f9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "1a49cd4a85ac088c959cf8cbefd22dc4f873b7bb657ebe8395dd0f03c6c344b3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/openapi.py",
+      "sha256": "a2900ed9be917d73d30700a878bcd7e1b6755bbd60f2b73fc7f29f0a82d80211",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/jobs/__init__.py",
+      "sha256": "3b065e3bf5e12499fda5f059c3275929a2c0bdf2daa7e18420aab24acee2443e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/jobs/heartbeat.py",
+      "sha256": "85756114fcaf930c7d2f0ef837d9bb456c814686f88750a8afa4d4c07699a68f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/jobs/media.py",
+      "sha256": "dfab13b98c5e48bcdbbae21f8b96f346009718b1d58fcf87f27238d360137e3a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/jobs/moment.py",
+      "sha256": "3ab79dabfe947eb440122254e3b69ea2108c66aaed9516e1e828b155de3e0e0c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "d86a501aa2c637da95bbdcc17e15cbf8e209f44e3687099ebcca5723a17f92a9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/py.typed",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "a7281f04382a5389779f38f9b99aed8aec53089f4d785a98c285aeeec1c9a519",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/pyproject.toml",
+      "sha256": "5cc2c99bbe833ac7c21c630c162afdaa557bd4b927f167c2f08756de5f137911",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_snap_window.py",
+      "sha256": "9ca0c505b042e4c02bc2a2a78bb45cfa2e842557d6e421623e2b53bbd4a88650",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "662d76ef81642d9c6a4a8b1011b0cf0ef790abdac6383a80833b58dc8899f07b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_entrypoints.py",
+      "sha256": "814d7abae642e87b89f1da898015261441988167130af09735a43ac6c72375bf",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_health.py",
+      "sha256": "54b6e8a3c9dc8a811fb51d7ce13d52ec9c28eafca290e51834a3f99fd0f0ac31",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_heartbeat.py",
+      "sha256": "daaea44975f59bb5a84c178c11f866ad5b63bb16f8d9bc630de4db512657b858",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_layout.py",
+      "sha256": "49df950969f7be80ea7ecdefc074683a432bc84531354cff31e27ba7aecb041b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_openapi.py",
+      "sha256": "2f2435198e3960e1ac470b4d0a6ff80d558087990fb42e3d8d765e7ef28fbb2b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_scan.py",
+      "sha256": "7c696a4d80ac87f8ef46479396a392d5c767342a268916407e077e16e4cd0592",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "afa9a29ffd7ff22cf3b809b482a166b7ac996417a27720f21af5178b19483139",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tools/__init__.py",
+      "sha256": "a234d5cfb570608225f67ce6dfb9489409ead52d06bf5a69c93fc30791a544a9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tools/scan.py",
+      "sha256": "b869eac3be6a506bf97fe933f8315def724b60ee0649667e7973358bef6d535a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tools/scan_allowlist.py",
+      "sha256": "7c5eed1ea1d08fe960e1a274582fe84a4c04f9e3931c8f403c558e7070694b00",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/uv.lock",
+      "sha256": "a10c1c9d41c5b0592eeb5437c61d453b2aa99303d8c2934c627927311a2f91dd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/worker/Dockerfile",
+      "sha256": "3816bc8265cf3eb0176b558863819c5cc216ad3cfc57b8e057851e588ad73859",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-20/wp0-skeleton-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-20/wp0-skeleton.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-20/wp0-skeleton-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-20/wp0-skeleton-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-20/wp0-skeleton-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": "AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "apps/web/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/adr/0001-moment-scheduler.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/adr/0002-realtime-websocket.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/adr/0003-live-snap-processing.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/adr/0004-dual-capture-module.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/adr/0005-erasure-append-only.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "e2e/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "infra/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "packages/contracts/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "services/worker/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
