@@ -16,8 +16,8 @@ param imageTag = readEnvironmentVariable('CT_IMAGE_TAG', 'tag-not-set')
 param pgAdminLogin = 'ctadmin'
 param pgAdminPassword = readEnvironmentVariable('PG_ADMIN_PASSWORD', '')
 
-// Placeholder: David sets this to the first deploy date + 90 days before deploying (HOSTING.md, docs/DEPLOY.md step 5).
-param decommissionDate = '2099-01-01'
+// First deploy (2026-12-21) + 90 days, set when David chose to host now (docs/DEPLOY.md step 5).
+param decommissionDate = '2027-03-21'
 
 // W2 (wp2-event-store-roles) adds the Key Vault secret names here once David has created them in the vault.
 param keyVaultSecretNames = []

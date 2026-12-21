@@ -1,0 +1,145 @@
+# David's hand steps 1 to 3 of docs/DEPLOY.md as one script: the GitHub repository, rg-cotraining, the
+# deploy identity (OIDC) with its two role assignments, and the GitHub environment, variables and secret.
+# Run it yourself, in your own PowerShell, signed in with `az login` and `gh auth login`. No agent runs it:
+# every step creates something on your accounts.
+#
+#   pwsh -File scripts/hosting-setup.ps1 -Owner DavidGronborg
+#
+# It is safe to run twice: each step reuses what already exists. It stops before anything is created
+# when the role definition ids written in infra/main.bicep differ from Azure's, or when the subscription
+# is not AgentFabrikken-Central. The PostgreSQL admin password is generated here, piped into the GitHub
+# secret and printed or written nowhere else. Nothing is deployed: the image and deploy workflows are the next steps,
+# which the script prints at the end.
+
+#Requires -Version 7.0
+
+param(
+  [Parameter(Mandatory = $true)][string]$Owner,
+  [string]$Repo = 'cotraining',
+  [string]$Subscription = 'AgentFabrikken-Central',
+  [string]$ResourceGroup = 'rg-cotraining',
+  [string]$Location = 'swedencentral'
+)
+
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+$Full = "$Owner/$Repo"
+$AppName = 'gh-cotraining-deploy'
+
+function Step($text) { Write-Host "`n== $text" -ForegroundColor Cyan }
+function Az { $out = & az @args; if ($LASTEXITCODE -ne 0) { throw "az $($args -join ' ') failed" }; $out }
+function Gh { $out = & gh @args; if ($LASTEXITCODE -ne 0) { throw "gh $($args -join ' ') failed" }; $out }
+
+Step 'Subscription'
+Az account set --subscription $Subscription | Out-Null
+$sub = Az account show --query '{id:id, tenant:tenantId, name:name}' -o json | ConvertFrom-Json
+if ($sub.name -ne 'AgentFabrikken-Central') { throw "Signed in to '$($sub.name)', not AgentFabrikken-Central. Stopping." }
+Write-Host "$($sub.name) ($($sub.id))"
+
+Step 'Role definition ids in infra/main.bicep'
+$bicep = Get-Content (Join-Path $Root 'infra/main.bicep') -Raw
+$roles = [ordered]@{
+  'Storage Blob Data Contributor'  = 'roleStorageBlobDataContributor'
+  'Storage Queue Data Contributor' = 'roleStorageQueueDataContributor'
+  'Key Vault Secrets User'         = 'roleKeyVaultSecretsUser'
+}
+$roleIds = @()
+foreach ($name in $roles.Keys) {
+  $actual = (Az role definition list --name $name --query '[0].name' -o tsv).Trim()
+  $m = [regex]::Match($bicep, "var $($roles[$name]) = '([0-9a-f-]+)'")
+  if (-not $m.Success) { throw "infra/main.bicep has no var $($roles[$name])." }
+  if ($m.Groups[1].Value -ne $actual) {
+    throw "$name is $actual in Azure but $($m.Groups[1].Value) in infra/main.bicep. Fix the template first; nothing was created."
+  }
+  Write-Host "ok  $name $actual"
+  $roleIds += $actual
+}
+
+Step "GitHub repository $Full (private)"
+if ((git -C $Root remote) -contains 'origin') {
+  Write-Host "origin is already $(git -C $Root remote get-url origin)"
+} else {
+  Gh repo create $Full --private --source $Root --remote origin --push | Out-Null
+  Write-Host "created and pushed main"
+}
+
+Step "Resource group $ResourceGroup"
+$decommission = (Get-Date).AddDays(90).ToString('yyyy-MM-dd')
+Az group create --name $ResourceGroup --location $Location --tags `
+  af-project=cotraining af-env=demo af-billed-to=dsg-it "af-decommission=$decommission" -o none
+$scope = "/subscriptions/$($sub.id)/resourceGroups/$ResourceGroup"
+Write-Host "$scope (af-decommission $decommission)"
+
+Step "Deploy identity $AppName (OIDC, no client secret)"
+$appId = (Az ad app list --display-name $AppName --query '[0].appId' -o tsv)
+if (-not $appId) { $appId = (Az ad app create --display-name $AppName --query appId -o tsv) }
+$appId = $appId.Trim()
+$spId = (Az ad sp list --filter "appId eq '$appId'" --query '[0].id' -o tsv)
+if (-not $spId) { $spId = (Az ad sp create --id $appId --query id -o tsv) }
+$spId = $spId.Trim()
+$subject = "repo:${Full}:environment:hosted"
+$existing = Az ad app federated-credential list --id $appId --query "[?subject=='$subject'] | length(@)" -o tsv
+if ($existing.Trim() -eq '0') {
+  $cred = New-TemporaryFile
+  @{ name = 'github-hosted'; issuer = 'https://token.actions.githubusercontent.com'; subject = $subject; audiences = @('api://AzureADTokenExchange') } |
+    ConvertTo-Json | Set-Content $cred
+  Az ad app federated-credential create --id $appId --parameters "@$cred" -o none
+  Remove-Item $cred
+}
+Write-Host "app $appId, federated subject $subject"
+
+Step 'Role assignments, scoped to the resource group only'
+function Assigned($role) {
+  (Az role assignment list --assignee $spId --role $role --scope $scope --query 'length(@)' -o tsv).Trim() -ne '0'
+}
+if (-not (Assigned 'Contributor')) {
+  Az role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
+    --role Contributor --scope $scope -o none
+}
+# Role Based Access Control Administrator, allowed to assign or remove only the template's three roles.
+$guids = $roleIds -join ', '
+$condition = "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR " +
+  "(@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$guids})) AND " +
+  "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR " +
+  "(@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$guids}))"
+if (-not (Assigned 'Role Based Access Control Administrator')) {
+  Az role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
+    --role 'Role Based Access Control Administrator' --scope $scope `
+    --condition $condition --condition-version 2.0 -o none
+}
+Write-Host 'Contributor + constrained RBAC Administrator'
+
+Step 'GitHub environment, variables and secret'
+Gh api -X PUT "repos/$Full/environments/hosted" --silent
+Gh variable set AZURE_CLIENT_ID --body $appId -R $Full
+Gh variable set AZURE_TENANT_ID --body $sub.tenant -R $Full
+Gh variable set AZURE_SUBSCRIPTION_ID --body $sub.id -R $Full
+Gh variable set AZURE_RESOURCE_GROUP --body $ResourceGroup -R $Full
+$secretSet = (Gh secret list -R $Full --json name --jq '.[].name') -contains 'PG_ADMIN_PASSWORD'
+if ($secretSet) {
+  Write-Host 'PG_ADMIN_PASSWORD already set; left as it is'
+} else {
+  # Upper, lower and digits, each guaranteed: meets PostgreSQL's three-of-four rule with no shell-special character.
+  $sets = 'ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789'
+  $all = -join $sets
+  $chars = foreach ($i in 1..32) { $all[[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($all.Length)] }
+  foreach ($k in 0..2) { $chars[$k] = $sets[$k][[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($sets[$k].Length)] }
+  $pw = -join $chars
+  gh secret set PG_ADMIN_PASSWORD -R $Full --body $pw | Out-Null
+  $ok = $LASTEXITCODE -eq 0
+  Remove-Variable pw, chars
+  if (-not $ok) { throw 'gh secret set failed' }
+  Write-Host 'PG_ADMIN_PASSWORD generated and stored in GitHub only'
+}
+
+Step 'Next, by hand'
+Write-Host @"
+1. Budget alert: in the portal, $ResourceGroup > Budgets, 200 DKK a month.
+2. Image:   gh workflow run image -R $Full ; then gh run watch -R $Full
+            The run summary names the tag. Make the package public once:
+            https://github.com/users/$Owner/packages/container/cotraining-api/settings
+3. What-if: gh workflow run deploy -R $Full -f mode=what-if -f image_tag=<tag>
+            Check the resource list and the three role assignments (docs/DEPLOY.md step 6).
+4. Deploy:  gh workflow run deploy -R $Full -f mode=deploy -f image_tag=<tag>
+5. Paste the deploy run's apiFqdn output to Claude, for the TestFlight build's API address.
+"@
