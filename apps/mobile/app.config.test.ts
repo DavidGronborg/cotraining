@@ -3,6 +3,7 @@ import { buildConfig } from './app.config';
 // Synthetic identifiers only: never a real bundle id or EAS project id.
 const BUNDLE = 'dk.example.synthetic.cotraining';
 const PROJECT = '00000000-0000-4000-8000-000000000000';
+const API = 'https://api.synthetic.test';
 
 const base = { name: 'ignored-by-config', slug: 'ignored-by-config' };
 
@@ -37,12 +38,14 @@ describe.each(['COTRAINING_BUILD_PROFILE', 'EAS_BUILD_PROFILE'])(
         [profileVar]: profile,
         COTRAINING_IOS_BUNDLE_ID: BUNDLE,
         COTRAINING_EAS_PROJECT_ID: PROJECT,
+        EXPO_PUBLIC_API_BASE_URL: API,
       };
 
-      it('accepts well-formed ids', () => {
+      it('accepts well-formed ids and a hosted https api', () => {
         const cfg = buildConfig(ok, base);
         expect(cfg.ios?.bundleIdentifier).toBe(BUNDLE);
         expect(cfg.extra?.eas).toEqual({ projectId: PROJECT });
+        expect(cfg.extra?.apiBaseUrl).toBe(API);
       });
 
       it('refuses a missing bundle id, naming the variable and the release doc', () => {
@@ -76,6 +79,57 @@ describe.each(['COTRAINING_BUILD_PROFILE', 'EAS_BUILD_PROFILE'])(
     });
   },
 );
+
+describe('the api address in an EAS build', () => {
+  const ids = { COTRAINING_IOS_BUNDLE_ID: BUNDLE, COTRAINING_EAS_PROJECT_ID: PROJECT };
+
+  describe.each(['preview', 'production'])('profile %s refuses an address the phone cannot use', (profile) => {
+    const env = { ...ids, COTRAINING_BUILD_PROFILE: profile };
+
+    it('refuses a missing address instead of falling back to localhost', () => {
+      expect(() => buildConfig(env, base)).toThrow(/EXPO_PUBLIC_API_BASE_URL is not set/);
+      expect(() => buildConfig({ ...env, EXPO_PUBLIC_API_BASE_URL: '  ' }, base)).toThrow(
+        /EXPO_PUBLIC_API_BASE_URL is not set/,
+      );
+    });
+
+    it.each([
+      ['http://api.synthetic.test', /not https/],
+      ['api.synthetic.test', /not a URL/],
+      ['https://localhost:4710', /local address/],
+      ['https://LOCALHOST', /local address/],
+      ['https://api.localhost', /local address/],
+      ['https://devbox.local', /local address/],
+      ['https://127.0.0.1:4710', /local address/],
+      ['https://0.0.0.0', /local address/],
+      ['https://[::1]:4710', /local address/],
+      ['https://10.1.2.3', /local address/],
+      ['https://192.168.1.20', /local address/],
+      ['https://172.16.0.5', /local address/],
+      ['https://172.31.255.1', /local address/],
+    ])('refuses %s', (url, reason) => {
+      expect(() => buildConfig({ ...env, EXPO_PUBLIC_API_BASE_URL: url }, base)).toThrow(reason);
+    });
+
+    it.each(['https://api.synthetic.test', 'https://172.32.0.1', 'https://api.synthetic.test:8443/v1'])(
+      'accepts %s',
+      (url) => {
+        expect(buildConfig({ ...env, EXPO_PUBLIC_API_BASE_URL: url }, base).extra?.apiBaseUrl).toBe(url);
+      },
+    );
+  });
+
+  it('lets a development build keep the local compose api', () => {
+    const cfg = buildConfig({ ...ids, COTRAINING_BUILD_PROFILE: 'development' }, base);
+    expect(cfg.extra?.apiBaseUrl).toBe('http://localhost:4710');
+  });
+
+  it('applies to the EAS-set EAS_BUILD_PROFILE too', () => {
+    expect(() => buildConfig({ ...ids, EAS_BUILD_PROFILE: 'production' }, base)).toThrow(
+      /EXPO_PUBLIC_API_BASE_URL/,
+    );
+  });
+});
 
 describe('D6: the shell declares no camera, microphone, photo or push capability', () => {
   const cfg = buildConfig(

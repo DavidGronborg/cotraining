@@ -59,7 +59,7 @@ From `apps/mobile`: `npx expo config --type public` prints the resolved config (
 | `EXPO_PUBLIC_API_BASE_URL` | `extra.apiBaseUrl`, read by `lib/api/config.ts` | `http://localhost:4710` (the compose api, CLAUDE.md Ports) |
 | `COTRAINING_BUILD_PROFILE` | strict mode; set by each `eas.json` profile | unset |
 
-Strict rule: when `COTRAINING_BUILD_PROFILE` or `EAS_BUILD_PROFILE` is set, a missing, placeholder or malformed bundle id, or a missing or non-UUID project id, throws. If the api port changes, change the default here and in `app.config.ts` with the files CLAUDE.md names.
+Strict rule: when `COTRAINING_BUILD_PROFILE` or `EAS_BUILD_PROFILE` is set, a missing, placeholder or malformed bundle id, or a missing or non-UUID project id, throws. In the preview and production profiles a missing, non-https or local api address (localhost, loopback, a private network) throws too; `eas.json` sets the hosted address there. If the api port changes, change the default here and in `app.config.ts` with the files CLAUDE.md names.
 
 ## Conventions
 

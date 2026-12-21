@@ -93,3 +93,19 @@ jobs:
           --name "cotraining-${{ github.run_number }}"
           --template-file infra/main.bicep
           --parameters infra/main.dev.bicepparam
+          --output none
+
+      # The outputs are names and addresses, never a secret: apiFqdn is what eas.json's
+      # EXPO_PUBLIC_API_BASE_URL points at (docs/RELEASE-IOS.md step 9).
+      - name: Deployment outputs
+        if: ${{ inputs.mode == 'deploy' }}
+        run: |
+          {
+            echo "## Deployment outputs"
+            echo
+            az deployment group show \
+              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+              --name "cotraining-${{ github.run_number }}" \
+              --query "properties.outputs.{apiFqdn: apiFqdn.value, keyVaultName: keyVaultName.value, storageAccountName: storageAccountName.value}" \
+              --output yaml | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"

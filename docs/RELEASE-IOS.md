@@ -62,13 +62,9 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 
    What David sees: the CoTraining title, the server status and a Dansk/English switch. Until step 9 the status shows the error state ("Serveren kan ikke nås lige nu."), because the default API address `http://localhost:4710` is the phone itself. That is correct: it proves the build, signing and delivery path.
 
-9. **Point the build at the hosted API, once it exists.** When the hosted API has an `https://` address, set it before building and build again (steps 6 to 8):
+9. **Point the build at the hosted API.** Done on 2026-12-21: `eas.json` sets `EXPO_PUBLIC_API_BASE_URL` in the preview and production profiles to the hosted API's `https://` address, the `apiFqdn` the deploy run prints in its summary (docs/DEPLOY.md). If the environment is ever redeployed to a new address, change both profiles and build again (steps 6 to 8).
 
-   ```bash
-   export EXPO_PUBLIC_API_BASE_URL=https://<hosted api address>
-   ```
-
-   Use `https`: iOS blocks plain `http` to other hosts. The home screen then shows "Serveren svarer: alt er i orden." (AC-0.4).
+   A preview or production build refuses an address that is missing, plain `http` (iOS blocks it) or local (localhost, loopback, a private network), so a build like TestFlight build 1, which called the phone itself, cannot happen again. The home screen then shows "Serveren svarer: alt er i orden." (AC-0.4).
 
 10. **A development build, for the development client** (optional; for running the app against a local Metro server):
 
@@ -85,7 +81,7 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 | --- | --- | --- |
 | `COTRAINING_IOS_BUNDLE_ID` | `ios.bundleIdentifier` (open item O1) | none; outside a build the plainly invalid `invalid.cotraining.placeholder` |
 | `COTRAINING_EAS_PROJECT_ID` | `extra.eas.projectId` | none; omitted outside a build |
-| `EXPO_PUBLIC_API_BASE_URL` | the API the app calls (`extra.apiBaseUrl`) | `http://localhost:4710` (the local compose api) |
+| `EXPO_PUBLIC_API_BASE_URL` | the API the app calls (`extra.apiBaseUrl`); set in `eas.json` for preview and production | `http://localhost:4710` (the local compose api) outside a build and in development; none in preview and production |
 | `COTRAINING_BUILD_PROFILE` | strict mode; set by every `eas.json` profile | unset outside a build |
 
 ## Troubleshooting
@@ -93,6 +89,7 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 - `cotraining app.config: COTRAINING_IOS_BUNDLE_ID is not set (open item O1) for build profile "production". See docs/RELEASE-IOS.md.` Step 5 was skipped in this shell, or the EAS environment variable is not set for this environment.
 - `cotraining app.config: COTRAINING_IOS_BUNDLE_ID "…" is not a usable bundle identifier.` The id is not reverse-DNS (letters, digits and hyphens, at least two dot-separated parts, each starting with a letter) or still contains `placeholder`.
 - `cotraining app.config: COTRAINING_EAS_PROJECT_ID is not set …` or `… is not an EAS project id (a UUID).` Run step 4 and copy the UUID it prints.
+- `cotraining app.config: EXPO_PUBLIC_API_BASE_URL is not set …`, `… is not https …` or `… is a local address the phone cannot reach …` The preview or production profile in `eas.json` lost its hosted address or holds an unusable one. Use the deploy run's `apiFqdn` with `https://` (step 9).
 - App Store Connect rejects the upload for a missing icon or encryption answer: see steps 6 and 3; the placeholder icon is 1024x1024 without alpha, as Apple requires.
 
 ## What never goes into the repository
