@@ -22,9 +22,7 @@ from cotraining.domain.pact_week import (
     decide,
 )
 from cotraining.domain.state_machine import Deny, RefusalReason, Refused, Transitioned
-from cotraining.settings import Settings
 
-SETTINGS = Settings()
 LOCKS_AT = datetime(2026, 3, 1, 19, 0, tzinfo=UTC)  # synthetic: Sunday 20:00 in Copenhagen
 WEEK_START = date(2026, 3, 2)
 
@@ -43,7 +41,7 @@ def locked() -> PactWeekState:
 
 
 def test_lock_at_the_lock_instant() -> None:
-    result = decide(planning(), Lock(at=LOCKS_AT), SETTINGS)
+    result = decide(planning(), Lock(at=LOCKS_AT))
     assert isinstance(result, Transitioned)
     assert result.state.status is WeekStatus.LOCKED
     assert result.events == (WeekLocked(pact_id="pact-demo-1", week_start=WEEK_START, at=LOCKS_AT),)
@@ -51,7 +49,7 @@ def test_lock_at_the_lock_instant() -> None:
 
 def test_lock_before_the_lock_instant_is_refused() -> None:
     state = planning()
-    result = decide(state, Lock(at=LOCKS_AT - timedelta(seconds=1)), SETTINGS)
+    result = decide(state, Lock(at=LOCKS_AT - timedelta(seconds=1)))
     assert isinstance(result, Refused)
     assert result.reason is RefusalReason.TOO_EARLY
     assert result.state is state
@@ -60,7 +58,7 @@ def test_lock_before_the_lock_instant_is_refused() -> None:
 @pytest.mark.parametrize("outcome", list(WeekOutcome))
 def test_close_takes_the_callers_outcome(outcome: WeekOutcome) -> None:
     at = LOCKS_AT + timedelta(weeks=1)
-    result = decide(locked(), Close(outcome=outcome, at=at), SETTINGS)
+    result = decide(locked(), Close(outcome=outcome, at=at))
     assert isinstance(result, Transitioned)
     assert result.state.status.value == outcome.value
     assert result.events == (
@@ -69,9 +67,9 @@ def test_close_takes_the_callers_outcome(outcome: WeekOutcome) -> None:
 
 
 def test_a_repeated_lock_is_refused_and_changes_nothing() -> None:
-    first = decide(planning(), Lock(at=LOCKS_AT), SETTINGS)
+    first = decide(planning(), Lock(at=LOCKS_AT))
     assert isinstance(first, Transitioned)
-    again = decide(first.state, Lock(at=LOCKS_AT), SETTINGS)
+    again = decide(first.state, Lock(at=LOCKS_AT))
     assert isinstance(again, Refused)
     assert again.state is first.state
 
@@ -91,7 +89,7 @@ DENIED = [(pair, rule.reason) for pair, rule in RULES.items() if isinstance(rule
 def test_declared_refusal(pair: tuple[WeekStatus, WeekCommandKind], reason: RefusalReason) -> None:
     status, kind = pair
     state = replace(planning(), status=status)
-    result = decide(state, _command(kind), SETTINGS)
+    result = decide(state, _command(kind))
     assert isinstance(result, Refused)
     assert result.reason is reason
     assert result.state is state

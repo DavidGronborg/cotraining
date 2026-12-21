@@ -26,7 +26,6 @@ from cotraining.domain.state_machine import (
     decide_by_table,
     expect,
 )
-from cotraining.settings import Settings
 
 
 class WeekStatus(StrEnum):
@@ -106,7 +105,7 @@ _OUTCOME_STATUS: Mapping[WeekOutcome, WeekStatus] = {
 }
 
 
-def _lock(state: PactWeekState, command: WeekCommand, settings: Settings) -> WeekDecision:
+def _lock(state: PactWeekState, command: WeekCommand, _context: object) -> WeekDecision:
     cmd = expect(command, Lock)
     if cmd.at < state.locks_at:
         return Refused(state=state, reason=RefusalReason.TOO_EARLY, detail="before the plan lock")
@@ -116,7 +115,7 @@ def _lock(state: PactWeekState, command: WeekCommand, settings: Settings) -> Wee
     )
 
 
-def _close(state: PactWeekState, command: WeekCommand, settings: Settings) -> WeekDecision:
+def _close(state: PactWeekState, command: WeekCommand, _context: object) -> WeekDecision:
     cmd = expect(command, Close)
     return Transitioned(
         state=replace(state, status=_OUTCOME_STATUS[cmd.outcome]),
@@ -131,7 +130,7 @@ def _close(state: PactWeekState, command: WeekCommand, settings: Settings) -> We
     )
 
 
-type WeekRule = Rule[PactWeekState, WeekCommand, Settings, WeekEvent]
+type WeekRule = Rule[PactWeekState, WeekCommand, object, WeekEvent]
 
 _ILLEGAL = Deny(reason=RefusalReason.ILLEGAL_TRANSITION)
 _TERMINAL = Deny(reason=RefusalReason.TERMINAL_STATE)
@@ -151,8 +150,8 @@ RULES: Mapping[tuple[WeekStatus, WeekCommandKind], WeekRule] = {
 }
 
 
-def decide(state: PactWeekState, command: WeekCommand, settings: Settings) -> WeekDecision:
+def decide(state: PactWeekState, command: WeekCommand) -> WeekDecision:
     """Apply ``command`` to ``state``: a transition with one event, or a typed refusal.
 
-    ``settings`` is unused today; it keeps the five machines' ``decide`` signatures alike."""
-    return decide_by_table(RULES, state, command, settings)
+    The machine reads no setting, so ``decide`` takes none (W2 decisions)."""
+    return decide_by_table(RULES, state, command, None)

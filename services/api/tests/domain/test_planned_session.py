@@ -342,6 +342,87 @@ def test_rescue_accepts_every_missed_reason(reason: SessionMissedReason) -> None
     assert result.state.status is SessionStatus.RESCUED
 
 
+# --- the verify deadline (AC-5.3, review F-M4) ---------------------------------------------------
+
+VERIFY_DEADLINE = ENDED_AT + timedelta(hours=SETTINGS.verify_timeout_hours)
+
+
+def test_approve_one_second_before_the_verify_deadline_verifies() -> None:
+    at = VERIFY_DEADLINE - ONE_SECOND
+    result = ok(submitted(), Approve(actor_id=PARTNER, at=at))
+    assert result.state.status is SessionStatus.VERIFIED
+    assert result.events == (SessionVerified(session_id="session-demo-1", by=PARTNER, at=at),)
+
+
+def test_approve_at_the_verify_deadline_is_refused() -> None:
+    no(submitted(), Approve(actor_id=PARTNER, at=VERIFY_DEADLINE), RefusalReason.WINDOW_CLOSED)
+
+
+def test_dispute_one_second_before_the_verify_deadline_disputes() -> None:
+    result = ok(
+        submitted(), Dispute(actor_id=PARTNER, reason="no snaps", at=VERIFY_DEADLINE - ONE_SECOND)
+    )
+    assert result.state.status is SessionStatus.DISPUTED
+
+
+def test_dispute_at_the_verify_deadline_is_refused() -> None:
+    state = submitted()
+    result = run(state, Dispute(actor_id=PARTNER, reason="late", at=VERIFY_DEADLINE))
+    assert isinstance(result, Refused)
+    assert result.reason is RefusalReason.WINDOW_CLOSED
+    assert result.state is state
+
+
+def test_auto_approve_boundary_is_the_complement() -> None:
+    no(submitted(), AutoApprove(at=VERIFY_DEADLINE - ONE_SECOND), RefusalReason.TOO_EARLY)
+    result = ok(submitted(), AutoApprove(at=VERIFY_DEADLINE))
+    assert result.events == (
+        SessionVerified(session_id="session-demo-1", by=None, at=VERIFY_DEADLINE),
+    )
+
+
+def test_late_dispute_then_auto_approve_verifies() -> None:
+    state = submitted()
+    late = run(state, Dispute(actor_id=PARTNER, reason="late", at=VERIFY_DEADLINE))
+    assert isinstance(late, Refused)
+    assert late.reason is RefusalReason.WINDOW_CLOSED
+    result = ok(late.state, AutoApprove(at=VERIFY_DEADLINE))
+    assert result.state.status is SessionStatus.VERIFIED
+    assert result.events == (
+        SessionVerified(session_id="session-demo-1", by=None, at=VERIFY_DEADLINE),
+    )
+
+
+def test_auto_approve_then_late_dispute_verifies() -> None:
+    first = ok(submitted(), AutoApprove(at=VERIFY_DEADLINE))
+    no(
+        first.state,
+        Dispute(actor_id=PARTNER, reason="late", at=VERIFY_DEADLINE),
+        RefusalReason.TERMINAL_STATE,
+    )
+    assert first.state.status is SessionStatus.VERIFIED
+    assert first.events == (
+        SessionVerified(session_id="session-demo-1", by=None, at=VERIFY_DEADLINE),
+    )
+
+
+def test_both_orders_at_the_verify_deadline_agree() -> None:
+    dispute = Dispute(actor_id=PARTNER, reason="late", at=VERIFY_DEADLINE)
+    auto = AutoApprove(at=VERIFY_DEADLINE)
+    one = run(run(submitted(), dispute).state, auto)
+    two = run(run(submitted(), auto).state, dispute)
+    assert one.state == two.state
+    assert one.state.status is SessionStatus.VERIFIED
+
+
+def test_a_late_dispute_by_the_owner_keeps_its_own_reason() -> None:
+    no(
+        submitted(),
+        Dispute(actor_id=OWNER, reason="late", at=VERIFY_DEADLINE),
+        RefusalReason.OWNER_CANNOT_VERIFY,
+    )
+
+
 # --- declared refusals ---------------------------------------------------------------------------
 
 

@@ -7,9 +7,12 @@ Start); a second dispute, or a dispute still open at the day end, gives ``missed
 missed`` at the day end, ``missed -> rescued`` inside the rescue window. A live session at the
 day end continues. A Start (or re-proof) at or after ``day_ends_at`` is refused
 ``window_closed`` (AC-5.5, AC-4.15), so a late Start cannot beat ``MarkMissed`` or
-``ExpireDispute``. ``Rescue`` accepts a missed session whatever its missed reason: the rescue is a
-new session with its own proof, and the caller counts ``rescues_per_week`` (AC-5.6). Terminal:
-``verified``, ``missed`` (except ``Rescue``) and ``rescued``.
+``ExpireDispute``. The partner's Approve and Dispute are refused ``window_closed`` from
+``ended_at + verify_timeout_hours``, the instant ``AutoApprove`` stops being ``too_early``, so a
+late Dispute cannot race the automatic approval (AC-5.3). ``Rescue`` accepts a missed session
+whatever its missed reason: the rescue is a new session with its own proof, and the caller counts
+``rescues_per_week`` (AC-5.6). Terminal: ``verified``, ``missed`` (except ``Rescue``) and
+``rescued``.
 
 ``due_at`` and ``day_ends_at`` arrive on the state, computed in the pact's timezone by
 ``dom-time-rules``. The re-proof limit has no settings key yet: ``decide`` takes it as a
@@ -340,11 +343,21 @@ def _verifier_refusal(state: PlannedSessionState, actor_id: str) -> SessionDecis
     return None
 
 
+def _verify_deadline(state: PlannedSessionState, at: datetime, settings: Settings) -> datetime:
+    """The instant the verify timeout runs out: from then AutoApprove decides, and the partner's
+    Approve and Dispute are refused ``window_closed`` (AC-5.3). One helper for all three, so the
+    two sides of the boundary stay exact complements."""
+    ended = state.ended_at if state.ended_at is not None else at
+    return ended + timedelta(hours=settings.verify_timeout_hours)
+
+
 def _approve(state: PlannedSessionState, command: SessionCommand, ctx: _Context) -> SessionDecision:
     cmd = expect(command, Approve)
     refusal = _verifier_refusal(state, cmd.actor_id)
     if refusal is not None:
         return refusal
+    if cmd.at >= _verify_deadline(state, cmd.at, ctx.settings):
+        return _refuse(state, RefusalReason.WINDOW_CLOSED, "the verify timeout has run out")
     return Transitioned(
         state=replace(state, status=SessionStatus.VERIFIED),
         events=(SessionVerified(session_id=state.session_id, by=cmd.actor_id, at=cmd.at),),
@@ -355,8 +368,7 @@ def _auto_approve(
     state: PlannedSessionState, command: SessionCommand, ctx: _Context
 ) -> SessionDecision:
     cmd = expect(command, AutoApprove)
-    ended = state.ended_at if state.ended_at is not None else cmd.at
-    if cmd.at < ended + timedelta(hours=ctx.settings.verify_timeout_hours):
+    if cmd.at < _verify_deadline(state, cmd.at, ctx.settings):
         return _refuse(state, RefusalReason.TOO_EARLY, "the verify timeout has not run out")
     return Transitioned(
         state=replace(state, status=SessionStatus.VERIFIED),
@@ -369,6 +381,8 @@ def _dispute(state: PlannedSessionState, command: SessionCommand, ctx: _Context)
     refusal = _verifier_refusal(state, cmd.actor_id)
     if refusal is not None:
         return refusal
+    if cmd.at >= _verify_deadline(state, cmd.at, ctx.settings):
+        return _refuse(state, RefusalReason.WINDOW_CLOSED, "the verify timeout has run out")
     if not cmd.reason.strip():
         return _refuse(state, RefusalReason.REASON_REQUIRED, "a dispute needs a reason")
     if state.reproof_count >= ctx.reproof_limit:

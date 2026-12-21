@@ -4,8 +4,10 @@ status ``pending_upload processing ready expired failed``).
 ``pending_upload -> processing -> ready -> expired``; ``processing -> failed``; ``failed ->
 processing`` on a retry; ``ready | failed -> expired``. Every asset, ready or failed, expires
 ``media_retention_days`` after its capture (SPEC 6A, fork F7): a failed asset may hold uploaded
-snap bytes. The retry bound has no settings key: the media job owns it, and the machine always
-accepts ``Retry`` from ``failed`` (W2 decisions).
+snap bytes. ``Retry`` from ``failed`` is bounded by the caller's ``retry_limit``: the state counts
+``retry_count``, and a Retry at the limit is refused ``retry_limit_reached``, so the asset stays
+``failed`` until ``Expire`` (legal at the limit) ends it (AC-4.3). ``Settings`` has no key for the
+limit yet, so ``decide`` takes it as a parameter (W2 decisions).
 
 Pure: no I/O, no clock, no random; numbers come from ``Settings``.
 """
@@ -64,6 +66,7 @@ class MediaAssetState:
     status: MediaStatus
     captured_at: datetime
     expires_at: datetime | None = None
+    retry_count: int = 0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -139,8 +142,14 @@ type MediaEvent = MediaUploaded | MediaReady | MediaFailed | MediaRetried | Medi
 type MediaDecision = Decision[MediaAssetState, MediaEvent]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Context:
+    settings: Settings
+    retry_limit: int
+
+
 def _upload_completed(
-    state: MediaAssetState, command: MediaCommand, settings: Settings
+    state: MediaAssetState, command: MediaCommand, ctx: _Context
 ) -> MediaDecision:
     cmd = expect(command, UploadCompleted)
     return Transitioned(
@@ -150,10 +159,10 @@ def _upload_completed(
 
 
 def _processing_succeeded(
-    state: MediaAssetState, command: MediaCommand, settings: Settings
+    state: MediaAssetState, command: MediaCommand, ctx: _Context
 ) -> MediaDecision:
     cmd = expect(command, ProcessingSucceeded)
-    expires = state.captured_at + timedelta(days=settings.media_retention_days)
+    expires = state.captured_at + timedelta(days=ctx.settings.media_retention_days)
     return Transitioned(
         state=replace(state, status=MediaStatus.READY, expires_at=expires),
         events=(MediaReady(asset_id=state.asset_id, expires_at=expires, at=cmd.at),),
@@ -161,7 +170,7 @@ def _processing_succeeded(
 
 
 def _processing_failed(
-    state: MediaAssetState, command: MediaCommand, settings: Settings
+    state: MediaAssetState, command: MediaCommand, ctx: _Context
 ) -> MediaDecision:
     cmd = expect(command, ProcessingFailed)
     return Transitioned(
@@ -170,20 +179,24 @@ def _processing_failed(
     )
 
 
-def _retry(state: MediaAssetState, command: MediaCommand, settings: Settings) -> MediaDecision:
+def _retry(state: MediaAssetState, command: MediaCommand, ctx: _Context) -> MediaDecision:
     cmd = expect(command, Retry)
+    if state.retry_count >= ctx.retry_limit:
+        return Refused(
+            state=state, reason=RefusalReason.RETRY_LIMIT_REACHED, detail="no retry is left"
+        )
     return Transitioned(
-        state=replace(state, status=MediaStatus.PROCESSING),
+        state=replace(state, status=MediaStatus.PROCESSING, retry_count=state.retry_count + 1),
         events=(MediaRetried(asset_id=state.asset_id, at=cmd.at),),
     )
 
 
-def _expire(state: MediaAssetState, command: MediaCommand, settings: Settings) -> MediaDecision:
+def _expire(state: MediaAssetState, command: MediaCommand, ctx: _Context) -> MediaDecision:
     cmd = expect(command, Expire)
     expires = (
         state.expires_at
         if state.expires_at is not None
-        else state.captured_at + timedelta(days=settings.media_retention_days)
+        else state.captured_at + timedelta(days=ctx.settings.media_retention_days)
     )
     if cmd.at < expires:
         return Refused(
@@ -195,7 +208,7 @@ def _expire(state: MediaAssetState, command: MediaCommand, settings: Settings) -
     )
 
 
-type MediaRule = Rule[MediaAssetState, MediaCommand, Settings, MediaEvent]
+type MediaRule = Rule[MediaAssetState, MediaCommand, _Context, MediaEvent]
 
 _ILLEGAL = Deny(reason=RefusalReason.ILLEGAL_TRANSITION)
 _TERMINAL = Deny(reason=RefusalReason.TERMINAL_STATE)
@@ -232,6 +245,17 @@ RULES: Mapping[tuple[MediaStatus, MediaCommandKind], MediaRule] = {
 }
 
 
-def decide(state: MediaAssetState, command: MediaCommand, settings: Settings) -> MediaDecision:
-    """Apply ``command`` to ``state``: a transition with one event, or a typed refusal."""
-    return decide_by_table(RULES, state, command, settings)
+def decide(
+    state: MediaAssetState,
+    command: MediaCommand,
+    settings: Settings,
+    *,
+    retry_limit: int,
+) -> MediaDecision:
+    """Apply ``command`` to ``state``: a transition with one event, or a typed refusal.
+
+    ``retry_limit`` is how many times a failed asset may go back to processing; it is a
+    parameter because ``Settings`` has no key for it yet."""
+    return decide_by_table(
+        RULES, state, command, _Context(settings=settings, retry_limit=retry_limit)
+    )

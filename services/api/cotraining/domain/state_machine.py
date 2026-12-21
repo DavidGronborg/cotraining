@@ -18,6 +18,8 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
+from cotraining.domain.zone_time import require_aware as require_aware
+
 
 class RefusalReason(StrEnum):
     """Why a command was refused. The HTTP layer maps these to status codes later."""
@@ -38,6 +40,8 @@ class RefusalReason(StrEnum):
     REPROOF_LIMIT_REACHED = "reproof_limit_reached"
     NO_RESCUE_AVAILABLE = "no_rescue_available"
     ALREADY_RENEWED = "already_renewed"
+    RETRY_LIMIT_REACHED = "retry_limit_reached"
+    NEVER_ACTIVATED = "never_activated"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,12 +97,6 @@ class _IsCommand(Protocol):
 
     @property
     def at(self) -> datetime: ...
-
-
-def require_aware(value: datetime, name: str) -> None:
-    """Raise ``ValueError`` when ``value`` is a naive datetime."""
-    if value.tzinfo is None or value.utcoffset() is None:
-        raise ValueError(f"{name} must be timezone-aware")
 
 
 def _require_aware_state(state: object) -> None:

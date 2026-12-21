@@ -9,6 +9,7 @@ from enum import StrEnum
 
 import pytest
 
+from cotraining.domain import zone_time
 from cotraining.domain.state_machine import (
     Allow,
     Decision,
@@ -143,6 +144,7 @@ def test_aware_or_absent_state_instants_pass() -> None:
 
 
 def test_require_aware() -> None:
+    assert require_aware is zone_time.require_aware  # one guard, re-exported (W2 decisions)
     require_aware(AT, "at")
     with pytest.raises(ValueError, match="at must be timezone-aware"):
         require_aware(datetime(2026, 3, 29), "at")

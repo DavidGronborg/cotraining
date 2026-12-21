@@ -37,24 +37,35 @@ def test_table_is_complete(machine: MachineCase) -> None:
 
 # The expected tables, written out by hand from SPEC 6A, BRIEF:252-259 and the W2 decisions, so a
 # changed rule fails here even when the module's own RULES would agree with itself (review F-m4).
-# "A" is a declared transition, "-" is illegal_transition, "T" is terminal_state; any other cell is
-# the refusal reason's value.
+# "A:<status>" is a declared transition and the status the sample command reaches from the sample
+# state (machine_samples.py; other branches are the per-machine tests'); "-" is
+# illegal_transition, "T" is terminal_state; any other cell is the refusal reason's value. The
+# pair test and the walk take every expectation from here, never from a module's RULES (review
+# F-m9, F-m10).
 PINNED: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]] = {
     "pact": (
         ("sign", "request_pause", "consent_pause", "resume", "complete", "leave", "renew"),
         {
-            "pending": ("A", "-", "-", "-", "-", "A", "-"),
-            "active": ("already_signed", "A", "A", "-", "A", "A", "-"),
-            "paused": ("-", "-", "-", "A", "-", "A", "-"),
-            "completed": ("T", "T", "T", "T", "T", "T", "A"),
-            "ended": ("T", "T", "T", "T", "T", "T", "A"),
+            "pending": ("A:pending", "-", "-", "-", "-", "A:ended", "-"),
+            "active": (
+                "already_signed",
+                "A:active",
+                "A:paused",
+                "-",
+                "A:completed",
+                "A:ended",
+                "-",
+            ),
+            "paused": ("-", "-", "-", "A:active", "-", "A:ended", "-"),
+            "completed": ("T", "T", "T", "T", "T", "T", "A:completed"),
+            "ended": ("T", "T", "T", "T", "T", "T", "A:ended"),
         },
     ),
     "pact_week": (
         ("lock", "close"),
         {
-            "planning": ("A", "-"),
-            "locked": ("-", "A"),
+            "planning": ("A:locked", "-"),
+            "locked": ("-", "A:succeeded"),
             "succeeded": ("T", "T"),
             "failed": ("T", "T"),
         },
@@ -72,21 +83,21 @@ PINNED: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]] = {
             "rescue",
         ),
         {
-            "planned": ("A", "-", "-", "-", "-", "-", "-", "-", "-"),
-            "due": ("-", "A", "-", "-", "-", "-", "-", "A", "-"),
-            "live": ("-", "-", "A", "-", "-", "-", "-", "live_session", "-"),
-            "submitted": ("-", "-", "-", "A", "A", "A", "-", "-", "-"),
-            "disputed": ("-", "A", "-", "-", "-", "-", "A", "-", "-"),
+            "planned": ("A:due", "-", "-", "-", "-", "-", "-", "-", "-"),
+            "due": ("-", "A:live", "-", "-", "-", "-", "-", "A:missed", "-"),
+            "live": ("-", "-", "A:submitted", "-", "-", "-", "-", "live_session", "-"),
+            "submitted": ("-", "-", "-", "A:verified", "A:verified", "A:disputed", "-", "-", "-"),
+            "disputed": ("-", "A:live", "-", "-", "-", "-", "A:missed", "-", "-"),
             "verified": ("T", "T", "T", "T", "T", "T", "T", "T", "T"),
-            "missed": ("T", "T", "T", "T", "T", "T", "T", "T", "A"),
+            "missed": ("T", "T", "T", "T", "T", "T", "T", "T", "A:rescued"),
             "rescued": ("T", "T", "T", "T", "T", "T", "T", "T", "T"),
         },
     ),
     "snap_moment": (
         ("trigger", "capture", "capture_failed", "expire_window", "mark_not_reached"),
         {
-            "scheduled": ("A", "-", "-", "-", "A"),
-            "triggered": ("-", "A", "A", "A", "-"),
+            "scheduled": ("A:triggered", "-", "-", "-", "A:missed"),
+            "triggered": ("-", "A:captured", "A:missed", "A:missed", "-"),
             "captured": ("T", "T", "T", "T", "T"),
             "missed": ("T", "T", "T", "T", "T"),
         },
@@ -94,15 +105,30 @@ PINNED: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]] = {
     "media_asset": (
         ("upload_completed", "processing_succeeded", "processing_failed", "retry", "expire"),
         {
-            "pending_upload": ("A", "-", "-", "-", "-"),
-            "processing": ("-", "A", "A", "-", "-"),
-            "ready": ("-", "-", "-", "-", "A"),
-            "failed": ("-", "-", "-", "A", "A"),
+            "pending_upload": ("A:processing", "-", "-", "-", "-"),
+            "processing": ("-", "A:ready", "A:failed", "-", "-"),
+            "ready": ("-", "-", "-", "-", "A:expired"),
+            "failed": ("-", "-", "-", "A:processing", "A:expired"),
             "expired": ("T", "T", "T", "T", "T"),
         },
     ),
 }
 _CELL = {"-": "illegal_transition", "T": "terminal_state"}
+
+
+def _pinned(machine: MachineCase, status: Any, kind: Any) -> str:
+    """The hand-written cell for one pair."""
+    kinds, rows = PINNED[machine.name]
+    return rows[status.value][kinds.index(kind.value)]
+
+
+def _kind(cell: str) -> str:
+    """A cell without its pinned target: ``"A"`` for a transition, else the refusal cell."""
+    return "A" if cell.startswith("A:") else cell
+
+
+def _expected_reason(cell: str) -> str:
+    return _CELL.get(cell, cell)
 
 
 def _cell(rule: Any) -> str:
@@ -123,7 +149,18 @@ def test_rules_match_the_pinned_table(machine: MachineCase) -> None:
         status.value: tuple(_cell(machine.rules.get((status, kind))) for kind in machine.kinds)
         for status in machine.statuses
     }
-    assert actual == rows
+    assert actual == {status: tuple(_kind(cell) for cell in row) for status, row in rows.items()}
+
+
+@pytest.mark.parametrize("machine", MACHINES, ids=[m.name for m in MACHINES])
+def test_every_pinned_transition_names_a_status(machine: MachineCase) -> None:
+    statuses = {s.value for s in machine.statuses}
+    _, rows = PINNED[machine.name]
+    for row in rows.values():
+        for cell in row:
+            assert cell != "A", "a pinned transition must name its target status"
+            if cell.startswith("A:"):
+                assert cell.removeprefix("A:") in statuses, cell
 
 
 def test_the_pinned_tables_cover_every_machine() -> None:
@@ -143,13 +180,15 @@ def test_pair(machine: MachineCase, status: Any, kind: Any) -> None:
     state = machine.sample_state(status)
     command = machine.sample_command(kind, state)
     result = machine.decide(state, command)  # an undeclared pair raises UndeclaredPairError
-    rule = machine.rules[(status, kind)]
-    if isinstance(rule, Deny):
-        assert isinstance(result, Refused)
-        assert result.reason is rule.reason
+    cell = _pinned(machine, status, kind)
+    if not cell.startswith("A:"):
+        assert isinstance(result, Refused), result
+        assert result.reason.value == _expected_reason(cell)
         assert result.state is state
+        assert not hasattr(result, "events")
     else:
         assert isinstance(result, Transitioned), result
+        assert result.state.status.value == cell.removeprefix("A:")
         assert len(result.events) == 1
         assert result.events[0].at == command.at
         assert result.events[0].at.tzinfo is not None
@@ -181,13 +220,16 @@ def test_seeded_random_walk(machine: MachineCase, seed: int) -> None:
         command = machine.sample_command(kind, state)
         if rng.randbelow(4) == 0:  # sometimes too early, so guards refuse too
             command = replace(command, at=command.at - timedelta(days=1))
-        rule = machine.rules[(state.status, kind)]
+        cell = _pinned(machine, state.status, kind)
         result = machine.decide(state, command)
-        if isinstance(result, Refused):
+        if not cell.startswith("A:"):
+            assert isinstance(result, Refused), (state.status, kind)
+            assert result.reason.value == _expected_reason(cell)
+            assert result.state is state
+        elif isinstance(result, Refused):  # a declared transition may still refuse on a guard
             assert result.state is state
         else:
             assert isinstance(result, Transitioned)
-            assert isinstance(rule, Allow), (state.status, kind)
             assert len(result.events) == 1
             assert result.events[0].at == command.at
             state = result.state

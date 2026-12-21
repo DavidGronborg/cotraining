@@ -4,9 +4,12 @@
 session ends before the moment fires. Triggering opens a window of ``snap_window_seconds``; the
 window expiring or a failed capture gives ``missed``.
 
-``fire_at`` is secret until the moment fires (ADR-01): it is kept out of ``repr`` and out of
-every event. ``Trigger`` is server-only: the scheduler sends it, never a client, and its
-``too_early`` refusal (which would tell whether ``fire_at`` has passed) must never reach a client.
+``fire_at`` is secret until the moment fires (ADR-01): it is a ``SecretInstant``, kept out of
+``repr``, out of every event and out of generic serialisation (``dataclasses.asdict``, ``copy``
+and ``pickle`` raise ``TypeError``); a store reads it only through ``reveal()``. ``Trigger`` is
+server-only: the scheduler sends it, never a client. A Trigger before ``fire_at`` is refused
+``illegal_transition`` with the same detail as a declared refusal, so the refusal reveals nothing
+about ``fire_at``; the scheduler logs an early fire itself.
 The draw of ``fire_at`` is ``dom-moment-draw``'s; ``snap_window.py`` is not imported here.
 
 Pure: no I/O, no clock, no random; numbers come from ``Settings``.
@@ -18,6 +21,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Any, NoReturn, final
 
 from cotraining.domain.state_machine import (
     Allow,
@@ -29,8 +33,52 @@ from cotraining.domain.state_machine import (
     Transitioned,
     decide_by_table,
     expect,
+    require_aware,
 )
 from cotraining.settings import Settings
+
+_NOT_SERIALISABLE = "fire_at is secret (ADR-01)"
+
+
+@final
+class SecretInstant:
+    """An aware instant that stays out of every generic view of the state (ADR-01).
+
+    ``repr`` and ``str`` are redacted; ``copy``, ``deepcopy`` (so ``dataclasses.asdict``) and
+    ``pickle`` raise ``TypeError``. Equality and hashing compare the instant, so states still
+    compare by value. ``reveal()`` is the one way to read it."""
+
+    __slots__ = ("_value",)
+
+    def __init__(self, value: datetime) -> None:
+        require_aware(value, "fire_at")
+        self._value = value
+
+    def reveal(self) -> datetime:
+        return self._value
+
+    def __repr__(self) -> str:
+        return "SecretInstant(<redacted>)"
+
+    def __str__(self) -> str:
+        return "<redacted>"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, SecretInstant):
+            return NotImplemented
+        return self._value == other._value
+
+    def __hash__(self) -> int:
+        return hash(self._value)
+
+    def __copy__(self) -> NoReturn:
+        raise TypeError(_NOT_SERIALISABLE)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> NoReturn:
+        raise TypeError(_NOT_SERIALISABLE)
+
+    def __reduce__(self) -> NoReturn:
+        raise TypeError(_NOT_SERIALISABLE)
 
 
 class MomentStatus(StrEnum):
@@ -68,15 +116,16 @@ class SnapMomentState:
     moment_id: str
     session_id: str
     status: MomentStatus
-    fire_at: datetime = field(repr=False)
+    fire_at: SecretInstant = field(repr=False)
     window_ends_at: datetime | None = None
     missed_reason: MomentMissedReason | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Trigger:
-    """Server-only (ADR-01): sent by the scheduler at ``fire_at``; its refusal never reaches a
-    client, because ``too_early`` would reveal whether the secret ``fire_at`` has passed."""
+    """Server-only (ADR-01): sent by the scheduler at ``fire_at``. Before ``fire_at`` it is
+    refused exactly like an illegal pair (``illegal_transition``, the declared-refusal detail),
+    so the refusal says nothing about the secret instant."""
 
     at: datetime
     kind: MomentCommandKind = field(default=MomentCommandKind.TRIGGER, init=False)
@@ -153,8 +202,11 @@ def _window_end(state: SnapMomentState, at: datetime) -> datetime:
 
 def _trigger(state: SnapMomentState, command: MomentCommand, settings: Settings) -> MomentDecision:
     cmd = expect(command, Trigger)
-    if cmd.at < state.fire_at:
-        return _refuse(state, RefusalReason.TOO_EARLY, "the moment has not fired")
+    if cmd.at < state.fire_at.reveal():
+        # The same reason and detail as a declared Deny (state_machine.decide_by_table): ADR-01.
+        return _refuse(
+            state, RefusalReason.ILLEGAL_TRANSITION, f"{state.status} does not accept {cmd.kind}"
+        )
     ends = cmd.at + timedelta(seconds=settings.snap_window_seconds)
     return Transitioned(
         state=replace(state, status=MomentStatus.TRIGGERED, window_ends_at=ends),

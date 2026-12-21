@@ -35,6 +35,7 @@ CAPTURED_AT = datetime(2026, 3, 2, 7, 18, tzinfo=UTC)  # synthetic instant
 RETENTION = timedelta(days=SETTINGS.media_retention_days)
 AT = CAPTURED_AT + timedelta(minutes=1)
 ONE_SECOND = timedelta(seconds=1)
+RETRY_LIMIT = 2  # synthetic: Settings has no media retry key yet (W2 decisions)
 
 
 def asset(status: MediaStatus = MediaStatus.PENDING_UPLOAD) -> MediaAssetState:
@@ -47,7 +48,7 @@ def asset(status: MediaStatus = MediaStatus.PENDING_UPLOAD) -> MediaAssetState:
 def ok(
     state: MediaAssetState, command: MediaCommand, settings: Settings = SETTINGS
 ) -> Transitioned[MediaAssetState, object]:
-    result = decide(state, command, settings)
+    result = decide(state, command, settings, retry_limit=RETRY_LIMIT)
     assert isinstance(result, Transitioned), result
     assert len(result.events) == 1
     return result
@@ -96,7 +97,9 @@ def test_expire_at_expires_at() -> None:
 
 def test_expire_early_is_refused() -> None:
     state = asset(MediaStatus.READY)
-    result = decide(state, Expire(at=CAPTURED_AT + RETENTION - ONE_SECOND), SETTINGS)
+    result = decide(
+        state, Expire(at=CAPTURED_AT + RETENTION - ONE_SECOND), SETTINGS, retry_limit=RETRY_LIMIT
+    )
     assert isinstance(result, Refused)
     assert result.reason is RefusalReason.TOO_EARLY
     assert result.state is state
@@ -111,7 +114,9 @@ def test_a_failed_asset_expires_after_the_retention() -> None:
 
 def test_a_failed_asset_expiring_early_is_refused() -> None:
     state = asset(MediaStatus.FAILED)
-    result = decide(state, Expire(at=CAPTURED_AT + RETENTION - ONE_SECOND), SETTINGS)
+    result = decide(
+        state, Expire(at=CAPTURED_AT + RETENTION - ONE_SECOND), SETTINGS, retry_limit=RETRY_LIMIT
+    )
     assert isinstance(result, Refused)
     assert result.reason is RefusalReason.TOO_EARLY
     assert result.state is state
@@ -120,8 +125,47 @@ def test_a_failed_asset_expiring_early_is_refused() -> None:
 def test_failed_asset_retention_follows_the_setting() -> None:
     shorter = replace(SETTINGS, media_retention_days=SETTINGS.media_retention_days - 1)
     at = CAPTURED_AT + timedelta(days=shorter.media_retention_days)
-    assert isinstance(decide(asset(MediaStatus.FAILED), Expire(at=at), SETTINGS), Refused)
+    assert isinstance(
+        decide(asset(MediaStatus.FAILED), Expire(at=at), SETTINGS, retry_limit=RETRY_LIMIT), Refused
+    )
     ok(asset(MediaStatus.FAILED), Expire(at=at), shorter)
+
+
+def test_retry_counts() -> None:
+    result = ok(asset(MediaStatus.FAILED), Retry(at=AT))
+    assert result.state.retry_count == 1
+
+
+def test_retry_below_the_limit_reprocesses() -> None:
+    state = replace(asset(MediaStatus.FAILED), retry_count=RETRY_LIMIT - 1)
+    result = ok(state, Retry(at=AT))
+    assert result.state.status is MediaStatus.PROCESSING
+    assert result.state.retry_count == RETRY_LIMIT
+
+
+def test_retry_at_the_limit_is_refused() -> None:
+    state = replace(asset(MediaStatus.FAILED), retry_count=RETRY_LIMIT)
+    result = decide(state, Retry(at=AT), SETTINGS, retry_limit=RETRY_LIMIT)
+    assert isinstance(result, Refused)
+    assert result.reason is RefusalReason.RETRY_LIMIT_REACHED
+    assert result.state is state
+
+
+def test_a_zero_limit_refuses_the_first_retry() -> None:
+    state = asset(MediaStatus.FAILED)
+    result = decide(state, Retry(at=AT), SETTINGS, retry_limit=0)
+    assert isinstance(result, Refused)
+    assert result.reason is RefusalReason.RETRY_LIMIT_REACHED
+    assert result.state is state
+
+
+def test_a_failed_asset_at_the_retry_limit_still_expires() -> None:
+    state = replace(asset(MediaStatus.FAILED), retry_count=RETRY_LIMIT)
+    at = CAPTURED_AT + RETENTION
+    result = ok(state, Expire(at=at))
+    assert result.state.status is MediaStatus.EXPIRED
+    late = ok(state, Expire(at=at + timedelta(days=1)))
+    assert late.state.status is MediaStatus.EXPIRED
 
 
 def _command(kind: MediaCommandKind) -> MediaCommand:
@@ -146,7 +190,7 @@ def test_declared_refusal(
 ) -> None:
     status, kind = pair
     state = replace(asset(MediaStatus.READY), status=status)
-    result = decide(state, _command(kind), SETTINGS)
+    result = decide(state, _command(kind), SETTINGS, retry_limit=RETRY_LIMIT)
     assert isinstance(result, Refused)
     assert result.reason is reason
     assert result.state is state

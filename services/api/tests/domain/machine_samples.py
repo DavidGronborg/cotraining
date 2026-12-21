@@ -18,6 +18,7 @@ from cotraining.settings import Settings
 
 SETTINGS = Settings()
 REPROOF_LIMIT = 1  # AC-4.15: one re-proof
+RETRY_LIMIT = 2  # synthetic: Settings has no media retry key yet (W2 decisions)
 BASE = datetime(2026, 3, 2, 6, 0, tzinfo=UTC)  # synthetic instant
 A = "user-synthetic-a"
 B = "user-synthetic-b"
@@ -59,6 +60,7 @@ def _pact_state(status: pact.PactStatus) -> pact.PactState:
             if status is pact.PactStatus.PAUSED
             else None
         ),
+        activated_at=None if status is pact.PactStatus.PENDING else BASE - timedelta(weeks=1),
     )
 
 
@@ -129,7 +131,7 @@ WEEK = MachineCase(
     terminal_exceptions=frozenset(),
     sample_state=_week_state,
     sample_command=_week_command,
-    decide=lambda s, c: pact_week.decide(s, c, SETTINGS),
+    decide=lambda s, c: pact_week.decide(s, c),
     start=pact_week.WeekStatus.PLANNING,
 )
 
@@ -215,7 +217,7 @@ def _moment_state(status: snap_moment.MomentStatus) -> snap_moment.SnapMomentSta
         moment_id="moment-demo-1",
         session_id="session-demo-1",
         status=status,
-        fire_at=fire_at,
+        fire_at=snap_moment.SecretInstant(fire_at),
         window_ends_at=window,
     )
 
@@ -225,13 +227,14 @@ def _moment_command(
 ) -> snap_moment.MomentCommand:
     K = snap_moment.MomentCommandKind
     m = snap_moment
-    window_end = state.window_ends_at or state.fire_at
+    fire_at = state.fire_at.reveal()
+    window_end = state.window_ends_at or fire_at
     commands: dict[snap_moment.MomentCommandKind, snap_moment.MomentCommand] = {
-        K.TRIGGER: m.Trigger(at=state.fire_at),
+        K.TRIGGER: m.Trigger(at=fire_at),
         K.CAPTURE: m.Capture(at=window_end - ONE_SECOND),
-        K.CAPTURE_FAILED: m.CaptureFailed(at=state.fire_at),
+        K.CAPTURE_FAILED: m.CaptureFailed(at=fire_at),
         K.EXPIRE_WINDOW: m.ExpireWindow(at=window_end),
-        K.MARK_NOT_REACHED: m.MarkNotReached(at=state.fire_at),
+        K.MARK_NOT_REACHED: m.MarkNotReached(at=fire_at),
     }
     return commands[kind]
 
@@ -257,7 +260,7 @@ def _media_state(status: media_asset.MediaStatus) -> media_asset.MediaAssetState
     retention = timedelta(days=SETTINGS.media_retention_days)
     expires = BASE + retention if status is media_asset.MediaStatus.READY else None
     return media_asset.MediaAssetState(
-        asset_id="asset-demo-1", status=status, captured_at=BASE, expires_at=expires
+        asset_id="asset-demo-1", status=status, captured_at=BASE, expires_at=expires, retry_count=0
     )
 
 
@@ -287,7 +290,7 @@ MEDIA = MachineCase(
     terminal_exceptions=frozenset(),
     sample_state=_media_state,
     sample_command=_media_command,
-    decide=lambda s, c: media_asset.decide(s, c, SETTINGS),
+    decide=lambda s, c: media_asset.decide(s, c, SETTINGS, retry_limit=RETRY_LIMIT),
     start=media_asset.MediaStatus.PENDING_UPLOAD,
 )
 

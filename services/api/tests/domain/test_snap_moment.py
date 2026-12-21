@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+import copy
+import pickle
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -22,6 +24,7 @@ from cotraining.domain.snap_moment import (
     MomentMissedReason,
     MomentStatus,
     MomentTriggered,
+    SecretInstant,
     SnapMomentState,
     Trigger,
     decide,
@@ -40,7 +43,7 @@ def scheduled() -> SnapMomentState:
         moment_id="moment-demo-1",
         session_id="session-demo-1",
         status=MomentStatus.SCHEDULED,
-        fire_at=FIRE_AT,
+        fire_at=SecretInstant(FIRE_AT),
     )
 
 
@@ -107,7 +110,17 @@ def test_untriggered_moment_at_session_end_is_not_reached() -> None:
 
 
 def test_trigger_before_fire_at_is_refused() -> None:
-    no(scheduled(), Trigger(at=FIRE_AT - ONE_SECOND), RefusalReason.TOO_EARLY)
+    no(scheduled(), Trigger(at=FIRE_AT - ONE_SECOND), RefusalReason.ILLEGAL_TRANSITION)
+
+
+def test_an_early_trigger_refusal_reveals_nothing() -> None:
+    early = decide(scheduled(), Trigger(at=FIRE_AT - ONE_SECOND), SETTINGS)
+    illegal = decide(triggered(), Trigger(at=FIRE_AT - ONE_SECOND), SETTINGS)
+    assert isinstance(early, Refused)
+    assert isinstance(illegal, Refused)
+    assert early.reason is RefusalReason.ILLEGAL_TRANSITION
+    assert early.detail == "scheduled does not accept trigger"
+    assert illegal.detail == "triggered does not accept trigger"
 
 
 def test_capture_at_the_window_end_is_refused() -> None:
@@ -122,6 +135,48 @@ def test_fire_at_stays_out_of_repr() -> None:
     assert FIRE_AT.isoformat() not in repr(scheduled())
     assert str(FIRE_AT) not in repr(scheduled())
     assert "fire_at" not in repr(scheduled())
+
+
+def test_secret_instant_text_holds_nothing_of_the_instant() -> None:
+    secret = SecretInstant(FIRE_AT)
+    for text in (repr(secret), str(secret), f"{secret}", repr(scheduled())):
+        assert "2026" not in text
+        assert FIRE_AT.isoformat() not in text
+
+
+def test_fire_at_stays_out_of_asdict() -> None:
+    with pytest.raises(TypeError, match="secret"):
+        asdict(scheduled())
+
+
+def test_fire_at_stays_out_of_pickle() -> None:
+    with pytest.raises(TypeError, match="secret"):
+        pickle.dumps(scheduled())
+
+
+def test_fire_at_cannot_be_copied() -> None:
+    with pytest.raises(TypeError, match="secret"):
+        copy.copy(SecretInstant(FIRE_AT))
+    with pytest.raises(TypeError, match="secret"):
+        copy.deepcopy(scheduled())
+
+
+def test_secret_instant_refuses_a_naive_datetime() -> None:
+    with pytest.raises(ValueError, match="fire_at must be timezone-aware"):
+        SecretInstant(datetime(2026, 3, 2, 7, 17, 43))
+
+
+def test_secret_instant_compares_by_value() -> None:
+    assert SecretInstant(FIRE_AT) == SecretInstant(FIRE_AT)
+    assert hash(SecretInstant(FIRE_AT)) == hash(SecretInstant(FIRE_AT))
+    assert SecretInstant(FIRE_AT) != SecretInstant(FIRE_AT + ONE_SECOND)
+    assert SecretInstant(FIRE_AT).reveal() == FIRE_AT
+    assert scheduled() == scheduled()
+
+
+def test_replace_keeps_fire_at() -> None:
+    state = replace(scheduled(), status=MomentStatus.TRIGGERED)
+    assert state.fire_at.reveal() == FIRE_AT
 
 
 def _command(kind: MomentCommandKind) -> MomentCommand:

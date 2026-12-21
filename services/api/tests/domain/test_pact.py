@@ -37,6 +37,7 @@ from cotraining.settings import IntRange, Settings
 
 SETTINGS = Settings()
 AT = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)  # synthetic instant
+ACTIVATED_AT = datetime(2026, 2, 23, 9, 0, tzinfo=UTC)  # synthetic: the last signature
 A = "user-synthetic-a"
 B = "user-synthetic-b"
 STRANGER = "user-synthetic-z"
@@ -59,6 +60,7 @@ def active(requested_by: str | None = None) -> PactState:
         status=PactStatus.ACTIVE,
         weekly_targets=((A, TARGET), (B, TARGET)),
         pause_requested_by=requested_by,
+        activated_at=ACTIVATED_AT,
     )
 
 
@@ -104,6 +106,16 @@ def test_second_sign_activates_the_pact_and_targets_may_differ() -> None:
     assert result.state.status is PactStatus.ACTIVE
     assert result.state.weekly_targets == ((A, TARGET), (B, other))
     assert isinstance(result.events[0], PactActivated)
+
+
+def test_the_last_signature_records_activated_at_and_the_signer() -> None:
+    state = replace(pending(frozenset({A})), weekly_targets=((A, TARGET),))
+    assert state.activated_at is None
+    result = transitioned(decide(state, Sign(member_id=B, weekly_target=TARGET, at=AT), SETTINGS))
+    assert result.state.activated_at == AT
+    assert result.events == (
+        PactActivated(pact_id="pact-demo-1", member_id=B, weekly_target=TARGET, at=AT),
+    )
 
 
 @pytest.mark.parametrize("make", [pending, active, paused], ids=["pending", "active", "paused"])
@@ -184,6 +196,28 @@ def test_a_second_renew_is_refused(status: PactStatus) -> None:
         RefusalReason.ALREADY_RENEWED,
         state,
     )
+
+
+def test_a_pact_that_never_activated_cannot_renew() -> None:
+    signed = transitioned(
+        decide(pending(), Sign(member_id=A, weekly_target=TARGET, at=AT), SETTINGS)
+    )
+    left = transitioned(decide(signed.state, Leave(member_id=B, at=AT), SETTINGS))
+    state = left.state
+    assert state.status is PactStatus.ENDED
+    assert state.activated_at is None
+    refused(
+        decide(state, Renew(member_id=A, at=AT + timedelta(minutes=1)), SETTINGS),
+        RefusalReason.NEVER_ACTIVATED,
+        state,
+    )
+
+
+def test_an_activated_pact_that_ended_renews() -> None:
+    left = transitioned(decide(active(), Leave(member_id=B, at=AT), SETTINGS))
+    assert left.state.activated_at == ACTIVATED_AT
+    result = transitioned(decide(left.state, Renew(member_id=A, at=AT), SETTINGS))
+    assert result.state.renewed_at == AT
 
 
 def test_renew_by_a_stranger_is_refused() -> None:

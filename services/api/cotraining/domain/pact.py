@@ -6,7 +6,13 @@ when a member resumes); ``active -> completed`` at the end date; ``pending | act
 ended`` when a member leaves. ``Renew`` by a member on a completed or ended pact records
 ``renewed_at``, emits ``PactRenewed`` and leaves it terminal: the next period is a new pact with
 the same members. A pact renews once; a second ``Renew`` is refused ``already_renewed``, so a
-retried request cannot create a second pact.
+retried request cannot create a second pact. A pact that ended from ``pending``, before every
+member signed, never became active (``activated_at`` is ``None``): its ``Renew`` is refused
+``never_activated``.
+
+The last signature emits ``PactActivated`` and no ``PactSigned``: one event per command (AC-X2).
+``PactActivated`` carries the last signer's ``member_id`` and ``weekly_target``, so a projection
+of signatures folds ``PactSigned`` and ``PactActivated`` alike.
 
 Pure: no I/O, no clock, no random; numbers come from ``Settings``.
 """
@@ -78,6 +84,7 @@ class PactState:
     pause_requested_by: str | None = None
     paused_until: datetime | None = None
     renewed_at: datetime | None = None
+    activated_at: datetime | None = None
 
 
 # --- commands ------------------------------------------------------------------------------------
@@ -155,7 +162,8 @@ class PactSigned:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PactActivated:
-    """The last signature: the pact becomes active (AC-2.3)."""
+    """The last signature: the pact becomes active (AC-2.3). It is that member's signature too
+    (no ``PactSigned`` follows it): a projection of signatures folds it like ``PactSigned``."""
 
     pact_id: str
     member_id: str
@@ -250,7 +258,11 @@ def _sign(state: PactState, command: PactCommand, settings: Settings) -> PactDec
     if len(signed_by) == len(state.member_ids):
         return Transitioned(
             state=replace(
-                state, status=PactStatus.ACTIVE, signed_by=signed_by, weekly_targets=targets
+                state,
+                status=PactStatus.ACTIVE,
+                signed_by=signed_by,
+                weekly_targets=targets,
+                activated_at=cmd.at,
             ),
             events=(
                 PactActivated(
@@ -348,6 +360,8 @@ def _renew(state: PactState, command: PactCommand, settings: Settings) -> PactDe
     cmd = expect(command, Renew)
     if cmd.member_id not in state.member_ids:
         return _refuse(state, RefusalReason.NOT_A_MEMBER, f"{cmd.member_id} is not a member")
+    if state.activated_at is None:
+        return _refuse(state, RefusalReason.NEVER_ACTIVATED, "the pact never became active")
     if state.renewed_at is not None:
         return _refuse(state, RefusalReason.ALREADY_RENEWED, "the pact has been renewed")
     return Transitioned(

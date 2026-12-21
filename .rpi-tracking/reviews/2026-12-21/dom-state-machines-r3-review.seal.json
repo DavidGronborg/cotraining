@@ -1,0 +1,192 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "dom-state-machines-r3",
+  "run": "wf-wave-wp2-event-store-roles-r3",
+  "label": "review:dom-state-machines-r3",
+  "sealedAt": "2026-12-21T21:32:38.223Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-21/dom-state-machines-r3-review.md",
+    "sha256": "9ea0db0df8b1db00008f94994a81d1a7772804af5405ba071c1dbfc3e00d1a4c"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "41e2cba92a7e05f0db13f633c50e90f05dd13531"
+  },
+  "head": "3e5b96e41148fa3df530999991fecadf2b5bc4cf",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "b142726cd2f7a5a917386c955e55b2fec92049987feceebf9112d28645883da1",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/media_asset.py",
+      "sha256": "cb366b86822f762b7fa18830255a428f5a95f1d62072cf98c55030cd7871e926",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/pact.py",
+      "sha256": "1fb827774938bd5cc8784807a3ee78c45840be7fa1e513618914926a7e03b984",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/pact_week.py",
+      "sha256": "81b8376c1dca880b31e61e8ea858a51c3930a9baabadfa61a270f87fc6234163",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/planned_session.py",
+      "sha256": "bf20d38f46a6323a5fd162b12198f91532e8857b5c9d7b440f5709e097351fb0",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/snap_moment.py",
+      "sha256": "10d4e7825449cf9e6d224e77f335393d1f4ef951f3a2d05eb5eb200b4f7d8df9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/state_machine.py",
+      "sha256": "681593e619db49caa6300b792dfb5274c558fd6679eef6df68a69cbe3ab0f858",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/machine_samples.py",
+      "sha256": "fb98d54b570dfd9232a11e0fe1bf19965b071090111f8b2a02ad42dd66f209c1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_media_asset.py",
+      "sha256": "6425e1116b71f8b5fe5df7bbe02e02a7786d88c7fd6ad21a0b8e468061880f4e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_pact.py",
+      "sha256": "7094dd9b274edf1a0fb125e998186187787af51288873795873f141b678f1a00",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_pact_week.py",
+      "sha256": "eb1f850d0c71c621053b5660bd4dea025c538d7b8bc75ac03e1bf1828597a6fa",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_planned_session.py",
+      "sha256": "e2329f6b29e12a03a49559d307a2993c81f409b437767c7e8d143bcf54d3a579",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_snap_moment.py",
+      "sha256": "1bf6fc2b22c9125c52d14289e1f1edf0066f6b581883cf8d5a2a5e95d1634a2a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_state_machine.py",
+      "sha256": "012069992dabffe118c6d98d90a5b46f1534b3ebec3be99f79da6b424c24169c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_state_machine_tables.py",
+      "sha256": "e4e1e77178fd361956892f7ae62a892c79b010482283deb5c5f905262e0c77a9",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-state-machines-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-state-machines-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-state-machines-r3.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-state-machines.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-state-machines-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-state-machines-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-state-machines-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-state-machines-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-state-machines-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-state-machines-r3-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-state-machines-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
