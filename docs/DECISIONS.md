@@ -80,6 +80,7 @@ Review round 2 (rework of the W1a review, same slice):
 ## David's decisions
 
 - **O1, iOS bundle identifier: `dk.dsgit.cotraining`** (proposed 2026-12-21 and unopposed by David; he can still change it before the first build). It is permanent for the App Store record. Builds run under the Expo owner `dsgronborgs-team` and the Azure subscription `AgentFabrikken-Central`, resource group `rg-cotraining` in swedencentral. Per W1a mobile decision 3, these identifiers are set in the build environment (`COTRAINING_IOS_BUNDLE_ID`) and recorded here, not in the config.
+- **Build identifiers in `eas.json`** (2026-12-21). The first EAS build failed in *Read app config*: the builder re-evaluates `app.config.ts`, and the ids were set only in the local shell. Both ids now sit in every `eas.json` profile's `env`. This replaces W1a mobile decision 3's "set in the build environment" for these two; the config guard is unchanged.
 
 ## Spec inconsistencies and their resolution
 

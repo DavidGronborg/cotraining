@@ -37,23 +37,7 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 
    `eas init` creates the project on expo.dev and prints its project id (a UUID). Because the config is dynamic (`app.config.ts`), it cannot write the id into the config and says so: that is expected. Copy the id.
 
-5. **Give the build its identifiers.** Set the two variables in the shell you build from (they are identifiers, not secrets, but they stay out of the repository so nobody commits a guess):
-
-   ```bash
-   # bash
-   export COTRAINING_IOS_BUNDLE_ID=dk.<domain>.cotraining
-   export COTRAINING_EAS_PROJECT_ID=<the id eas init printed>
-   ```
-
-   ```powershell
-   # PowerShell
-   $env:COTRAINING_IOS_BUNDLE_ID = "dk.<domain>.cotraining"
-   $env:COTRAINING_EAS_PROJECT_ID = "<the id eas init printed>"
-   ```
-
-   Alternatively create them once as EAS environment variables (`eas env:create`, visibility *plain text*, for the environments you build). Check the result with `npx expo config --type public` in `apps/mobile`: it shows the bundle id and `extra.eas.projectId`.
-
-   Every `eas.json` profile sets `COTRAINING_BUILD_PROFILE`, and EAS itself sets `EAS_BUILD_PROFILE` on its builders. Either one makes `app.config.ts` strict: a missing or malformed id stops the build with a message naming the variable and this file.
+5. **Give the build its identifiers.** Done for this project: every profile in `apps/mobile/eas.json` sets `COTRAINING_IOS_BUNDLE_ID=dk.dsgit.cotraining` and `COTRAINING_EAS_PROJECT_ID=427d868c-8c2a-404e-8268-90caca56f70d`, because the EAS builder evaluates `app.config.ts` again on its own machine. The first build (2026-12-21) failed in *Read app config* while the two ids were set only in the local shell. Both are decided identifiers, not secrets. A shell variable of the same name overrides them locally only, so change them in `eas.json`.
 
 6. **Build for the store.**
 
