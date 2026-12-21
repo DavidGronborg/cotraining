@@ -1,0 +1,123 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp0-infra-bicep",
+  "run": "wf-wave-wp0-mobile-shell",
+  "label": "union-review:wp0-mobile-shell",
+  "sealedAt": "2026-12-21T09:57:16.248Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-21/wf-wave-wp0-mobile-shell-union-review.md",
+    "sha256": "2aa4cdea6021ce9e44cc36419151bcecf35d0f550317d27bfe1645fb67001ddb"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "a979753e880c549ae4fc044909fd6bc64908a1ee"
+  },
+  "head": "a979753e880c549ae4fc044909fd6bc64908a1ee",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "a781cfe51283657ff7cee57413f4f58ea2af56e430566f4afd6375387005eddc",
+  "files": [
+    {
+      "status": "A",
+      "path": ".github/workflows/deploy.yml",
+      "sha256": "f0cb640ee0986ab9da1417dc0650781960143bda4c3b097f26d769270ff2b902",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "infra/bicepconfig.json",
+      "sha256": "856b38f13aee029e567f421d67c102ca337549063eab00c2b39724c8e7468743",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "infra/main.bicep",
+      "sha256": "8bfc2102058569765a8e08b1f11d23b986ea5aa0f8d284dde9b9ba8902f8a1e8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "infra/main.dev.bicepparam",
+      "sha256": "3613d6d37a3e53cc5aaddf0199df132436bc55c6c339bd1fe3bb7bd526f6fa16",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "infra/verify.mjs",
+      "sha256": "5617313895128a894557118be6f4db219db0a222b135c44528b4b1ff7da650ed",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp0-infra-bicep-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp0-infra-bicep.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp0-infra-bicep-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp0-infra-bicep-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp0-infra-bicep-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp0-infra-bicep-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "infra/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

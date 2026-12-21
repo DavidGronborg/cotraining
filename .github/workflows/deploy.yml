@@ -1,0 +1,95 @@
+# Deploy the hosted environment (infra/main.bicep) to rg-cotraining.
+#
+# Manually triggered only (workflow_dispatch): it never runs on push, pull request or a schedule.
+# SPEC section 5 says "on push to main"; decision D6 and W1a narrow that to a manual run, because
+# pushing, merging and deploying are David's (docs/DECISIONS.md, W1a). Run it with mode what-if first.
+#
+# Azure sign-in is OIDC federated credentials: no client secret exists. Every subscription, tenant and
+# client identifier comes from a repository variable, never a literal. The one secret, the PostgreSQL
+# admin password, comes from the repository secret PG_ADMIN_PASSWORD and reaches the template through
+# infra/main.dev.bicepparam's readEnvironmentVariable. Hand steps: docs/DEPLOY.md.
+#
+# Before sign-in, `node infra/verify.mjs --inputs` refuses an empty password secret, a latest or malformed
+# tag, an image path that is not lower case, and (mode deploy) the decommission placeholder. The password
+# reaches only the What-if and Deploy steps; the check sees just whether it is set.
+#
+# Migrations before traffic arrive with W2 (wp2-event-store-roles); W1a deploys infrastructure only.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: what-if previews the change; deploy applies it
+        type: choice
+        options:
+          - what-if
+          - deploy
+        default: what-if
+      image_tag:
+        description: Pinned image tag of ghcr.io/<owner>/cotraining-api (never latest)
+        type: string
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: hosted
+    env:
+      CT_IMAGE_TAG: ${{ inputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Image references must be lower case; github.repository_owner keeps the owner's case.
+      - name: Image path (lower-case owner)
+        run: |
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "CT_IMAGE=ghcr.io/${owner}/cotraining-api" >> "$GITHUB_ENV"
+
+      - name: Check the deploy inputs
+        env:
+          CT_MODE: ${{ inputs.mode }}
+          PG_ADMIN_PASSWORD_SET: ${{ secrets.PG_ADMIN_PASSWORD != '' }}
+        run: node infra/verify.mjs --inputs
+
+      - name: Install the Bicep CLI
+        run: az bicep install
+
+      - name: Verify offline (build, build-params, secret-literal scan)
+        run: node infra/verify.mjs
+
+      - name: Azure sign-in (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        if: ${{ inputs.mode == 'what-if' }}
+        env:
+          PG_ADMIN_PASSWORD: ${{ secrets.PG_ADMIN_PASSWORD }}
+        run: >-
+          az deployment group what-if
+          --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}"
+          --template-file infra/main.bicep
+          --parameters infra/main.dev.bicepparam
+
+      - name: Deploy
+        if: ${{ inputs.mode == 'deploy' }}
+        env:
+          PG_ADMIN_PASSWORD: ${{ secrets.PG_ADMIN_PASSWORD }}
+        run: >-
+          az deployment group create
+          --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}"
+          --name "cotraining-${{ github.run_number }}"
+          --template-file infra/main.bicep
+          --parameters infra/main.dev.bicepparam
