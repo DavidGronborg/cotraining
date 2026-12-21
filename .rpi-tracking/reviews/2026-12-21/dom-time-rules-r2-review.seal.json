@@ -1,0 +1,144 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "dom-time-rules-r2",
+  "run": "wf-wave-wp2-event-store-roles-r2",
+  "label": "review:dom-time-rules-r2",
+  "sealedAt": "2026-12-21T19:05:38.729Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-21/dom-time-rules-r2-review.md",
+    "sha256": "480e36d1a9b3ea9077df382e29d7788af936571693c3ae808f2ac7025ec77c8f"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "017fc399e52877544192fc13b7ab4fe9aff9b7ac"
+  },
+  "head": "24cbb4c3278df762a614f4e1d4ab8ba9b15c1284",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "ea54a0613a3738bcc1f08ccafd9a97cabb4aea112b993d457dbab342bc0d17a6",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/planning_rules.py",
+      "sha256": "34579230316829b41567d0253688a99b4e90b0d8aa852524a64bfa1ecb9e39f4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/zone_time.py",
+      "sha256": "656e51b33554526a61367a39a5d4a33e391eb461abc364ebe71389055b6c78a5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_planning_rules.py",
+      "sha256": "ff67e0be3c6dadaaedfaa5850df4f194d9e3f9caacd25168c75b62ff9b213422",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_zone_time.py",
+      "sha256": "7dcf059fa4cb11e7b369a11745280e8da30533d8a989b1df303eea5016ed36c7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_zones.py",
+      "sha256": "56007d5fc675343226cc595f0b975d63c45ec6d04ef5185f16b8c43dee4e783c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/zones.py",
+      "sha256": "e7b3268c7b4f92cb9f79f151d33f43b4b0edcc5d1da6be452563b41c07a1b429",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-time-rules-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-time-rules-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-time-rules-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-time-rules.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-time-rules-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-time-rules-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-time-rules-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-time-rules-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-time-rules-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-time-rules-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-time-rules-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

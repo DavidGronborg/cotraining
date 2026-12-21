@@ -58,7 +58,10 @@ def test_rule_zone_agrees_with_zoneinfo(key: str) -> None:
     try:
         real = ZoneInfo(key)
     except ZoneInfoNotFoundError:
-        pytest.skip("no tz database in this environment (DECISIONS W2 decision 1)")
+        pytest.skip(
+            "no tz database in this environment "
+            "(docs/DECISIONS.md, W2 decisions for slice dom-time-rules, decision 1)"
+        )
     rule = ZONES[key]
     instant = datetime(2026, 1, 1, tzinfo=UTC)
     stop = datetime(2029, 1, 1, tzinfo=UTC)
@@ -76,7 +79,10 @@ def test_rule_zone_local_to_utc_agrees_with_zoneinfo_on_transition_days(key: str
     try:
         real = ZoneInfo(key)
     except ZoneInfoNotFoundError:
-        pytest.skip("no tz database in this environment (DECISIONS W2 decision 1)")
+        pytest.skip(
+            "no tz database in this environment "
+            "(docs/DECISIONS.md, W2 decisions for slice dom-time-rules, decision 1)"
+        )
     rule = ZONES[key]
     instant = datetime(2026, 1, 1, tzinfo=UTC)
     stop = datetime(2029, 1, 1, tzinfo=UTC)

@@ -1,7 +1,8 @@
 """Test-only rule-based time zones. Never imported by ``cotraining``.
 
-The project environment has no tz database (docs/DECISIONS.md, W2 decisions for slice
-dom-time-rules, decision 1), so ``ZoneInfo`` cannot resolve a key there. These zones mirror the
+The project environment has no tz database
+(docs/DECISIONS.md, W2 decisions for slice dom-time-rules, decision 1),
+so ``ZoneInfo`` cannot resolve a key there. These zones mirror the
 IANA rules of Europe/Copenhagen, Asia/Kolkata and Australia/Adelaide for 2025-2029 and drive the
 same ``datetime`` machinery ``ZoneInfo`` does: ``utcoffset`` honouring PEP 495 ``fold`` and an
 explicit ``fromutc``. ``test_zones.py`` compares them with ``ZoneInfo`` wherever tz data exists.
