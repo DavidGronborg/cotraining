@@ -6,3 +6,8 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 .tmp/
+.expo/
+apps/mobile/dist/
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/expo-env.d.ts

@@ -2,10 +2,11 @@
   "name": "cotraining",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/mobile"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "check": "node scripts/check.mjs"

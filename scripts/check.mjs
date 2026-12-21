@@ -2,19 +2,22 @@
 // The one verification entry point for this repository.
 //
 //   node scripts/check.mjs              same as --fast
-//   node scripts/check.mjs --fast       lint, format, types, tests, clock/random guard + literal scan, contracts
+//   node scripts/check.mjs --fast       lint, format, types, tests, clock/random guard + literal scan, contracts,
+//                                       mobile lint, mobile typecheck, mobile test
 //   node scripts/check.mjs --full       --fast, then the compose smoke (six services healthy, /health 200)
 //   node scripts/check.mjs --keep-going run every step and fail at the end instead of at the first failure
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument
 // list is a constant; `uv` and `docker` are spawned directly and Node scripts as `node <script>`, never
-// through a shell.
+// through a shell. The mobile steps run the workspace's own eslint, tsc and jest bins the same way.
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const API = join(ROOT, 'services', 'api');
+const MOBILE = join(ROOT, 'apps', 'mobile');
 const COMPOSE = join(ROOT, 'infra', 'compose.yaml');
 const API_HEALTH = 'http://127.0.0.1:4710/health';
 
@@ -39,6 +42,15 @@ function spawnStep(cmd, argv, cwd) {
 
 const uv = (...argv) => spawnStep('uv', argv, API);
 
+// Runs a bin of apps/mobile's dependencies with this Node. The bin is resolved when the step runs, so
+// a missing install reports "could not run" for that step instead of crashing the whole check.
+function mobileBin(pkg, binPath, ...argv) {
+  return () => {
+    const pkgJson = createRequire(join(MOBILE, 'package.json')).resolve(`${pkg}/package.json`);
+    return spawnStep(process.execPath, [join(dirname(pkgJson), binPath), ...argv], MOBILE)();
+  };
+}
+
 const FAST = [
   ['uv sync', uv('sync', '--frozen', '--quiet')],
   ['ruff check', uv('run', '--frozen', 'ruff', 'check')],
@@ -47,6 +59,9 @@ const FAST = [
   ['pytest', uv('run', '--frozen', 'pytest')],
   ['scan', uv('run', '--frozen', 'python', '-m', 'tools.scan')],
   ['contracts', spawnStep(process.execPath, [join(ROOT, 'packages', 'contracts', 'scripts', 'check-stale.mjs')], ROOT)],
+  ['mobile lint', mobileBin('eslint', join('bin', 'eslint.js'), '.', '--max-warnings', '0')],
+  ['mobile typecheck', mobileBin('typescript', join('bin', 'tsc'), '--noEmit', '-p', 'tsconfig.json')],
+  ['mobile test', mobileBin('jest', join('bin', 'jest.js'), '--ci')],
 ];
 
 async function composeSmoke() {

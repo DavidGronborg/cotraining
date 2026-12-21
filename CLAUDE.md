@@ -15,7 +15,7 @@ CoTraining is a two-person accountability app: two partners sign a pact, plan se
 | Path | Purpose |
 | --- | --- |
 | `AGENTS.md` | Root rules for every agent, including the AI-RISK section 3 prohibitions and the AC-X12 stop list |
-| `apps/mobile/` | Expo app (empty until W1; `modules/dual-capture/` from WP4) |
+| `apps/mobile/` | Expo app (SDK 58 development build, workspace `@cotraining/mobile`; `modules/dual-capture/` from WP4) |
 | `apps/web/` | Next.js static export (empty until W1) |
 | `services/api/` | Python package `cotraining`: domain, app, http, jobs, settings; tests; `tools/scan.py` |
 | `services/worker/` | The `Dockerfile`: one image, four entrypoints (`api`, `tick`, `moment`, `media`) |
@@ -30,12 +30,12 @@ Every package directory has its own `AGENTS.md`: read it before changing that pa
 
 ## Commands
 
-Run from the repository root. Toolchain: Python 3.12 via `uv`, Node 20+ with npm, Docker with Compose.
+Run from the repository root. Toolchain: Python 3.12 via `uv`, Node 22.13+ with npm, Docker with Compose.
 
 ```bash
 uv sync --project services/api            # install: Python 3.12 + dependencies + dev tools
-npm ci                                    # install: Node workspaces (packages/contracts)
-node scripts/check.mjs                    # verify (= --fast): uv sync, ruff check, ruff format --check, mypy, pytest, scan, contracts
+npm ci                                    # install: Node workspaces (packages/contracts, apps/mobile)
+node scripts/check.mjs                    # verify (= --fast): uv sync, ruff check, ruff format --check, mypy, pytest, scan, contracts, mobile lint, mobile typecheck, mobile test
 node scripts/check.mjs --full             # verify + compose smoke: six services healthy, GET /health 200, then down -v
 uv run --directory services/api ruff check                   # lint
 uv run --directory services/api ruff format --check          # format
@@ -44,12 +44,16 @@ uv run --directory services/api pytest                       # unit tests
 uv run --directory services/api python -m tools.scan         # clock/random guard (AC-X4) + literal scan (AC-X1)
 npm run generate -w @cotraining/contracts                    # regenerate openapi.json and the TS client (one command, AC-X6)
 npm run check -w @cotraining/contracts                       # stale-client check + tsc --noEmit
+npm run lint -w @cotraining/mobile                           # mobile lint (eslint-config-expo, zero warnings)
+npm run typecheck -w @cotraining/mobile                      # mobile types (tsc --noEmit, strict)
+npm test -w @cotraining/mobile                               # mobile tests (jest-expo + React Native Testing Library)
+npm run export:ios -w @cotraining/mobile                     # iOS JS bundle into apps/mobile/dist (no native build; that is EAS, docs/RELEASE-IOS.md)
 docker compose -f infra/compose.yaml up -d --build --wait    # local environment: all six services healthy
 curl -fsS http://localhost:4710/health                       # {"status":"ok"}
 docker compose -f infra/compose.yaml down -v                 # stop and remove the local volume
 ```
 
-`node scripts/check.mjs --fast` is every slice's verification; `--full` runs on `main` after each land. There is no production build step beyond the image (`docker build -f services/worker/Dockerfile -t cotraining:dev .`).
+`node scripts/check.mjs --fast` is every slice's verification; `--full` runs on `main` after each land. There is no production build step beyond the image (`docker build -f services/worker/Dockerfile -t cotraining:dev .`) and, for the iOS app, the EAS cloud build that David runs: `docs/RELEASE-IOS.md` takes a build to TestFlight internal testing.
 
 ## Ports
 
