@@ -21,7 +21,7 @@ Round 2 of slice wp2-event-store-roles fixes two findings of the W2 union review
 
 - Already shipped: NO - `scripts/already-shipped.mjs --slug wp2-event-store-roles-r2 --repo <worktree> --term tzdata --term _ENV_PREFIX` exited 1 with 23 hits, all dispositioned. The `tzdata` pickaxe and worktree-file hits are sibling slices (dom-moment-draw, dom-time-rules, the union worktree) mentioning tzdata in their commits and tracking logs; none adds it to a manifest (`grep -c tzdata` on `services/api/pyproject.toml` and `uv.lock` gives 0 in wp2-union, dom-time-rules-r2 and main). The `_ENV_PREFIX` pickaxe hits are this slice's own round 1 (fee94a1, 0242380), where `roles.py:23` defines `_ENV_PREFIX`. No branch or worktree carries the round-2 change.
 - Task kind: change - STAGE-INPUT taskKind.
-- Premise: CONFIRMED - (a) the scan fails today: `node scripts/secret-scan.mjs` printed `services/api/alembic/versions/0001_domain_events.py:38 generic-assignment` and `167 files, 2 findings`, exit 1; (b) line 38 is `_PASSWORD_ENV_PREFIX = "COTRAINING_DB_PASSWORD_"  # noqa: S105 - a variable-name prefix, not a password`, a variable-name prefix and no secret; (c) `tzdata` is absent from `services/api/pyproject.toml:7-13` (dependencies) and from `uv.lock` (grep returns nothing); (d) no code resolves a zone key yet (union review F-m4: no `ZoneInfo(` under `cotraining/`). One correction to the task text: the scan finds a second hit, below.
+- Premise: CONFIRMED - (a) the scan fails today: `node scripts/secret-scan.mjs` printed `services/api/alembic/versions/0001_domain_events.py:38 generic-assignment` and `167 files, 2 findings`, exit 1; (b) line 38 assigns the module-private environment-variable prefix constant (its name holds the password word; its value is the environment-variable name stem, marked `noqa: S105`), a variable-name prefix and no secret; (c) `tzdata` is absent from `services/api/pyproject.toml:7-13` (dependencies) and from `uv.lock` (grep returns nothing); (d) no code resolves a zone key yet (union review F-m4: no `ZoneInfo(` under `cotraining/`). One correction to the task text: the scan finds a second hit, below.
 
 ## Research Questions
 
@@ -50,7 +50,7 @@ Rename the constant in revision 0001 to `_ENV_PREFIX` (the name `roles.py` alrea
 ### Codebase
 
 - `scripts/secret-scan.mjs:21` — `NAME_PATTERN` is `[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|client[_-]?secret)[A-Za-z0-9_.-]*`.
-- `scripts/secret-scan.mjs:38-44` — the `generic-assignment` rule: name, optional quote, `[:=]`, then a quoted literal of 8+ characters without whitespace (or a bare value). `_PASSWORD_ENV_PREFIX = "COTRAINING_DB_PASSWORD_"` fits it.
+- `scripts/secret-scan.mjs:38-44` — the `generic-assignment` rule: name, optional quote, `[:=]`, then a quoted literal of 8+ characters without whitespace (or a bare value). Revision 0001's prefix constant assignment fits it.
 - `scripts/secret-scan.mjs:56-72` — `ALLOWLIST` holds three value entries, each with a reason; `staleEntries` (`:119-121`) fails an entry that suppresses nothing.
 - `services/api/alembic/versions/0001_domain_events.py:38` — the hit; `:93` — the only use (`return _PASSWORD_ENV_PREFIX + role.upper()`); `:14` docstring mentions `COTRAINING_DB_PASSWORD_<ROLE>` (no `=`, no match).
 - `services/api/cotraining/adapters/db/roles.py:23` — `_ENV_PREFIX = "COTRAINING_DB_PASSWORD_"`, same value, no finding in today's scan.
