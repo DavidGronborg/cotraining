@@ -53,7 +53,7 @@ var mediaQueue = 'media-jobs'
 // them in the what-if output before the first deploy (docs/DEPLOY.md step 6).
 var roleStorageBlobDataContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var roleStorageQueueDataContributor = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
-var roleKeyVaultSecretsUser = '4633458b-17de-408a-b874-0d17d4e0db1c'
+var roleKeyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 
 // ---------------------------------------------------------------------------------------------------
 // Observability and identity

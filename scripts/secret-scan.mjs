@@ -66,7 +66,7 @@ export const ALLOWLIST = [
   },
   {
     kind: 'value',
-    match: '4633458b-17de-408a-b874-0d17d4e0db1c',
+    match: '4633458b-17de-408a-b874-0445c86b69e6',
     reason: 'Built-in Azure role definition id (Key Vault Secrets User) in infra/main.bicep: public, not a credential',
   },
 ];
