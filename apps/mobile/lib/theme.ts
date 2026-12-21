@@ -1,23 +1,28 @@
-// The few named values the W1a shell uses, so components hold no raw colour or number.
-// A stop-gap: the generated design tokens (packages/tokens, DESIGN-SYSTEM) replace this module.
+// The few named values the shell's screens read, so components hold no raw colour or number.
+// Mapped from the design tokens in lib/tokens (OKLCH source converted to sRGB). It exports the light theme
+// until a useTheme() slice switches light and dark; new code may read lib/tokens directly.
+import { radius, space, themes, type } from './tokens';
+
+const light = themes.light;
+
 export const theme = {
   color: {
-    ink: '#2b2a28',
-    inkSoft: '#5f5c57',
-    ground: '#faf8f4',
-    ok: '#2f6b3a',
-    error: '#a3302a',
-    onSolid: '#ffffff',
+    ink: light.ink,
+    inkSoft: light['ink-soft'],
+    ground: light['surface-page'],
+    ok: light['success-solid'],
+    error: light['danger-solid'],
+    onSolid: light['text-on-solid'],
   },
   space: {
-    s: 8,
-    m: 16,
-    l: 24,
+    s: space[2],
+    m: space[4],
+    l: space[5],
   },
   font: {
-    title: 28,
-    body: 17,
-    label: 15,
+    title: type.step4,
+    body: type.step0,
+    label: type.fsSmall,
   },
-  radius: 8,
+  radius: radius.chip,
 } as const;

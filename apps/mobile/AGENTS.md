@@ -12,7 +12,8 @@ Layout today:
 | `features/home/` | `HomeScreen.tsx` and its test |
 | `lib/api/` | `config.ts` (the API base URL from the app config) and `health.ts` (typed `GET /health`) |
 | `lib/i18n/` | `da.ts`, `en.ts` (catalogues), `index.ts` (i18next), `locale-store.ts` (Zustand) |
-| `lib/theme.ts` | the few named colours and sizes the shell uses, until the generated design tokens replace it |
+| `lib/tokens/` | the design tokens: OKLCH source for light and dark plus space, radius, type and motion (`source.ts`), the OKLCH-to-sRGB converter (`oklch.ts`), WCAG contrast maths (`contrast.ts`), the derived sRGB themes and scales (`index.ts`), and the AA contrast test (`tokens.contrast.test.ts`); a new text/background pair goes into that test |
+| `lib/theme.ts` | the shell's named colours and sizes, mapped from the `lib/tokens` light theme until a `useTheme()` hook switches themes |
 | `app.config.ts`, `eas.json` | configuration from the environment; the EAS build profiles |
 
 ## Stack
@@ -66,6 +67,6 @@ Strict rule: when `COTRAINING_BUILD_PROFILE` or `EAS_BUILD_PROFILE` is set, a mi
 - Every screen string is in both catalogues (da, en); `en` is typed as `typeof da` and a test compares the key sets.
 - Route files under `app/` only re-export screens: expo-router turns every file there into a route, so screens and their tests live in `features/`.
 - No typed routes (`experiments.typedRoutes`): the generated types make `tsc` fail until a dev server has run. `types/expo.d.ts` replaces the generated `expo-env.d.ts`.
-- No raw colour or size in a component: use `lib/theme.ts` (later the generated tokens).
+- No raw colour or size in a component: use `lib/theme.ts` or `lib/tokens`. A token value changes in `lib/tokens/source.ts` together with the platform's Duo CSS, never as a hex in code.
 - No URL in a component: the base URL comes from `lib/api/config.ts`.
 - Install Expo packages with `npx expo install <pkg>` from this directory, so versions match the SDK, and keep one copy of `react` in the root lockfile (`npm ls react`).
