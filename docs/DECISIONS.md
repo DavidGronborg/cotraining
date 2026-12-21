@@ -77,6 +77,10 @@ Review round 2 (rework of the W1a review, same slice):
 17. **Deploy inputs checked before sign-in** by `node infra/verify.mjs --inputs`: an empty or unset password secret, `latest` or a malformed tag, a non-lower-case image path, the parameter file's fallbacks, and in `mode: deploy` the decommission placeholder `2099-01-01`. The check receives only `secrets.PG_ADMIN_PASSWORD != ''`, never the password, which is now step-level env on What-if and Deploy only. `@minLength` on `pgAdminPassword` was not used, because `build-params` must keep passing offline with the variable unset.
 18. **Linter warnings fail `verify.mjs`** unless their rule is in `ALLOWED_WARNINGS` (empty), so decision 12's "no warnings" now has a failing check, shown by a planted unused parameter.
 
+## David's decisions
+
+- **O1, iOS bundle identifier: `dk.dsgit.cotraining`** (proposed 2026-12-21 and unopposed by David; he can still change it before the first build). It is permanent for the App Store record. Builds run under the Expo owner `dsgronborgs-team` and the Azure subscription `AgentFabrikken-Central`, resource group `rg-cotraining` in swedencentral. Per W1a mobile decision 3, these identifiers are set in the build environment (`COTRAINING_IOS_BUNDLE_ID`) and recorded here, not in the config.
+
 ## Spec inconsistencies and their resolution
 
 No spec file is edited from this repository; each is resolved in favour of the accepted architecture and recorded here.
