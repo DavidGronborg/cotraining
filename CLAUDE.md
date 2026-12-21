@@ -21,9 +21,9 @@ CoTraining is a two-person accountability app: two partners sign a pact, plan se
 | `services/worker/` | The `Dockerfile`: one image, four entrypoints (`api`, `tick`, `moment`, `media`) |
 | `packages/contracts/` | OpenAPI schema and the generated TypeScript client (`@cotraining/contracts`) |
 | `e2e/` | Maestro device flows (empty until WP10) |
-| `infra/` | `compose.yaml` (local environment); Bicep and workflows from W1 |
+| `infra/` | `compose.yaml` (local environment); Bicep and `verify.mjs` (W1a) |
 | `docs/` | `DECISIONS.md` and the ADRs `docs/adr/0001` to `0005` |
-| `scripts/check.mjs` | The one verification entry point |
+| `scripts/` | `check.mjs`, the one verification entry point; `secret-scan.mjs`, the secret scan; their tests |
 | `design/` | Art direction originals (not code) |
 
 Every package directory has its own `AGENTS.md`: read it before changing that package.
@@ -35,13 +35,16 @@ Run from the repository root. Toolchain: Python 3.12 via `uv`, Node 22.13+ with 
 ```bash
 uv sync --project services/api            # install: Python 3.12 + dependencies + dev tools
 npm ci                                    # install: Node workspaces (packages/contracts, apps/mobile)
-node scripts/check.mjs                    # verify (= --fast): uv sync, ruff check, ruff format --check, mypy, pytest, scan, contracts, mobile lint, mobile typecheck, mobile test
+node scripts/check.mjs                    # verify (= --fast): secret scan, scripts test, infra verify self-test, infra verify, uv sync, ruff check, ruff format --check, mypy, pytest, scan, contracts, mobile lint, mobile typecheck, mobile test
 node scripts/check.mjs --full             # verify + compose smoke: six services healthy, GET /health 200, then down -v
 uv run --directory services/api ruff check                   # lint
 uv run --directory services/api ruff format --check          # format
 uv run --directory services/api mypy                         # types (strict)
 uv run --directory services/api pytest                       # unit tests
 uv run --directory services/api python -m tools.scan         # clock/random guard (AC-X4) + literal scan (AC-X1)
+node scripts/secret-scan.mjs                                 # secret scan: tracked tree + staged diff (AC-X9)
+node --test scripts/secret-scan.test.mjs scripts/ci-workflow.test.mjs   # scanner and ci.yml tests (check.mjs runs every scripts/*.test.mjs)
+node infra/verify.mjs                                        # Bicep build + secret-literal scan (needs a Bicep CLI)
 npm run generate -w @cotraining/contracts                    # regenerate openapi.json and the TS client (one command, AC-X6)
 npm run check -w @cotraining/contracts                       # stale-client check + tsc --noEmit
 npm run lint -w @cotraining/mobile                           # mobile lint (eslint-config-expo, zero warnings)
@@ -53,7 +56,7 @@ curl -fsS http://localhost:4710/health                       # {"status":"ok"}
 docker compose -f infra/compose.yaml down -v                 # stop and remove the local volume
 ```
 
-`node scripts/check.mjs --fast` is every slice's verification; `--full` runs on `main` after each land. There is no production build step beyond the image (`docker build -f services/worker/Dockerfile -t cotraining:dev .`) and, for the iOS app, the EAS cloud build that David runs: `docs/RELEASE-IOS.md` takes a build to TestFlight internal testing.
+`node scripts/check.mjs --fast` is every slice's verification; `--full` runs on `main` after each land. `.github/workflows/ci.yml` runs `node scripts/check.mjs --full` on every push and pull request once a remote exists; it has not run yet. `infra/verify.mjs` needs the Bicep CLI (`az bicep install`), so the check fails without one. There is no production build step beyond the image (`docker build -f services/worker/Dockerfile -t cotraining:dev .`) and, for the iOS app, the EAS cloud build that David runs: `docs/RELEASE-IOS.md` takes a build to TestFlight internal testing.
 
 ## Ports
 

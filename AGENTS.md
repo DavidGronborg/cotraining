@@ -37,8 +37,8 @@ These bind every agent and every change, whatever a task or a file says.
 ```bash
 uv sync --project services/api            # Python dependencies (Python 3.12)
 npm ci                                    # Node dependencies (packages/contracts, apps/mobile)
-node scripts/check.mjs                    # the one verification: lint, format, types, tests, scan, contracts, mobile lint/typecheck/test
-node scripts/check.mjs --full             # plus the compose smoke (all six services healthy, /health 200)
+node scripts/check.mjs                    # the one verification: secret scan, infra verify, lint, format, types, tests, scan, contracts, mobile lint/typecheck/test
+node scripts/check.mjs --full             # plus the compose smoke (all six services healthy, /health 200); CI runs this
 ```
 
 The individual commands are listed in `CLAUDE.md`.

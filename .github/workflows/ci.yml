@@ -1,0 +1,58 @@
+# Continuous integration: the same verification a slice runs locally, `node scripts/check.mjs --full`,
+# on every push and pull request (AC-0.2). That chain includes the secret scan of the tracked tree and
+# the staged diff (scripts/secret-scan.mjs, AC-X9) and the offline infra verification (infra/verify.mjs).
+#
+# It holds no secret, reads no repository secret or variable, signs in to no cloud and deploys nothing.
+# The repository has no remote yet (decision D6), so this workflow has not run: it was validated by a
+# local YAML parse and by scripts/ci-workflow.test.mjs (docs/DECISIONS.md, W1b).
+#
+# Third-party actions are pinned to full commit SHAs, each with the release tag it was resolved from
+# (git ls-remote on the action's repository, 2026-12-21). Bump a pin by its SHA and tag together.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run; runs on main and other pushes always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The job never pushes, so the job token is not left in .git/config for the later steps.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.3'
+
+      - name: Install Node workspaces
+        run: npm ci
+
+      - name: Install Python 3.12 and the API's dependencies
+        run: uv sync --project services/api --frozen
+
+      # infra/verify.mjs needs a Bicep CLI; az puts the standalone binary in ~/.azure/bin, where
+      # verify.mjs looks for it. Same version as the W1a verification (decision 11).
+      - name: Install the Bicep CLI
+        run: az bicep install --version v0.43.8
+
+      # --full adds the compose smoke; ubuntu runners have Docker with Compose. The secret scan's staged-diff
+      # half sees an empty index on a fresh checkout, by design: in CI the tracked tree is what it scans.
+      - name: Check
+        run: node scripts/check.mjs --full

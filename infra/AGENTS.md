@@ -32,7 +32,7 @@ curl -fsS http://localhost:4710/health                       # {"status":"ok"}
 docker compose -f infra/compose.yaml down -v                 # stop and remove the volume
 ```
 
-`node scripts/check.mjs --full` runs the same smoke test.
+`node scripts/check.mjs --full` runs the same smoke test. `node scripts/check.mjs` (fast and full) also runs `node infra/verify.mjs --self-test` and `node infra/verify.mjs`, so a missing Bicep CLI or a failing Bicep build fails the check.
 
 The hosted environment, offline only:
 
