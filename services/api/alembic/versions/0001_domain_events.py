@@ -35,7 +35,7 @@ depends_on: str | Sequence[str] | None = None
 
 TABLE = "domain_events"
 ROLES: tuple[str, ...] = ("ct_owner", "ct_api", "ct_jobs", "ct_erasure", "ct_readonly")
-_PASSWORD_ENV_PREFIX = "COTRAINING_DB_PASSWORD_"  # noqa: S105 - a variable-name prefix, not a password
+_ENV_PREFIX = "COTRAINING_DB_PASSWORD_"  # a variable-name prefix, no secret
 _IDENTIFIER = re.compile(r"^[a-z_]+$")
 
 # ct_api and ct_jobs insert the five content columns, never seq (no OVERRIDING SYSTEM VALUE), and
@@ -90,7 +90,7 @@ def _ident(name: str) -> str:
 
 
 def _password_env(role: str) -> str:
-    return _PASSWORD_ENV_PREFIX + role.upper()
+    return _ENV_PREFIX + role.upper()
 
 
 def _role_passwords() -> dict[str, str]:

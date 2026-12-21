@@ -69,6 +69,12 @@ export const ALLOWLIST = [
     match: '4633458b-17de-408a-b874-0445c86b69e6',
     reason: 'Built-in Azure role definition id (Key Vault Secrets User) in infra/main.bicep: public, not a credential',
   },
+  {
+    kind: 'value',
+    match: 'scheme://user:pass@',
+    reason:
+      'Literal placeholder for the credential-URL shape, quoted in the wp2-event-store-roles tracking logs (round-1 plan, round-2 research): no host and no credential; docs/DECISIONS.md W2 decision 15',
+  },
 ];
 
 const BINARY_PROBE = 8000;
