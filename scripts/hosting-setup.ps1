@@ -26,13 +26,14 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Full = "$Owner/$Repo"
 $AppName = 'gh-cotraining-deploy'
 
+# PowerShell names are case-insensitive: a function called Az would call itself instead of az.
 function Step($text) { Write-Host "`n== $text" -ForegroundColor Cyan }
-function Az { $out = & az @args; if ($LASTEXITCODE -ne 0) { throw "az $($args -join ' ') failed" }; $out }
-function Gh { $out = & gh @args; if ($LASTEXITCODE -ne 0) { throw "gh $($args -join ' ') failed" }; $out }
+function Invoke-AzCli { $out = & az @args; if ($LASTEXITCODE -ne 0) { throw "az $($args -join ' ') failed" }; $out }
+function Invoke-GhCli { $out = & gh @args; if ($LASTEXITCODE -ne 0) { throw "gh $($args -join ' ') failed" }; $out }
 
 Step 'Subscription'
-Az account set --subscription $Subscription | Out-Null
-$sub = Az account show --query '{id:id, tenant:tenantId, name:name}' -o json | ConvertFrom-Json
+Invoke-AzCli account set --subscription $Subscription | Out-Null
+$sub = Invoke-AzCli account show --query '{id:id, tenant:tenantId, name:name}' -o json | ConvertFrom-Json
 if ($sub.name -ne 'AgentFabrikken-Central') { throw "Signed in to '$($sub.name)', not AgentFabrikken-Central. Stopping." }
 Write-Host "$($sub.name) ($($sub.id))"
 
@@ -45,7 +46,7 @@ $roles = [ordered]@{
 }
 $roleIds = @()
 foreach ($name in $roles.Keys) {
-  $actual = (Az role definition list --name $name --query '[0].name' -o tsv).Trim()
+  $actual = (Invoke-AzCli role definition list --name $name --query '[0].name' -o tsv).Trim()
   $m = [regex]::Match($bicep, "var $($roles[$name]) = '([0-9a-f-]+)'")
   if (-not $m.Success) { throw "infra/main.bicep has no var $($roles[$name])." }
   if ($m.Groups[1].Value -ne $actual) {
@@ -59,41 +60,41 @@ Step "GitHub repository $Full (private)"
 if ((git -C $Root remote) -contains 'origin') {
   Write-Host "origin is already $(git -C $Root remote get-url origin)"
 } else {
-  Gh repo create $Full --private --source $Root --remote origin --push | Out-Null
+  Invoke-GhCli repo create $Full --private --source $Root --remote origin --push | Out-Null
   Write-Host "created and pushed main"
 }
 
 Step "Resource group $ResourceGroup"
 $decommission = (Get-Date).AddDays(90).ToString('yyyy-MM-dd')
-Az group create --name $ResourceGroup --location $Location --tags `
+Invoke-AzCli group create --name $ResourceGroup --location $Location --tags `
   af-project=cotraining af-env=demo af-billed-to=dsg-it "af-decommission=$decommission" -o none
 $scope = "/subscriptions/$($sub.id)/resourceGroups/$ResourceGroup"
 Write-Host "$scope (af-decommission $decommission)"
 
 Step "Deploy identity $AppName (OIDC, no client secret)"
-$appId = (Az ad app list --display-name $AppName --query '[0].appId' -o tsv)
-if (-not $appId) { $appId = (Az ad app create --display-name $AppName --query appId -o tsv) }
+$appId = (Invoke-AzCli ad app list --display-name $AppName --query '[0].appId' -o tsv)
+if (-not $appId) { $appId = (Invoke-AzCli ad app create --display-name $AppName --query appId -o tsv) }
 $appId = $appId.Trim()
-$spId = (Az ad sp list --filter "appId eq '$appId'" --query '[0].id' -o tsv)
-if (-not $spId) { $spId = (Az ad sp create --id $appId --query id -o tsv) }
+$spId = (Invoke-AzCli ad sp list --filter "appId eq '$appId'" --query '[0].id' -o tsv)
+if (-not $spId) { $spId = (Invoke-AzCli ad sp create --id $appId --query id -o tsv) }
 $spId = $spId.Trim()
 $subject = "repo:${Full}:environment:hosted"
-$existing = Az ad app federated-credential list --id $appId --query "[?subject=='$subject'] | length(@)" -o tsv
+$existing = Invoke-AzCli ad app federated-credential list --id $appId --query "[?subject=='$subject'] | length(@)" -o tsv
 if ($existing.Trim() -eq '0') {
   $cred = New-TemporaryFile
   @{ name = 'github-hosted'; issuer = 'https://token.actions.githubusercontent.com'; subject = $subject; audiences = @('api://AzureADTokenExchange') } |
     ConvertTo-Json | Set-Content $cred
-  Az ad app federated-credential create --id $appId --parameters "@$cred" -o none
+  Invoke-AzCli ad app federated-credential create --id $appId --parameters "@$cred" -o none
   Remove-Item $cred
 }
 Write-Host "app $appId, federated subject $subject"
 
 Step 'Role assignments, scoped to the resource group only'
 function Assigned($role) {
-  (Az role assignment list --assignee $spId --role $role --scope $scope --query 'length(@)' -o tsv).Trim() -ne '0'
+  (Invoke-AzCli role assignment list --assignee $spId --role $role --scope $scope --query 'length(@)' -o tsv).Trim() -ne '0'
 }
 if (-not (Assigned 'Contributor')) {
-  Az role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
+  Invoke-AzCli role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
     --role Contributor --scope $scope -o none
 }
 # Role Based Access Control Administrator, allowed to assign or remove only the template's three roles.
@@ -103,19 +104,19 @@ $condition = "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'}
   "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR " +
   "(@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$guids}))"
 if (-not (Assigned 'Role Based Access Control Administrator')) {
-  Az role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
+  Invoke-AzCli role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
     --role 'Role Based Access Control Administrator' --scope $scope `
     --condition $condition --condition-version 2.0 -o none
 }
 Write-Host 'Contributor + constrained RBAC Administrator'
 
 Step 'GitHub environment, variables and secret'
-Gh api -X PUT "repos/$Full/environments/hosted" --silent
-Gh variable set AZURE_CLIENT_ID --body $appId -R $Full
-Gh variable set AZURE_TENANT_ID --body $sub.tenant -R $Full
-Gh variable set AZURE_SUBSCRIPTION_ID --body $sub.id -R $Full
-Gh variable set AZURE_RESOURCE_GROUP --body $ResourceGroup -R $Full
-$secretSet = (Gh secret list -R $Full --json name --jq '.[].name') -contains 'PG_ADMIN_PASSWORD'
+Invoke-GhCli api -X PUT "repos/$Full/environments/hosted" --silent
+Invoke-GhCli variable set AZURE_CLIENT_ID --body $appId -R $Full
+Invoke-GhCli variable set AZURE_TENANT_ID --body $sub.tenant -R $Full
+Invoke-GhCli variable set AZURE_SUBSCRIPTION_ID --body $sub.id -R $Full
+Invoke-GhCli variable set AZURE_RESOURCE_GROUP --body $ResourceGroup -R $Full
+$secretSet = (Invoke-GhCli secret list -R $Full --json name --jq '.[].name') -contains 'PG_ADMIN_PASSWORD'
 if ($secretSet) {
   Write-Host 'PG_ADMIN_PASSWORD already set; left as it is'
 } else {
