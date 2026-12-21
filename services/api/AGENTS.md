@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Python package `cotraining`: the FastAPI app and the jobs share it, and one image runs it with four entrypoints (`api`, `tick`, `moment`, `media`). It serves `GET /health` (since W0), holds every config key in `cotraining.settings`, and has its first domain module, `cotraining.domain.moment_draw` (W2: the AC-4.6 moment draw and the AC-4.7 capture window); its jobs are still idle heartbeat loops.
+The Python package `cotraining`: the FastAPI app and the jobs share it, and one image runs it with four entrypoints (`api`, `tick`, `moment`, `media`). It serves `GET /health` (since W0), holds every config key in `cotraining.settings`, and keeps its pure domain rules in the package `cotraining.domain`, whose modules include `cotraining.domain.moment_draw` (W2: the AC-4.6 moment draw and the AC-4.7 capture window); its jobs are still idle heartbeat loops.
 
 ## Stack
 

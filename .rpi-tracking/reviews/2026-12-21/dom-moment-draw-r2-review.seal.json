@@ -1,0 +1,137 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "dom-moment-draw-r2",
+  "run": "wf-wave-wp2-event-store-roles-r2",
+  "label": "review:dom-moment-draw-r2",
+  "sealedAt": "2026-12-21T19:12:45.375Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-21/dom-moment-draw-r2-review.md",
+    "sha256": "1ae2f871831bd4c52fcd4be801bf0f507f34b614454d5a0cfee5af39090bfdd8"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "017fc399e52877544192fc13b7ab4fe9aff9b7ac"
+  },
+  "head": "a35468e7d295505aeee172c25855edbeee49de48",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "991c794dcfb4983b1bd189c2a36ceacf6c02b802eff63ab8d0e148ac5ab52aa1",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/moment_draw.py",
+      "sha256": "1daa0dd7088da44091d28fe3f24e5c224173c6af54e3b4d51a860d7cb2a6ca72",
+      "delta": null
+    },
+    {
+      "status": "D",
+      "path": "services/api/cotraining/domain/snap_window.py",
+      "sha256": "DELETED",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_moment_draw.py",
+      "sha256": "1a4a5a19a0d12f00f9f9894fca3c95e58b21ddf879cee2fe9283953c75a0404e",
+      "delta": null
+    },
+    {
+      "status": "D",
+      "path": "services/api/tests/domain/test_snap_window.py",
+      "sha256": "DELETED",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-moment-draw-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-moment-draw-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-moment-draw-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-moment-draw.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-moment-draw-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-moment-draw-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-moment-draw-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-moment-draw-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-moment-draw-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-moment-draw-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-moment-draw-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
