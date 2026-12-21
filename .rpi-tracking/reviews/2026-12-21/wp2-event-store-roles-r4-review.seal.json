@@ -1,0 +1,321 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp2-event-store-roles-r4",
+  "run": "wf-wave-wp2-event-store-roles-r4",
+  "label": "review:wp2-event-store-roles-r4",
+  "sealedAt": "2026-12-21T22:03:28.634Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-21/wp2-event-store-roles-r4-review.md",
+    "sha256": "18eb07c078c48d8ebbfaef63a7e76bb7ede231303e2495ab517161ac413e0d72"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "098d3cae89ae4d65839e32ccb6818cfe336f6855"
+  },
+  "head": "7ebde7053db083d8bff9c9ca6b710964238501bf",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "9bef8de004f4c08d56f89fafabfeeafd8eb5c1a9668889bf5b665da9e6d704c9",
+  "files": [
+    {
+      "status": "M",
+      "path": "scripts/check.mjs",
+      "sha256": "7fab6c28d145a7acfb75dcd3a69454c4e67a39e402cb761d034ac682a921f87a",
+      "delta": "d01eb3d718eb13372b7a9c6d332a6b45ba346f46e94194564d086afbe9d5ebee"
+    },
+    {
+      "status": "M",
+      "path": "scripts/secret-scan.mjs",
+      "sha256": "b7a02003166be37aeeb74f45ecf53a59813ab7052b4eb1f83894d6c2fae9db0f",
+      "delta": "d09a94e3dad07bcdf822ea2d2c1fb390bc4a904ad0e191ad51ec4a4232f32eeb"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic.ini",
+      "sha256": "2d36aa6c95be314ef06698318ec8a4c14478a73fea5b2cc7311f18e5f8f7eda7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/env.py",
+      "sha256": "66d42b7bcc17a8b64e4fefd64bed12af563892b23bafc3c82581da0b6696ca3b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/script.py.mako",
+      "sha256": "74bdf756ab679da5ce3f3e22f2a1c2b2d5e134b9c80f11fe4653d36ac3085029",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0001_domain_events.py",
+      "sha256": "e3328a3755d3150be0fa8b08013b7d82d17fbbe120e1f082f4575217a2096a75",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/__init__.py",
+      "sha256": "2c1cd76fd5ef3e26e550eb90f26285d33e3c55e1d0b4b7996aa5769197d047c8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/__init__.py",
+      "sha256": "f0683b2f95ae6db849f2b0d9ed348f7f13fe870da1198ab95456349a80fad9c9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/config.py",
+      "sha256": "75d4885d3ace9d28510d023c8cb9cb1725c91b2a85fd37810a3bf98d0791769b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/engine.py",
+      "sha256": "410c9366c25e8b6c9c664d4d06768e1edcbf52ad5ce43b1d2a6c0d07759912ae",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "07f42db8db5122bcfe7e4413e658fe7c707b2159f4e1d8135ae03abbd0ad483d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/roles.py",
+      "sha256": "14f3e07ba5e9fd0a0bc40921c870bb6ce3fae3d0ac67dbe0fd02430f98dd9639",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "8885608329ac0e0adb391b69bbca3f99b03d98d0cac5046689c9e506ec6fa6dd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "44157778e3c2c7329428dc27437ac58ceb1dc84f8860ec7d5100ab37dad9fd18",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "ab7413b43afc7eec224ab0023f4eb0bd9998ec1098823f5cdf9bd7c4974ec626",
+      "delta": "64f9becb0ff6e843f74a31af79773ad8d84957eebbf8008bf51f54eba0d4d45d"
+    },
+    {
+      "status": "M",
+      "path": "services/api/pyproject.toml",
+      "sha256": "028f3d5271c22cdf58470e1f1f4cd18fee8b5fe83985f93588544c00d68db3aa",
+      "delta": "db9b941e95aea5834f5a71de757710e88d58a796c25be89233fc8c40bfd457a1"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/__init__.py",
+      "sha256": "e930880530e9f6c838d8db6d5b8661691be88eebb71b3ff7c1d55281abfaa8bc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_events.py",
+      "sha256": "8a44b7840dc4bf1a54b167a1fdaa6cdf8d90af88cd7ab9e5b71703e48e7f8130",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/__init__.py",
+      "sha256": "45b07bfc603a17aea83fac2fac8a36ac06f74ec0cdacb65a4111fe41e666c9c7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/conftest.py",
+      "sha256": "7b83f0753a74c492531c76ac05d3cd5f89b6f20572c478640314991ebe7875dc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "c9a7e4dd43f8bb8c348a70d2a5fc91fb77492ea36ec589803f5b5a99f2cef55c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_grants.py",
+      "sha256": "a754654dec5cb96673941ccc4a385bf9b5f939e87168cff40887537cb647c616",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "8d4133c4cc032cb2f70ad978421252a44b2a3e7aaa9fa95d59612964d8d15710",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_trigger.py",
+      "sha256": "62168afa80dfbd25feb92b2671e4315a8461a31daceeae9b2e38845d8b2cc76e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_uow.py",
+      "sha256": "5eb6a18267d2741ec1a2d8792db7d4e58a41e6473c5191aeed9f4b3fc459134b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "b737f0ed7076518fabec9116853e3bdb750eb2bc07e3eb24c7ef7580429a4155",
+      "delta": "bf27b2205933bfca46163e23c64ae6b380f425469d7ad1450ef1d9acb39a8b67"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_alembic_revisions.py",
+      "sha256": "52d006c8db2e21d2b8c6046e8863aebdf417e8452bc6dfee7bce37ff9de9e561",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/uv.lock",
+      "sha256": "7b42f72a1a1e87596a2792590ef9db4a624b8983a98cdeb6e5a82bb46b5f216e",
+      "delta": "1a227986e5470c85ddf19f6575db12185879ac79386791e8efae871188e00b7c"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp2-event-store-roles-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp2-event-store-roles-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp2-event-store-roles-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp2-event-store-roles-r4-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp2-event-store-roles-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp2-event-store-roles-r4.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp2-event-store-roles.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp2-event-store-roles-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp2-event-store-roles-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp2-event-store-roles-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp2-event-store-roles-r4-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp2-event-store-roles-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp2-event-store-roles-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp2-event-store-roles-r4-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp2-event-store-roles-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp2-event-store-roles-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp2-event-store-roles-r4-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp2-event-store-roles-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp2-event-store-roles-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
