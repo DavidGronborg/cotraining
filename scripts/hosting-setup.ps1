@@ -79,8 +79,8 @@ $spId = (Invoke-AzCli ad sp list --filter "appId eq '$appId'" --query '[0].id' -
 if (-not $spId) { $spId = (Invoke-AzCli ad sp create --id $appId --query id -o tsv) }
 $spId = $spId.Trim()
 $subject = "repo:${Full}:environment:hosted"
-$existing = Invoke-AzCli ad app federated-credential list --id $appId --query "[?subject=='$subject'] | length(@)" -o tsv
-if ($existing.Trim() -eq '0') {
+$existing = Invoke-AzCli ad app federated-credential list --id $appId --query "[?subject=='$subject'].name" -o tsv | Where-Object { $_ }
+if (-not $existing) {
   $cred = New-TemporaryFile
   @{ name = 'github-hosted'; issuer = 'https://token.actions.githubusercontent.com'; subject = $subject; audiences = @('api://AzureADTokenExchange') } |
     ConvertTo-Json | Set-Content $cred
@@ -91,7 +91,8 @@ Write-Host "app $appId, federated subject $subject"
 
 Step 'Role assignments, scoped to the resource group only'
 function Assigned($role) {
-  (Invoke-AzCli role assignment list --assignee $spId --role $role --scope $scope --query 'length(@)' -o tsv).Trim() -ne '0'
+  # No parentheses in an unquoted argument: az is az.cmd, and cmd.exe parses `length(@)` as a block.
+  [bool](Invoke-AzCli role assignment list --assignee $spId --role $role --scope $scope --query '[].id' -o tsv | Where-Object { $_ })
 }
 if (-not (Assigned 'Contributor')) {
   Invoke-AzCli role assignment create --assignee-object-id $spId --assignee-principal-type ServicePrincipal `
