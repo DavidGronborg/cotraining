@@ -1,0 +1,86 @@
+"""The SQLAlchemy unit of work: one connection, one explicit transaction, ``INSERT ... RETURNING``.
+
+Runs as ``ct_api`` or ``ct_jobs``, which hold ``INSERT`` on the five content columns and
+``SELECT (seq)`` on ``domain_events`` and nothing else there (``cotraining.adapters.db.grants``).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from types import TracebackType
+from typing import Self
+
+from sqlalchemy import DateTime, Uuid, bindparam, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncTransaction
+
+from cotraining.app.events import NewEvent
+
+_INSERT_EVENT = text(
+    "INSERT INTO domain_events (pact_id, actor_id, type, payload, occurred_at) "
+    "VALUES (:pact_id, :actor_id, :type, :payload, :occurred_at) RETURNING seq"
+).bindparams(
+    bindparam("pact_id", type_=Uuid()),
+    bindparam("actor_id", type_=Uuid()),
+    bindparam("payload", type_=JSONB()),
+    bindparam("occurred_at", type_=DateTime(timezone=True)),
+)
+
+
+class SqlUnitOfWork:
+    """Implements ``cotraining.app.ports.UnitOfWork`` on an ``AsyncEngine``."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+        self._connection: AsyncConnection | None = None
+        self._transaction: AsyncTransaction | None = None
+
+    @property
+    def connection(self) -> AsyncConnection:
+        """The open connection, for adapters that write projections in the same transaction."""
+        if self._connection is None:
+            raise RuntimeError("the unit of work is not open")
+        return self._connection
+
+    async def __aenter__(self) -> Self:
+        self._connection = await self._engine.connect()
+        self._transaction = await self._connection.begin()
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        try:
+            await self.rollback()
+        finally:
+            if self._connection is not None:
+                await self._connection.close()
+            self._connection = None
+
+    async def append(self, event: NewEvent, occurred_at: datetime) -> int:
+        result = await self.connection.execute(
+            _INSERT_EVENT,
+            {
+                "pact_id": event.pact_id,
+                "actor_id": event.actor_id,
+                "type": event.type,
+                "payload": dict(event.payload),
+                "occurred_at": occurred_at,
+            },
+        )
+        return int(result.scalar_one())
+
+    async def commit(self) -> None:
+        if self._transaction is None:
+            raise RuntimeError("the unit of work is not open")
+        await self._transaction.commit()
+        self._transaction = None
+
+    async def rollback(self) -> None:
+        """Roll back an open transaction; a no-op once committed or rolled back."""
+        if self._transaction is not None:
+            transaction, self._transaction = self._transaction, None
+            await transaction.rollback()

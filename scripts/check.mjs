@@ -6,7 +6,11 @@
 //                                       self-test, infra verify (Bicep build + secret-literal scan), lint, format,
 //                                       types, tests, clock/random guard + literal scan, contracts, mobile lint,
 //                                       mobile typecheck, mobile test
-//   node scripts/check.mjs --full       --fast, then the compose smoke (six services healthy, /health 200)
+//   node scripts/check.mjs --full       starts the compose postgres first and requires the database tests
+//                                       (COTRAINING_REQUIRE_DB=1: they fail rather than skip), runs --fast, then
+//                                       the compose smoke (six services healthy, /health 200, then down -v); when
+//                                       a step fails before the smoke, it still runs down -v; it refuses to start
+//                                       when compose project cotraining is already running (W2 decision 10)
 //   node scripts/check.mjs --keep-going run every step and fail at the end instead of at the first failure
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument
@@ -78,6 +82,11 @@ const FAST = [
 
 async function composeSmoke() {
   const docker = (...argv) => spawnStep('docker', argv, ROOT)();
+  // With --keep-going a refused `postgres up` still reaches here: never touch a stack this run did not start.
+  if (!ownsStack) {
+    console.error('check: compose smoke skipped: the compose stack was not started by this run');
+    return false;
+  }
   try {
     if (!docker('compose', '-f', COMPOSE, 'up', '-d', '--build', '--wait', '--wait-timeout', '180')) return false;
     const res = await fetch(API_HEALTH);
@@ -89,10 +98,34 @@ async function composeSmoke() {
   }
 }
 
-const steps = full ? [...FAST, ['compose smoke', composeSmoke]] : FAST;
+// --full only: the database tests under services/api/tests/db need the compose postgres before pytest runs.
+// Every worktree shares compose project `cotraining` and its ports, so a stack that is already running
+// belongs to someone else (another --full run, or one started by hand): --full refuses to start rather
+// than run on it and later tear it down with `down -v`. Only a run that started the stack removes it.
+let ownsStack = false;
+function postgresUp() {
+  const ps = spawnSync('docker', ['compose', '-f', COMPOSE, 'ps', '--quiet'], { cwd: ROOT, encoding: 'utf8' });
+  if (ps.error) throw ps.error;
+  if (ps.status !== 0) return false;
+  if (ps.stdout.trim() !== '') {
+    console.error(
+      'check: compose project cotraining is already running (another --full run, or a stack started by hand); ' +
+        'this run did not start it and will not tear it down. Wait for the other run, or stop it with ' +
+        '`docker compose -f infra/compose.yaml down -v`, then run --full again.',
+    );
+    return false;
+  }
+  ownsStack = true;
+  return spawnStep('docker', ['compose', '-f', COMPOSE, 'up', '-d', '--wait', '--wait-timeout', '180', 'postgres'], ROOT)();
+}
+if (full) process.env.COTRAINING_REQUIRE_DB = '1';
+
+const steps = full ? [['postgres up', postgresUp], ...FAST, ['compose smoke', composeSmoke]] : FAST;
 
 let failed = 0;
+const ran = new Set();
 for (const [name, step] of steps) {
+  ran.add(name);
   const t0 = Date.now();
   let ok = false;
   try {
@@ -105,6 +138,12 @@ for (const [name, step] of steps) {
     failed += 1;
     if (!keepGoing) break;
   }
+}
+
+// The smoke tears the stack down itself; a run that stopped before it must not leave postgres behind.
+// A run that found the stack already running never started it and leaves it alone.
+if (full && ownsStack && !ran.has('compose smoke')) {
+  spawnStep('docker', ['compose', '-f', COMPOSE, 'down', '-v'], ROOT)();
 }
 
 if (failed) {

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import random
 from datetime import UTC, datetime
+from types import TracebackType
+from typing import TYPE_CHECKING, Self
+
+if TYPE_CHECKING:
+    from cotraining.app.events import NewEvent
 
 
 class FixedClock:
@@ -26,3 +31,41 @@ class SeededRandom:
 
     def randbelow(self, n: int) -> int:
         return self._rng.randrange(n)
+
+
+class FakeUnitOfWork:
+    """Records what ``run_command`` does with a unit of work; no database."""
+
+    def __init__(self) -> None:
+        self.appended: list[tuple[NewEvent, datetime]] = []
+        self.committed = False
+        self.rolled_back = False
+        self.entered = False
+        self.exited = False
+        self._next_seq = 1
+
+    async def __aenter__(self) -> Self:
+        self.entered = True
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.exited = True
+        if not self.committed:
+            self.rolled_back = True
+
+    async def append(self, event: NewEvent, occurred_at: datetime) -> int:
+        self.appended.append((event, occurred_at))
+        seq = self._next_seq
+        self._next_seq += 1
+        return seq
+
+    async def commit(self) -> None:
+        self.committed = True
+
+    async def rollback(self) -> None:
+        self.rolled_back = True
