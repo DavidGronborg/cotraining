@@ -78,16 +78,26 @@ $appId = $appId.Trim()
 $spId = (Invoke-AzCli ad sp list --filter "appId eq '$appId'" --query '[0].id' -o tsv)
 if (-not $spId) { $spId = (Invoke-AzCli ad sp create --id $appId --query id -o tsv) }
 $spId = $spId.Trim()
-$subject = "repo:${Full}:environment:hosted"
-$existing = Invoke-AzCli ad app federated-credential list --id $appId --query "[?subject=='$subject'].name" -o tsv | Where-Object { $_ }
-if (-not $existing) {
-  $cred = New-TemporaryFile
-  @{ name = 'github-hosted'; issuer = 'https://token.actions.githubusercontent.com'; subject = $subject; audiences = @('api://AzureADTokenExchange') } |
-    ConvertTo-Json | Set-Content $cred
-  Invoke-AzCli ad app federated-credential create --id $appId --parameters "@$cred" -o none
-  Remove-Item $cred
+# GitHub presents one of two subject formats: the classic name form, or the form with the owner's and the
+# repository's immutable ids, which this repository uses (seen in the first deploy run, 2026-12-21). Trust both.
+$ownerId = (Invoke-GhCli api "repos/$Full" --jq '.owner.id').Trim()
+$repoId = (Invoke-GhCli api "repos/$Full" --jq '.id').Trim()
+$subjects = [ordered]@{
+  'github-hosted'     = "repo:${Full}:environment:hosted"
+  'github-hosted-ids' = "repo:$Owner@$ownerId/$Repo@${repoId}:environment:hosted"
 }
-Write-Host "app $appId, federated subject $subject"
+foreach ($credName in $subjects.Keys) {
+  $subject = $subjects[$credName]
+  $existing = Invoke-AzCli ad app federated-credential list --id $appId --query "[?subject=='$subject'].name" -o tsv | Where-Object { $_ }
+  if (-not $existing) {
+    $cred = New-TemporaryFile
+    @{ name = $credName; issuer = 'https://token.actions.githubusercontent.com'; subject = $subject; audiences = @('api://AzureADTokenExchange') } |
+      ConvertTo-Json | Set-Content $cred
+    Invoke-AzCli ad app federated-credential create --id $appId --parameters "@$cred" -o none
+    Remove-Item $cred
+  }
+  Write-Host "app $appId, federated subject $subject"
+}
 
 Step 'Role assignments, scoped to the resource group only'
 function Assigned($role) {
