@@ -1,0 +1,167 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp8-tokens-contrast-r2",
+  "run": "wf-wave-wp2-event-store-roles-r2",
+  "label": "review:wp8-tokens-contrast-r2",
+  "sealedAt": "2026-12-21T18:54:26.363Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-21/wp8-tokens-contrast-r2-review.md",
+    "sha256": "b5f7892257841de26edcbd00c180f7539ef836903048e46289f2488787700ee8"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "017fc399e52877544192fc13b7ab4fe9aff9b7ac"
+  },
+  "head": "72a7a558eab5c85d6494f49e8ddbb0c4b6ddda17",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "7e550b1c80519e630a9f4c71a6f8315895eaa1741f894f0b71e96b452ddcc178",
+  "files": [
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/theme.test.ts",
+      "sha256": "3fd62b8e8147a1762ea83c0fa0196dfc007fd2d752984fcc83f0ee365e5f4057",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/theme.ts",
+      "sha256": "0d29735309c6e0a628d8f1cbc27153972146f605aea94828357316edc4ad99d9",
+      "delta": "dea6142ac3ad918f76293c16b4464089ed2bc56a771bcfd0685b30ba4ec34731"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/contrast.ts",
+      "sha256": "09b5c6b4c854f3b5d354c53dfb1f51f2df1c1d62f203ba96c030e19ba5e1bda2",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/index.ts",
+      "sha256": "9f8fd0efab082bd81f9ab89e0a43694df9b47c52affcad73b6d3a9abe52e08fa",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/oklch.test.ts",
+      "sha256": "3757130a70ead9624a48f38d24f10650b5e094b639ebf08d3a8098a9da392512",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/oklch.ts",
+      "sha256": "49e2ef6758f5aafae151e8d5f4702afe14e473e8b73d43482d189f5f6d61111b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/source.ts",
+      "sha256": "c866c54389cdf8ee295cf1f5dad4dcfcd6a2efa2202a9aa55d9a9556dffb6d1c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/tokens.contrast.test.ts",
+      "sha256": "0f4f9f12c719b098f782d424c43fe976647d8c3839a87e82af6702b107768d46",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/tokens/tokens.test.ts",
+      "sha256": "6af05942c528d59edd5d74ad2e18070ab7071407acf0d2535a0bd518ed0a5636",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp8-tokens-contrast-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp8-tokens-contrast-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp8-tokens-contrast-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp8-tokens-contrast.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp8-tokens-contrast-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp8-tokens-contrast-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp8-tokens-contrast-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp8-tokens-contrast-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp8-tokens-contrast-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp8-tokens-contrast-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp8-tokens-contrast-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
