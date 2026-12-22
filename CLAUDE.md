@@ -16,13 +16,13 @@ CoTraining is a two-person accountability app: two partners sign a pact, plan se
 | --- | --- |
 | `AGENTS.md` | Root rules for every agent, including the AI-RISK section 3 prohibitions and the AC-X12 stop list |
 | `apps/mobile/` | Expo app (SDK 58 development build, workspace `@cotraining/mobile`; `modules/dual-capture/` from WP4) |
-| `apps/web/` | Next.js static export (empty until W1) |
+| `apps/web/` | Next.js static export: the landing page and the invite-link placeholder (see its AGENTS.md; `npm run build -w @cotraining/web`) |
 | `services/api/` | Python package `cotraining`: domain, app, http, jobs, settings; tests; `tools/scan.py` |
 | `services/worker/` | The `Dockerfile`: one image, four entrypoints (`api`, `tick`, `moment`, `media`) |
 | `packages/contracts/` | OpenAPI schema and the generated TypeScript client (`@cotraining/contracts`) |
 | `e2e/` | Maestro device flows (empty until WP10) |
 | `infra/` | `compose.yaml` (local environment); Bicep and `verify.mjs` (W1a) |
-| `docs/` | `DECISIONS.md` and the ADRs `docs/adr/0001` to `0005` |
+| `docs/` | `DECISIONS.md`, the ADRs `docs/adr/0001` to `0005`, the release and deploy guides, and `docs/legal/` (DRAFT policies for counsel, not published; `QUESTIONS-FOR-COUNSEL.md`) |
 | `scripts/` | `check.mjs`, the one verification entry point; `secret-scan.mjs`, the secret scan; their tests |
 | `design/` | Art direction originals (not code) |
 
