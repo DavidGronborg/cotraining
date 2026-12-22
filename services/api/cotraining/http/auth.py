@@ -25,6 +25,7 @@ from cotraining.http.deps import ContainerDep
 from cotraining.http.fields import (
     DEFAULT_LOCALE,
     DEFAULT_TIMEZONE,
+    Credential,
     EmailAddress,
     LocaleCode,
     ShortText,
@@ -52,7 +53,7 @@ class _Strict(BaseModel):
 class ProviderSignIn(_Strict):
     """An Apple or Google ID token, the raw nonce the app generated, and sign-up fields."""
 
-    id_token: str
+    id_token: Credential
     nonce: ShortText
     age_confirmed_16_plus: bool = False
     timezone: Timezone | None = None
@@ -64,24 +65,24 @@ class MagicLinkRequest(_Strict):
 
 
 class MagicLinkVerify(_Strict):
-    token: str
+    token: Credential
     age_confirmed_16_plus: bool = False
     timezone: Timezone | None = None
     locale: LocaleCode | None = None
 
 
 class RefreshRequest(_Strict):
-    refresh_token: str
+    refresh_token: Credential
 
 
 class LogoutRequest(_Strict):
-    refresh_token: str
+    refresh_token: Credential
     device_id: UUID | None = None
 
 
 class DevSignIn(_Strict):
     email: EmailAddress
-    passphrase: str
+    passphrase: Credential
     age_confirmed_16_plus: bool = False
     timezone: Timezone | None = None
     locale: LocaleCode | None = None

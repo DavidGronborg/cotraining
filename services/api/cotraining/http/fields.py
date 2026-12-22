@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from functools import cache
+from importlib import resources
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -15,12 +17,26 @@ DEFAULT_LOCALE = "da"
 _ADDRESS = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
+@cache
+def _iana_zones() -> frozenset[str]:
+    """The zone names of the pinned ``tzdata`` package, the same list on every host.
+
+    ``ZoneInfo`` searches the host's zoneinfo first, and a Linux host holds TZif files that are
+    no IANA zone (``posixrules``, ``localtime``, ``posix/``, ``right/``): loading alone would
+    accept them there and refuse them on Windows (round-2 review F-M1).
+    """
+    text = resources.files("tzdata").joinpath("zones").read_text(encoding="utf-8")
+    return frozenset(line.strip() for line in text.splitlines() if line.strip())
+
+
 def _iana_timezone(value: str) -> str:
-    if not value or value != value.strip():
+    if not value or value != value.strip() or value not in _iana_zones():
         raise ValueError("timezone must be an IANA zone name")
     try:
         ZoneInfo(value)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        # OSError: a key naming a tzdata directory (America, Etc) raises PermissionError or
+        # IsADirectoryError, which Pydantic would let escape as a 500 (review F-M5).
         raise ValueError("timezone must be an IANA zone name") from None
     return value
 
@@ -39,3 +55,6 @@ EmailAddress = Annotated[
     str, Field(max_length=DEFAULTS.device_field_max_chars), AfterValidator(_address)
 ]
 ShortText = Annotated[str, Field(min_length=1, max_length=DEFAULTS.device_field_max_chars)]
+# An ID token, an opaque token or a passphrase: a provider JWT is a few KB, so it cannot share
+# the short-text cap (W3 decision 20, review F-m19).
+Credential = Annotated[str, Field(min_length=1, max_length=DEFAULTS.credential_field_max_chars)]

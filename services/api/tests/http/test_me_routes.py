@@ -47,6 +47,8 @@ def test_patch_me_valid(client: TestClient, world: World) -> None:
     "body",
     [
         {"timezone": "Mars/Olympus"},
+        {"timezone": "America"},
+        {"timezone": "Etc"},
         {"timezone": ""},
         {"timezone": " Europe/Copenhagen"},
         {"locale": "de"},

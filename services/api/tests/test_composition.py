@@ -8,11 +8,14 @@ import secrets
 import socket
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
 from cotraining import composition
+from cotraining.adapters.auth.providers import HttpsJwks
 from cotraining.composition import LazyContainer, ServiceUnavailable, build_container
 from cotraining.settings import DEFAULTS
 
@@ -104,3 +107,69 @@ def test_composition_never_wires_a_seeded_source() -> None:
             imported.add(node.module)
     assert "SeededRandom" not in names
     assert not any(m == "random" or m.startswith("tests") for m in imported)
+
+
+def test_concurrent_first_calls_build_the_graph_once() -> None:
+    # Review F-m18: get_container runs in FastAPI's threadpool, so two first requests may race.
+    calls: list[int] = []
+    entered = threading.Event()
+    release = threading.Event()
+    sentinel = object()
+
+    def slow_build() -> composition.Container:
+        calls.append(1)
+        entered.set()
+        release.wait(timeout=5)
+        return sentinel  # type: ignore[return-value]
+
+    lazy = LazyContainer(build=slow_build)
+    barrier = threading.Barrier(2)
+    results: list[object] = []
+
+    def first_request() -> None:
+        barrier.wait(timeout=5)
+        results.append(lazy())
+
+    threads = [threading.Thread(target=first_request) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    assert entered.wait(timeout=5)
+    time.sleep(0.05)  # give the second thread time to reach the build, were it unguarded
+    release.set()
+    for thread in threads:
+        thread.join(timeout=5)
+    assert calls == [1]
+    assert results == [sentinel, sentinel]
+
+
+def test_a_failed_build_is_retried() -> None:
+    attempts: list[int] = []
+    sentinel = object()
+
+    def build() -> composition.Container:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise ServiceUnavailable("AuthNotConfigured")
+        return sentinel  # type: ignore[return-value]
+
+    lazy = LazyContainer(build=build)
+    with pytest.raises(ServiceUnavailable):
+        lazy()
+    assert lazy() is sentinel
+    assert lazy() is sentinel
+    assert len(attempts) == 2
+
+
+def test_the_verifier_refreshes_through_the_same_key_set_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Review F-m22: an unknown kid is looked up again in a refreshed set from the same fetch.
+    monkeypatch.setattr(composition, "create_engine_from_env", lambda: object())
+    monkeypatch.setenv(
+        "COTRAINING_JWT_SIGNING_KEY", secrets.token_urlsafe(DEFAULTS.signing_key_min_bytes)
+    )
+    container = build_container()
+    verifier = container.identity._verifier  # noqa: SLF001 - wiring under test
+    fetch = verifier._jwks_for  # type: ignore[attr-defined]  # noqa: SLF001
+    assert isinstance(fetch, HttpsJwks)
+    assert verifier._refresh_jwks == fetch.refresh  # type: ignore[attr-defined]  # noqa: SLF001

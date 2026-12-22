@@ -14,6 +14,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from cotraining.app.events import JsonValue, NewEvent, run_command
@@ -59,6 +60,17 @@ class Profile:
 
     user: UserRecord
     devices: Sequence[DeviceRecord]
+
+
+def _with_token(base: str, plain: str) -> str:
+    """``base`` with ``token`` set in its query, whether or not it has one (review RT54).
+
+    A ``token`` already in the base is dropped, so the link carries exactly one (round-2 F-m2).
+    """
+    parts = urlsplit(base)
+    kept = [pair for pair in parse_qsl(parts.query, keep_blank_values=True) if pair[0] != "token"]
+    query = [*kept, ("token", plain)]
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 def _event(kind: str, user_id: UUID, **payload: JsonValue) -> NewEvent:
@@ -230,8 +242,12 @@ class IdentityService:
     async def request_magic_link(self, email: str, client_key: str) -> None:
         """Issue a link, unless rate limited. Answers the same either way (no enumeration)."""
         address = email.strip().lower()
-        if not self._per_client.allow(client_key) or not self._per_address.allow(address):
+        # Check both budgets before spending either, so a request refused for its address does
+        # not spend the client's budget (review F-m20). No await sits between check and record.
+        if self._per_client.exhausted(client_key) or self._per_address.exhausted(address):
             return
+        self._per_client.allow(client_key)
+        self._per_address.allow(address)
         plain = new_opaque_token(self._settings)
         link_id = self._ids.new_id()
 
@@ -256,7 +272,7 @@ class IdentityService:
 
         await run_command(self._uow_factory, self._clock, handler)
         self._email.send_magic_link(
-            to=address, link=f"{self._link_base_url}?token={plain}", link_id=link_id
+            to=address, link=_with_token(self._link_base_url, plain), link_id=link_id
         )
 
     async def verify_magic_link(
@@ -370,7 +386,19 @@ class IdentityService:
             store = uow.identity
             now = self._clock.now()
             row = await store.find_refresh_token(digest)
-            if row is None or not await store.family_has_live_token(row.family_id):
+            if row is None:
+                raise _NoChange
+            if not await store.family_has_live_token(row.family_id):
+                # Already signed out, or a reuse revoked the family: still remove the named
+                # device of the token's own user, so its push token does not stay (F-m25).
+                # Only while the token itself is unexpired: a token that leaked once must not
+                # keep that power for ever (round-2 F-m1).
+                if (
+                    device_id is not None
+                    and now < row.expires_at
+                    and await store.delete_device(row.user_id, device_id)
+                ):
+                    return None, _event("device_removed", row.user_id, device_id=str(device_id))
                 raise _NoChange
             await store.revoke_family(row.family_id, now)
             removed = device_id is not None and await store.delete_device(row.user_id, device_id)

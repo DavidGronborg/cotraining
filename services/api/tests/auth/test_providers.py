@@ -5,12 +5,15 @@ from __future__ import annotations
 import hashlib
 import secrets
 import socket
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
 import pytest
 
+from cotraining.adapters.auth import providers
 from cotraining.adapters.auth.providers import (
     APPLE,
     GOOGLE,
@@ -206,3 +209,79 @@ def test_a_failed_refresh_is_unavailable(pair: SigningPair) -> None:
     )
     with pytest.raises(ProviderUnavailable):
         verifier.verify(APPLE, _signed(new_pair(), APPLE, "n"), "n")
+
+
+class _RecordingJwkClient:
+    """Stands in for ``jwt.PyJWKClient``: records each construction and fetch, opens nothing."""
+
+    built: list[str] = []
+    fetches: list[tuple[str, bool]] = []
+
+    def __init__(self, uri: str) -> None:
+        self.uri = uri
+        _RecordingJwkClient.built.append(uri)
+
+    def get_jwk_set(self, refresh: bool = False) -> str:
+        _RecordingJwkClient.fetches.append((self.uri, refresh))
+        return f"set-for-{self.uri}"
+
+
+@pytest.fixture
+def recording_client(monkeypatch: pytest.MonkeyPatch) -> type[_RecordingJwkClient]:
+    _RecordingJwkClient.built = []
+    _RecordingJwkClient.fetches = []
+    monkeypatch.setattr(jwt, "PyJWKClient", _RecordingJwkClient)
+    return _RecordingJwkClient
+
+
+def test_the_production_fetch_caches_one_client_per_provider(
+    recording_client: type[_RecordingJwkClient],
+) -> None:
+    # Review F-m23: HttpsJwks itself, with PyJWKClient replaced, so no socket is opened.
+    fetch = providers.HttpsJwks()
+    fetch(APPLE)
+    fetch(APPLE)
+    assert recording_client.built == [providers.JWKS_URLS[APPLE]]
+    assert recording_client.fetches == [(providers.JWKS_URLS[APPLE], False)] * 2
+    fetch(GOOGLE)
+    assert recording_client.built == [providers.JWKS_URLS[APPLE], providers.JWKS_URLS[GOOGLE]]
+
+
+def test_the_production_refresh_refetches_through_the_cached_client(
+    recording_client: type[_RecordingJwkClient],
+) -> None:
+    fetch = providers.HttpsJwks()
+    fetch(APPLE)
+    fetch.refresh(APPLE)
+    assert recording_client.built == [providers.JWKS_URLS[APPLE]]
+    assert recording_client.fetches[-1] == (providers.JWKS_URLS[APPLE], True)
+
+
+def test_concurrent_first_fetches_build_one_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Round-2 review RT9: verification runs in worker threads (asyncio.to_thread), so two
+    # first sign-ins may fill the client cache at once.
+    built: list[str] = []
+    entered = threading.Event()
+    release = threading.Event()
+
+    class _SlowClient(_RecordingJwkClient):
+        def __init__(self, uri: str) -> None:
+            built.append(uri)
+            entered.set()
+            release.wait(timeout=5)
+            self.uri = uri
+
+    monkeypatch.setattr(jwt, "PyJWKClient", _SlowClient)
+    fetch = providers.HttpsJwks()
+    barrier = threading.Barrier(2)
+    threads = [
+        threading.Thread(target=lambda: (barrier.wait(timeout=5), fetch(APPLE))) for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    assert entered.wait(timeout=5)
+    time.sleep(0.05)  # give the second thread time to reach the cache, were it unguarded
+    release.set()
+    for thread in threads:
+        thread.join(timeout=5)
+    assert built == [providers.JWKS_URLS[APPLE]]

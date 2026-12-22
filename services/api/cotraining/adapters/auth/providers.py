@@ -13,6 +13,7 @@ F-m4). The fetch blocks: the identity service runs ``verify`` off the event loop
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -50,12 +51,17 @@ class HttpsJwks:
 
     def __init__(self) -> None:
         self._clients: dict[str, jwt.PyJWKClient] = {}
+        # Verification runs in worker threads (W3 decision 17): fill the cache once per provider.
+        self._lock = threading.Lock()
 
     def _client(self, provider: str) -> jwt.PyJWKClient:
         client = self._clients.get(provider)
         if client is None:
-            client = jwt.PyJWKClient(JWKS_URLS[provider])
-            self._clients[provider] = client
+            with self._lock:
+                client = self._clients.get(provider)
+                if client is None:
+                    client = jwt.PyJWKClient(JWKS_URLS[provider])
+                    self._clients[provider] = client
         return client
 
     def __call__(self, provider: str) -> jwt.PyJWKSet:

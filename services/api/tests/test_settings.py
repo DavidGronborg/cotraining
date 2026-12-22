@@ -87,13 +87,16 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "display_name_max_chars": (int, 50),
     "device_field_max_chars": (int, 200),
     "dev_signin_failures_per_window": (int, 5),
+    "credential_field_max_chars": (int, 8192),
 }
 
 
 def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
-    assert len(names) == 66  # 39 spec keys + 14 game keys + 12 identity keys + job_heartbeat_seconds
+    assert (
+        len(names) == 67
+    )  # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

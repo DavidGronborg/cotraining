@@ -10,6 +10,7 @@ seeded random source (T7).
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -86,8 +87,17 @@ class LazyContainer:
     def __init__(self, build: Callable[[], Container] = build_container) -> None:
         self._build = build
         self._container: Container | None = None
+        # The dependency runs in FastAPI's threadpool: two first requests must not both build
+        # (and leak an engine). Double-checked, so a built graph is read without the lock
+        # (review F-m18). A failed build leaves the slot empty, so the next request retries.
+        self._lock = threading.Lock()
 
     def __call__(self) -> Container:
-        if self._container is None:
-            self._container = self._build()
-        return self._container
+        container = self._container
+        if container is None:
+            with self._lock:
+                container = self._container
+                if container is None:
+                    container = self._build()
+                    self._container = container
+        return container

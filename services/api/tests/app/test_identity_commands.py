@@ -7,6 +7,7 @@ import json
 import threading
 import uuid
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -446,6 +447,138 @@ async def test_dev_sign_in_locks_after_repeated_failures() -> None:
         )
     assert world.events == []
     world.clock.advance(timedelta(minutes=world.settings.magic_link_request_window_minutes))
+    await world.service.dev_sign_in(
+        DEV_ADDRESS, world.dev_phrase, age_confirmed_16_plus=True, timezone=TZ, locale="da"
+    )
+    assert world.event_types() == ["user_signed_up"]
+
+
+# --- round 2 (wp1-identity-api-r2: review F-m20, F-m21, F-m25, RT54) ---------------------------
+
+
+async def test_a_request_refused_for_its_address_spends_no_client_budget() -> None:
+    # F-m20 (the cheap half): both budgets are checked before either is spent.
+    world = World()
+    for _ in range(world.settings.magic_link_requests_per_address):
+        await world.service.request_magic_link(ADDRESS, "client-synthetic-1")
+    sent = len(world.mail.sent)
+    for _ in range(world.settings.magic_link_requests_per_client):
+        await world.service.request_magic_link(ADDRESS, "client-synthetic-2")
+    assert len(world.mail.sent) == sent
+    fresh = "user-synthetic-fresh@example.test"
+    await world.service.request_magic_link(fresh, "client-synthetic-2")
+    assert world.mail.sent[-1].to == fresh
+
+
+async def test_logout_of_a_revoked_family_still_removes_the_named_device() -> None:
+    # F-m25: a second logout, or one after a reuse revoked the family, must not leave the
+    # device and its push token behind.
+    world = World()
+    user_id, token = await _sign_up(world)
+    device = await world.service.register_device(
+        user_id,
+        expo_push_token=PUSH,
+        platform="ios",
+        dual_capture="simultaneous",
+        os_version=None,
+        app_version=None,
+    )
+    await world.service.refresh(token)
+    outcome, _ = await world.service.refresh(token)
+    assert outcome is RefreshOutcome.REUSED
+    count = len(world.events)
+    await world.service.logout(token, device.id)
+    assert world.event_types()[count:] == ["device_removed"]
+    assert dict(world.events[-1].payload)["device_id"] == str(device.id)
+    assert (await world.service.get_profile(user_id)).devices == []
+
+    count = len(world.events)
+    await world.service.logout(token, device.id)
+    await world.service.logout(token)
+    assert len(world.events) == count
+
+
+async def test_logout_of_a_revoked_family_cannot_remove_another_users_device() -> None:
+    world = World()
+    _, token = await _sign_up(world)
+    other_id, _ = await _sign_up(world, "sub-synthetic-b")
+    device = await world.service.register_device(
+        other_id,
+        expo_push_token=PUSH,
+        platform="ios",
+        dual_capture="simultaneous",
+        os_version=None,
+        app_version=None,
+    )
+    await world.service.logout(token)
+    count = len(world.events)
+    await world.service.logout(token, device.id)
+    assert len(world.events) == count
+    assert [d.id for d in (await world.service.get_profile(other_id)).devices] == [device.id]
+
+
+async def test_an_expired_token_of_a_revoked_family_removes_no_device() -> None:
+    # Round-2 review F-m1: a token that leaked once must not keep the power to remove the
+    # user's device after it expires.
+    world = World()
+    user_id, token = await _sign_up(world)
+    device = await world.service.register_device(
+        user_id,
+        expo_push_token=PUSH,
+        platform="ios",
+        dual_capture="simultaneous",
+        os_version=None,
+        app_version=None,
+    )
+    await world.service.refresh(token)
+    outcome, _ = await world.service.refresh(token)
+    assert outcome is RefreshOutcome.REUSED
+    world.clock.advance(timedelta(days=world.settings.refresh_token_days))
+    count = len(world.events)
+    await world.service.logout(token, device.id)
+    assert len(world.events) == count
+    assert [d.id for d in (await world.service.get_profile(user_id)).devices] == [device.id]
+
+
+async def test_a_link_base_with_a_token_gets_exactly_one_token() -> None:
+    # Round-2 review F-m2: the issued token replaces a token already in the base URL.
+    world = World(link_base="cotraining://auth/magic-link?token=configured&src=app")
+    await world.service.request_magic_link(ADDRESS, "127.0.0.1")
+    query = parse_qs(urlparse(world.mail.sent[-1].link).query)
+    assert query["src"] == ["app"]
+    assert len(query["token"]) == 1
+    assert query["token"] != ["configured"]
+    count = len(world.events)
+    await world.service.verify_magic_link(
+        query["token"][0], age_confirmed_16_plus=True, timezone=TZ, locale="da"
+    )
+    assert len(world.events) == count + 1
+
+
+async def test_a_link_base_with_a_query_gives_a_well_formed_link() -> None:
+    # RT54: the token is added as a query parameter, not glued on with a second "?".
+    world = World(link_base="cotraining://auth/magic-link?src=app")
+    await world.service.request_magic_link(ADDRESS, "127.0.0.1")
+    link = world.mail.sent[-1].link
+    assert link.count("?") == 1
+    query = parse_qs(urlparse(link).query)
+    assert query["src"] == ["app"]
+    assert len(query["token"]) == 1
+    count = len(world.events)
+    await world.service.verify_magic_link(
+        query["token"][0], age_confirmed_16_plus=True, timezone=TZ, locale="da"
+    )
+    assert len(world.events) == count + 1
+
+
+async def test_dev_sign_in_still_works_one_failure_below_the_limit() -> None:
+    # F-m21: the lockout starts at the limit, not one before it.
+    world = World(dev_enabled=True)
+    for _ in range(world.settings.dev_signin_failures_per_window - 1):
+        with pytest.raises(InvalidCredentials):
+            await world.service.dev_sign_in(
+                DEV_ADDRESS, "wrong-phrase", age_confirmed_16_plus=True, timezone=TZ, locale="da"
+            )
     await world.service.dev_sign_in(
         DEV_ADDRESS, world.dev_phrase, age_confirmed_16_plus=True, timezone=TZ, locale="da"
     )

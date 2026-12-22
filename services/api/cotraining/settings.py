@@ -128,6 +128,7 @@ class Settings:
     display_name_max_chars: int = 50  # W3 decision 15: PATCH /me display name cap
     device_field_max_chars: int = 200  # W3 decision 15: device string field cap
     dev_signin_failures_per_window: int = 5  # W3 decision 9: failed dev sign-ins per window
+    credential_field_max_chars: int = 8192  # W3 decision 20: ID token, token, passphrase cap
 
 
 DEFAULTS = Settings()

@@ -22,6 +22,24 @@ Before it signs in, the workflow runs `node infra/verify.mjs --inputs`, which st
 
 After the deploy, the deployment outputs give `apiFqdn`, `keyVaultName`, `storageAccountName` and `identityClientId`.
 
+## The identity API's variables and the dev sign-in
+
+The identity API (`/v1/auth/*`, `/v1/me`) reads its configuration from environment variables; `services/api/AGENTS.md` lists every one. `infra/main.bicep` sets none of them today, so until they are set the hosted API answers 503 on every identity route. Setting them is your act, like every step on this page; no agent sets a variable or a secret in the hosted environment, and no value is written in this repository.
+
+- `COTRAINING_JWT_SIGNING_KEY`: a secret you generate into Key Vault (at least `signing_key_min_bytes` bytes), mapped to the app with a Container Apps `secretRef`. `COTRAINING_DATABASE_URL` the same way, as `ct_api`.
+- `COTRAINING_ENVIRONMENT`: leave it unset or set anything but `local` on the hosted API.
+- `COTRAINING_FORWARDED_ALLOW_IPS`: the Container Apps ingress hop's addresses (the environment's infrastructure subnet). Without it every caller shares one magic-link client budget (W3 decision 8).
+- `COTRAINING_APPLE_AUDIENCES`, `COTRAINING_GOOGLE_AUDIENCES`: the client ids; Google sign-in answers 503 until the second is set.
+
+**The dev sign-in for TestFlight testing (D8).** It is off unless you turn it on, and you need it only when a tester must sign in without Apple, Google or a mailbox; your own TestFlight sign-in uses Apple. It signs the tester in as an allow-listed synthetic `@example.test` account, never as a real person, and locks itself for the window after `dev_signin_failures_per_window` wrong attempts. To enable it on the hosted API:
+
+1. Generate a passphrase of at least `dev_signin_passphrase_min_chars` characters and create it as a secret in the environment's Key Vault yourself. Do not write it anywhere else; give it to the tester out of band.
+2. Add that secret's name to `keyVaultSecretNames`, and map it to `COTRAINING_DEV_SIGNIN_PASSPHRASE` on `ca-cotraining-api` with a `secretRef` (no `env` entry does this yet: the same mapping step as the W2 secrets below).
+3. On `ca-cotraining-api` set `COTRAINING_DEV_SIGNIN=on`, `COTRAINING_DEV_SIGNIN_EMAILS` to the synthetic addresses the tester may use (comma-separated, each ending `@example.test`; any other address keeps the route at 404) and `COTRAINING_DEV_SIGNIN_ALLOW_HOSTED=yes`.
+4. Deploy a new revision. `POST /v1/auth/dev` then answers instead of 404; check it with one of the synthetic addresses before handing it over.
+
+To turn it off, unset `COTRAINING_DEV_SIGNIN` (or `COTRAINING_DEV_SIGNIN_ALLOW_HOSTED`) and deploy a revision; delete the Key Vault secret when the testing ends. The mobile app has no dev sign-in screen yet, so until a later app slice adds one the route is reachable only by a direct API call. A variable set by hand on the app is replaced by the next template deploy unless the template carries it.
+
 ## Before you deploy, know that
 
 - **Key Vault purge protection is on.** It cannot be switched off once deployed, and a deleted vault keeps its name reserved for the 7-day retention. Tearing the group down at `af-decommission` therefore leaves the name unusable for a week.

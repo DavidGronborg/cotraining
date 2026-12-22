@@ -30,6 +30,8 @@
             "title": "Locale"
           },
           "passphrase": {
+            "maxLength": 8192,
+            "minLength": 1,
             "title": "Passphrase",
             "type": "string"
           },
@@ -215,6 +217,8 @@
             "title": "Device Id"
           },
           "refresh_token": {
+            "maxLength": 8192,
+            "minLength": 1,
             "title": "Refresh Token",
             "type": "string"
           }
@@ -276,6 +280,8 @@
             "title": "Timezone"
           },
           "token": {
+            "maxLength": 8192,
+            "minLength": 1,
             "title": "Token",
             "type": "string"
           }
@@ -398,6 +404,8 @@
             "type": "boolean"
           },
           "id_token": {
+            "maxLength": 8192,
+            "minLength": 1,
             "title": "Id Token",
             "type": "string"
           },
@@ -446,6 +454,8 @@
         "additionalProperties": false,
         "properties": {
           "refresh_token": {
+            "maxLength": 8192,
+            "minLength": 1,
             "title": "Refresh Token",
             "type": "string"
           }

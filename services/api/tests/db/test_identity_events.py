@@ -175,6 +175,22 @@ async def _logout(rig: Rig) -> Callable[[], Awaitable[object]]:
     return lambda: rig.service.logout(value)
 
 
+async def _logout_revoked_with_device(rig: Rig) -> Callable[[], Awaitable[object]]:
+    # F-m25: the family is already revoked by a reuse; logout still removes the named device.
+    user_id, value = await rig.sign_up()
+    device = await rig.service.register_device(
+        user_id,
+        expo_push_token=_push(),
+        platform="ios",
+        dual_capture="none",
+        os_version=None,
+        app_version=None,
+    )
+    await rig.service.refresh(value)
+    await rig.service.refresh(value)
+    return lambda: rig.service.logout(value, device.id)
+
+
 async def _profile(rig: Rig) -> Callable[[], Awaitable[object]]:
     user_id, _ = await rig.sign_up()
     return lambda: rig.service.update_profile(user_id, locale="en", display_name="user-a")
@@ -219,6 +235,7 @@ COMMANDS: list[tuple[str, Command, str]] = [
     ("refresh", _refresh, "token_refreshed"),
     ("refresh reuse", _refresh_reuse, "refresh_family_revoked"),
     ("logout", _logout, "user_signed_out"),
+    ("logout of a revoked family", _logout_revoked_with_device, "device_removed"),
     ("profile update", _profile, "profile_updated"),
     ("device register", _device_register, "device_registered"),
     ("device remove", _device_remove, "device_removed"),

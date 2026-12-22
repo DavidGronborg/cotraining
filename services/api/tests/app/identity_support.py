@@ -44,6 +44,7 @@ class World:
 
     settings: Settings = DEFAULTS
     dev_enabled: bool = False
+    link_base: str = LINK_BASE
     clock: SettableClock = field(default_factory=lambda: SettableClock(NOW))
     store: InMemoryIdentityStore = field(default_factory=InMemoryIdentityStore)
     events: list[NewEvent] = field(default_factory=list)
@@ -72,7 +73,7 @@ class World:
             access_tokens=self.access,
             verifier=self.verifier,
             email_sender=self.mail,
-            link_base_url=LINK_BASE,
+            link_base_url=self.link_base,
             dev_gate=self.dev_policy,
         )
 
