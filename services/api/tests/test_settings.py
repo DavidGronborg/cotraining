@@ -57,6 +57,21 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "ws_heartbeat_seconds": (int, 25),
     "ws_max_connections_per_user": (int, 3),
     "uploads_lifecycle_days": (int, 1),
+    # BRIEF Gamification: game projections (E6-1 to E6-3)
+    "xp_session_verified": (int, 10),
+    "xp_fast_proof_bonus": (int, 5),
+    "fast_proof_minutes": (int, 30),
+    "xp_verification_given": (int, 3),
+    "fast_verification_hours": (int, 2),
+    "xp_rescue_session": (int, 20),
+    "xp_perfect_week": (int, 25),
+    "xp_pact_completed": (int, 100),
+    "level_xp_base": (int, 100),
+    "level_exponent": (float, 1.5),
+    "reliability_scale": (int, 100),
+    "badge_pact_weeks": (int, 4),
+    "badge_streak_weeks": (int, 10),
+    "badge_verifications_given": (int, 50),
     # Operational (W0)
     "job_heartbeat_seconds": (int, 5),
 }
@@ -65,7 +80,7 @@ EXPECTED: dict[str, tuple[type, object]] = {
 def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
-    assert len(names) == 40  # 39 spec keys + job_heartbeat_seconds
+    assert len(names) == 54  # 39 spec keys + 14 game keys + job_heartbeat_seconds
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

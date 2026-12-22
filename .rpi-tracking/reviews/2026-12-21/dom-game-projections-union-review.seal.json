@@ -1,0 +1,149 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "dom-game-projections",
+  "run": "wf-wave-dom-week-close-streak-verdict",
+  "label": "union-review:dom-week-close-streak-verdict",
+  "sealedAt": "2026-12-22T02:29:48.661Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-21/wf-wave-dom-week-close-streak-verdict-union-review.md",
+    "sha256": "28f8653d411bbd26e12c7c3c9f1e096bb4e3204f3253daae9b3edf37dda28ce4"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "4440ada24763377be1ebf872aafde8188deaa174"
+  },
+  "head": "4440ada24763377be1ebf872aafde8188deaa174",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "e042888f89897b4c651782690e9c51c4e5a8916e93a280841a09b398d27a85f7",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/badges.py",
+      "sha256": "7b977f1b6c1ab31f4f77a82633a78aa8f0700485b0d45429046051c4122d6fda",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/game_facts.py",
+      "sha256": "fd9b592dd40bc37ab58abee2c0ce6225fe89886989c1a61c516e15812aa41e28",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/reliability.py",
+      "sha256": "3ddd46efc98dab9846529dae99c9d95ee8d75cb8b1cedf2ff0973081fd10bde1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/xp.py",
+      "sha256": "3b963a6673fc3d2279b3d29487289d12753e370f5c0a169eca8c0874fac3225d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "43accb54f9ebff7db4a981f3e10a78106c46a627afcf0afb994bbf1069f97402",
+      "delta": "0803497f8be5c17aeebb46f432a8fa0aad350677fbaeb36cde44207a250a021c"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/game_samples.py",
+      "sha256": "d8c214303c485a6c9df96392c020f27af13129fe0e33def440550b78eb79bc44",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_game_badges.py",
+      "sha256": "9af7dc168d942201162e660fed120e5e3aaebd23c3537edcabfac901cb0ccacd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_game_reliability.py",
+      "sha256": "730a6504459cdbd60241ac867a8fe72a799ef6252ccb91e55dd2796d969922d1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_game_replay.py",
+      "sha256": "4672d40b928a115344e96b68d61a40d2aae0a0ee58067d90a2574acbba322e55",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_game_xp.py",
+      "sha256": "eb1619166512e15a67744d159979d1257c0e553970022cabde4b5fa085985100",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "174c0e6f7ccc8fb642a5239ac879c6c855d5671bd23fad17850a1d98863faaa1",
+      "delta": "a59d8b7357724ef0f89a83f90647147f44ba556b97200428d806ddbb482fb6ea"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-game-projections-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-game-projections.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-game-projections-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-game-projections-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-game-projections-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-game-projections-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

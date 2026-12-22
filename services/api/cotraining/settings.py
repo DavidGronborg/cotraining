@@ -96,6 +96,22 @@ class Settings:
     ws_max_connections_per_user: int = 3  # TECH:129 (T11)
     uploads_lifecycle_days: int = 1  # TECH:130 quarantine container
 
+    # --- BRIEF Gamification: game projections (E6-1 to E6-3; SPEC AC-6.1 to AC-6.3) ---
+    xp_session_verified: int = 10  # BRIEF:77 session verified
+    xp_fast_proof_bonus: int = 5  # BRIEF:78 proof within fast_proof_minutes of slot start
+    fast_proof_minutes: int = 30  # BRIEF:78
+    xp_verification_given: int = 3  # BRIEF:79 verification within fast_verification_hours
+    fast_verification_hours: int = 2  # BRIEF:79
+    xp_rescue_session: int = 20  # BRIEF:80
+    xp_perfect_week: int = 25  # BRIEF:81 both hit target, zero rescues
+    xp_pact_completed: int = 100  # BRIEF:82 pact completed at full length
+    level_xp_base: int = 100  # BRIEF:69, AC-6.1 level N needs base x N^exponent XP
+    level_exponent: float = 1.5  # BRIEF:69, AC-6.1
+    reliability_scale: int = 100  # AC-6.2 reliability is an integer 0 to scale
+    badge_pact_weeks: int = 4  # BRIEF:71 4-week pact completed
+    badge_streak_weeks: int = 10  # BRIEF:71 10-week streak
+    badge_verifications_given: int = 50  # BRIEF:71 50 verifications given
+
     # --- Operational (W0): not a spec key; see docs/DECISIONS.md W0 decision 5 ---
     job_heartbeat_seconds: int = 5  # idle workers' heartbeat interval
 
