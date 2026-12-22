@@ -1,0 +1,5 @@
+# Build output and files `next build` generates: never committed.
+out/
+.next/
+next-env.d.ts
+*.tsbuildinfo

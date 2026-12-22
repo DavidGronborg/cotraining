@@ -5,7 +5,8 @@
 //   node scripts/check.mjs --fast       secret scan (tracked tree + staged diff), scripts test, infra verify
 //                                       self-test, infra verify (Bicep build + secret-literal scan), lint, format,
 //                                       types, tests, clock/random guard + literal scan, contracts, mobile lint,
-//                                       mobile typecheck, mobile test
+//                                       mobile typecheck, mobile test, web lint, web typecheck, web test, web build
+//                                       (static export, association files, export verify)
 //   node scripts/check.mjs --full       starts the compose postgres first and requires the database tests
 //                                       (COTRAINING_REQUIRE_DB=1: they fail rather than skip), runs --fast, then
 //                                       the compose smoke (six services healthy, /health 200, then down -v); when
@@ -15,7 +16,8 @@
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument
 // list is a constant; `uv` and `docker` are spawned directly and Node scripts as `node <script>`, never
-// through a shell. The mobile steps run the workspace's own eslint, tsc and jest bins the same way.
+// through a shell. The mobile steps run the workspace's own eslint, tsc and jest bins the same way, and the
+// web steps its eslint, tsc and next bins, with Next's telemetry disabled.
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const API = join(ROOT, 'services', 'api');
 const MOBILE = join(ROOT, 'apps', 'mobile');
+const WEB = join(ROOT, 'apps', 'web');
 const COMPOSE = join(ROOT, 'infra', 'compose.yaml');
 const API_HEALTH = 'http://127.0.0.1:4710/health';
 // Every scripts/*.test.mjs, found when the check starts, so a new scripts test runs without editing this file.
@@ -44,9 +47,9 @@ for (const a of args) {
 const full = args.has('--full');
 const keepGoing = args.has('--keep-going');
 
-function spawnStep(cmd, argv, cwd) {
+function spawnStep(cmd, argv, cwd, env = process.env) {
   return () => {
-    const r = spawnSync(cmd, argv, { cwd, stdio: 'inherit' });
+    const r = spawnSync(cmd, argv, { cwd, stdio: 'inherit', env });
     if (r.error) throw r.error;
     return r.status === 0;
   };
@@ -61,6 +64,25 @@ function mobileBin(pkg, binPath, ...argv) {
     const pkgJson = createRequire(join(MOBILE, 'package.json')).resolve(`${pkg}/package.json`);
     return spawnStep(process.execPath, [join(dirname(pkgJson), binPath), ...argv], MOBILE)();
   };
+}
+
+// The same for apps/web, with NEXT_TELEMETRY_DISABLED=1 so the check makes no call beyond the install.
+const WEB_ENV = { ...process.env, NEXT_TELEMETRY_DISABLED: '1' };
+function webBin(pkg, binPath, ...argv) {
+  return () => {
+    const pkgJson = createRequire(join(WEB, 'package.json')).resolve(`${pkg}/package.json`);
+    return spawnStep(process.execPath, [join(dirname(pkgJson), binPath), ...argv], WEB, WEB_ENV)();
+  };
+}
+
+// next build, then the association files from configuration (non-strict), then the export check; stops at
+// the first failure.
+function webBuild() {
+  return (
+    webBin('next', join('dist', 'bin', 'next'), 'build')() &&
+    spawnStep(process.execPath, [join(WEB, 'scripts', 'write-association.mjs')], WEB, WEB_ENV)() &&
+    spawnStep(process.execPath, [join(WEB, 'scripts', 'verify-export.mjs')], WEB, WEB_ENV)()
+  );
 }
 
 const FAST = [
@@ -78,6 +100,17 @@ const FAST = [
   ['mobile lint', mobileBin('eslint', join('bin', 'eslint.js'), '.', '--max-warnings', '0')],
   ['mobile typecheck', mobileBin('typescript', join('bin', 'tsc'), '--noEmit', '-p', 'tsconfig.json')],
   ['mobile test', mobileBin('jest', join('bin', 'jest.js'), '--ci')],
+  ['web lint', webBin('eslint', join('bin', 'eslint.js'), '.', '--max-warnings', '0')],
+  ['web typecheck', webBin('typescript', join('bin', 'tsc'), '--noEmit', '-p', 'tsconfig.json')],
+  [
+    'web test',
+    spawnStep(
+      process.execPath,
+      ['--test', join(WEB, 'scripts', 'write-association.test.mjs'), join(WEB, 'scripts', 'verify-export.test.mjs')],
+      WEB,
+    ),
+  ],
+  ['web build', webBuild],
 ];
 
 async function composeSmoke() {

@@ -1,0 +1,73 @@
+/*
+ * A few design tokens transcribed from apps/mobile/lib/tokens/source.ts (light and dark themes, hue 75),
+ * kept as CSS custom properties rather than imported across the package boundary. Edit together with that file.
+ * System font stack only: no web font and no @import of any URL.
+ */
+:root {
+  color-scheme: light dark;
+  --surface-page: oklch(98.5% 0.0006 75);
+  --surface-raised: oklch(100% 0 0);
+  --border-subtle: oklch(87% 0.0038 75);
+  --text-primary: oklch(22% 0.0043 75);
+  --text-secondary: oklch(42% 0.0109 75);
+  --action-solid: oklch(48% 0.09 75);
+  --focus-ring: oklch(56% 0.0846 75);
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-page: oklch(15% 0.012 75);
+    --surface-raised: oklch(19% 0.014 75);
+    --border-subtle: oklch(28% 0.012 75);
+    --text-primary: oklch(93% 0.006 75);
+    --text-secondary: oklch(72% 0.01 75);
+    --action-solid: oklch(72% 0.0576 75);
+    --focus-ring: oklch(72% 0.0576 75);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+
+h1 {
+  font-size: 2.25rem;
+  margin: 0 0 0.5rem;
+}
+
+p,
+li {
+  color: var(--text-secondary);
+}
+
+a {
+  color: var(--action-solid);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+section {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+  margin-top: 1.5rem;
+}
