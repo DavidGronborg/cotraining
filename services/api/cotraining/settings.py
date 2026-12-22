@@ -115,6 +115,20 @@ class Settings:
     # --- Operational (W0): not a spec key; see docs/DECISIONS.md W0 decision 5 ---
     job_heartbeat_seconds: int = 5  # idle workers' heartbeat interval
 
+    # --- Identity (W3, wp1-identity-api): see docs/DECISIONS.md W3 ---
+    access_token_minutes: int = 15  # TECH-SPEC:20 JWT access lifetime
+    refresh_token_days: int = 30  # W3 decision 4: sliding refresh lifetime
+    refresh_family_max_days: int = 90  # W3 decision 4: absolute cap of one refresh family
+    opaque_token_bytes: int = 32  # W3 decision 4: random bytes in a refresh or magic-link token
+    signing_key_min_bytes: int = 32  # W3 decision 2: shortest accepted HS256 signing key
+    dev_signin_passphrase_min_chars: int = 24  # W3 decision 9: shortest dev sign-in passphrase
+    magic_link_requests_per_address: int = 3  # W3 decision 8: per address per window
+    magic_link_requests_per_client: int = 10  # W3 decision 8: per client address per window
+    magic_link_request_window_minutes: int = 60  # W3 decision 8: rate-limit window
+    display_name_max_chars: int = 50  # W3 decision 15: PATCH /me display name cap
+    device_field_max_chars: int = 200  # W3 decision 15: device string field cap
+    dev_signin_failures_per_window: int = 5  # W3 decision 9: failed dev sign-ins per window
+
 
 DEFAULTS = Settings()
 

@@ -7,9 +7,12 @@ and a test will fail if it wires a seeded source (T7).
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
 from typing import TYPE_CHECKING, Protocol, Self
+from uuid import UUID
 
 if TYPE_CHECKING:
     from cotraining.app.events import NewEvent
@@ -34,10 +37,10 @@ class RandomSource(Protocol):
 class UnitOfWork(Protocol):
     """One database transaction. ``cotraining.app.events.run_command`` owns its boundary.
 
-    Leaving the ``async with`` block without ``commit`` rolls the transaction back. It reaches
-    ``domain_events`` only: there is no accessor for projection writes yet. The first slice that
-    writes a projection (``wp1-identity-api``, W3) adds one, as a port beside this one, over the
-    same transaction (W2 decision 11).
+    Leaving the ``async with`` block without ``commit`` rolls the transaction back. Events go
+    through ``append``; projection writes go through the projection ports it exposes
+    (``identity``, W3 decision 1), over the same transaction, so a command's projection rows and
+    its one event commit or roll back together (AC-X2, W2 decision 11).
     """
 
     async def __aenter__(self) -> Self: ...
@@ -53,6 +56,190 @@ class UnitOfWork(Protocol):
         """Write one ``domain_events`` row in this transaction; return its ``seq``."""
         ...
 
+    @property
+    def identity(self) -> IdentityStore:
+        """The identity projection (users, identities, tokens, links, devices) in this unit."""
+        ...
+
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
+
+
+# --- Identity (W3, wp1-identity-api) -----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class UserRecord:
+    """A ``users`` row."""
+
+    id: UUID
+    email: str | None
+    display_name: str | None
+    timezone: str
+    locale: str
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RefreshTokenRecord:
+    """A ``refresh_tokens`` row. Only the SHA-256 of the token is ever stored."""
+
+    id: UUID
+    family_id: UUID
+    user_id: UUID
+    token_hash: bytes
+    issued_at: datetime
+    expires_at: datetime
+    family_expires_at: datetime
+    used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MagicLinkRecord:
+    """A ``magic_links`` row. Only the SHA-256 of the token is ever stored."""
+
+    id: UUID
+    email: str
+    token_hash: bytes
+    issued_at: datetime
+    expires_at: datetime
+    consumed_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceRecord:
+    """A ``devices`` row: one push token, owned by one user."""
+
+    id: UUID
+    user_id: UUID
+    expo_push_token: str
+    platform: str
+    dual_capture: str
+    os_version: str | None
+    app_version: str | None
+    last_seen_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedIdentity:
+    """What a provider's verified ID token says about its subject."""
+
+    subject: str
+    email: str | None
+    email_verified: bool
+
+
+class InvalidProviderToken(Exception):
+    """A provider ID token failed verification. The message never carries the token."""
+
+
+class ProviderNotConfigured(RuntimeError):
+    """The provider has no configured audience (Google until David creates its client id)."""
+
+
+class ProviderUnavailable(RuntimeError):
+    """The provider's key set could not be fetched: an outage, not a bad token (503)."""
+
+
+class IdentityTaken(Exception):
+    """A unique identity or address was claimed by a concurrent sign-up first (review F-m3).
+
+    Raised by ``IdentityStore.insert_user`` and ``insert_identity``; the command is rolled back
+    and run once more, when the identity is found and the request becomes a sign-in.
+    """
+
+
+class IdentityStore(Protocol):
+    """The identity projection, written in the command's own transaction (W3 decision 1)."""
+
+    async def find_user_by_identity(self, provider: str, subject: str) -> UserRecord | None: ...
+
+    async def get_user(self, user_id: UUID) -> UserRecord | None: ...
+
+    async def insert_user(self, user: UserRecord) -> None:
+        """Insert; ``IdentityTaken`` when the lower-cased address is already a user's."""
+        ...
+
+    async def insert_identity(
+        self, identity_id: UUID, user_id: UUID, provider: str, subject: str, created_at: datetime
+    ) -> None:
+        """Insert; ``IdentityTaken`` when ``(provider, subject)`` is already a user's."""
+        ...
+
+    async def update_profile(self, user_id: UUID, fields: Mapping[str, str]) -> None:
+        """Set the named profile columns (``email``, ``display_name``, ``timezone``, ``locale``)."""
+        ...
+
+    async def insert_refresh_token(self, record: RefreshTokenRecord) -> None: ...
+
+    async def find_refresh_token(self, token_hash: bytes) -> RefreshTokenRecord | None: ...
+
+    async def family_has_live_token(self, family_id: UUID) -> bool:
+        """Whether any token of ``family_id`` is still unrevoked."""
+        ...
+
+    async def mark_refresh_used(self, token_id: UUID, at: datetime) -> bool:
+        """Mark the token used; true only when it was unused and unrevoked (race-safe)."""
+        ...
+
+    async def revoke_family(self, family_id: UUID, at: datetime) -> int:
+        """Revoke every unrevoked token of ``family_id``; return how many."""
+        ...
+
+    async def insert_magic_link(self, record: MagicLinkRecord) -> None: ...
+
+    async def find_magic_link(self, token_hash: bytes) -> MagicLinkRecord | None: ...
+
+    async def consume_magic_link(self, link_id: UUID, at: datetime) -> bool:
+        """Consume the link; true only when it was unconsumed (race-safe single use)."""
+        ...
+
+    async def upsert_device(self, record: DeviceRecord) -> DeviceRecord:
+        """Insert, or move an existing push token to ``record.user_id``; return the stored row."""
+        ...
+
+    async def delete_device(self, user_id: UUID, device_id: UUID) -> bool:
+        """Delete the user's device; false when it is not that user's."""
+        ...
+
+    async def list_devices(self, user_id: UUID) -> Sequence[DeviceRecord]: ...
+
+
+class ProviderTokenVerifier(Protocol):
+    """Verifies an Apple or Google ID token against the provider's keys."""
+
+    def verify(self, provider: str, id_token: str, nonce: str | None) -> VerifiedIdentity:
+        """The verified identity; ``InvalidProviderToken`` on a bad token, ``ProviderUnavailable``
+        when the key set cannot be fetched. May block on the network: call it off the loop."""
+        ...
+
+
+class EmailSender(Protocol):
+    """Sends a magic link. The link exists in plain text only in this call's argument."""
+
+    def send_magic_link(self, *, to: str, link: str, link_id: UUID) -> None: ...
+
+
+class IdSource(Protocol):
+    """The one source of new row ids (UUIDv7 in production)."""
+
+    def new_id(self) -> UUID: ...
+
+
+class AccessTokenIssuer(Protocol):
+    """Issues the short-lived access token of a signed-in user."""
+
+    @property
+    def lifetime_seconds(self) -> int: ...
+
+    def issue(self, user_id: UUID) -> str: ...
+
+
+class DevSignInGate(Protocol):
+    """The D8 dev sign-in guards (W3 decision 9)."""
+
+    def available(self) -> bool: ...
+
+    def check(self, email: str, passphrase: str) -> bool: ...

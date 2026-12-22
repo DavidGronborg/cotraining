@@ -10,8 +10,8 @@ from typing import cast
 import pytest
 
 from cotraining.app.events import EventCountError, NewEvent, run_command
-from cotraining.app.ports import UnitOfWork
-from tests.fakes import FakeUnitOfWork, FixedClock
+from cotraining.app.ports import UnitOfWork, UserRecord
+from tests.fakes import FakeUnitOfWork, FixedClock, InMemoryIdentityStore
 
 AT = datetime(2026, 12, 21, 9, 30, tzinfo=UTC)
 PACT = uuid.UUID(int=1)
@@ -127,3 +127,66 @@ async def test_naive_clock_is_refused() -> None:
 
     assert uow.appended == []
     assert not uow.entered
+
+
+async def test_handler_view_forwards_identity_only() -> None:
+    uow = FakeUnitOfWork()
+    seen: list[object] = []
+
+    async def handler(inner: UnitOfWork) -> tuple[str, NewEvent]:
+        seen.append(inner.identity)
+        for refused in (inner.commit(), inner.rollback(), inner.append(EVENT, AT)):
+            with pytest.raises(EventCountError):
+                await refused
+        return "done", EVENT
+
+    with pytest.raises(EventCountError):
+        await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert seen == [uow.identity]
+    assert not uow.committed
+
+
+async def test_projection_writes_roll_back_with_the_command() -> None:
+    store = InMemoryIdentityStore()
+    uow = FakeUnitOfWork(identity=store)
+    user = UserRecord(
+        id=uuid.UUID(int=7),
+        email=None,
+        display_name=None,
+        timezone="Europe/Copenhagen",
+        locale="da",
+        created_at=AT,
+    )
+
+    async def handler(inner: UnitOfWork) -> tuple[str, NewEvent]:
+        await inner.identity.insert_user(user)
+        raise LookupError("synthetic failure")
+
+    with pytest.raises(LookupError):
+        await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert await store.get_user(user.id) is None
+    assert uow.appended == []
+
+
+async def test_projection_writes_commit_with_the_event() -> None:
+    store = InMemoryIdentityStore()
+    uow = FakeUnitOfWork(identity=store)
+    user = UserRecord(
+        id=uuid.UUID(int=8),
+        email=None,
+        display_name=None,
+        timezone="Europe/Copenhagen",
+        locale="en",
+        created_at=AT,
+    )
+
+    async def handler(inner: UnitOfWork) -> tuple[str, NewEvent]:
+        await inner.identity.insert_user(user)
+        return "done", EVENT
+
+    await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert await store.get_user(user.id) == user
+    assert uow.appended == [(EVENT, AT)]

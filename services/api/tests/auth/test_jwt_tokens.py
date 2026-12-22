@@ -1,0 +1,115 @@
+"""Access tokens: 15 minutes from settings, HS256 only, key rotation by kid (AC-1.4)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import jwt
+import pytest
+
+from cotraining.adapters.auth.config import SigningKeys
+from cotraining.adapters.auth.jwt_tokens import (
+    AUDIENCE,
+    AccessTokenService,
+    InvalidAccessToken,
+    key_id,
+)
+from cotraining.settings import DEFAULTS
+from tests.fakes import SettableClock
+
+NOW = datetime(2026, 12, 21, 9, 30, tzinfo=UTC)
+USER = uuid.UUID(int=77)
+ISSUER = "cotraining-api"
+
+
+def _key() -> bytes:
+    return secrets.token_bytes(DEFAULTS.signing_key_min_bytes)
+
+
+def _service(keys: SigningKeys, clock: SettableClock) -> AccessTokenService:
+    return AccessTokenService(keys, ISSUER, DEFAULTS, clock)
+
+
+def test_issued_token_verifies_until_the_settings_lifetime() -> None:
+    clock = SettableClock(NOW)
+    service = _service(SigningKeys(_key(), None), clock)
+    issued = service.issue(USER)
+    assert service.verify(issued) == USER
+    assert service.lifetime_seconds == DEFAULTS.access_token_minutes * 60
+
+    clock.advance(timedelta(minutes=DEFAULTS.access_token_minutes) - timedelta(seconds=1))
+    assert service.verify(issued) == USER
+    clock.advance(timedelta(seconds=1))
+    with pytest.raises(InvalidAccessToken):
+        service.verify(issued)
+
+
+def _claims(now: datetime) -> dict[str, object]:
+    return {
+        "sub": str(USER),
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=5)).timestamp()),
+        "jti": secrets.token_hex(),
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+    }
+
+
+def _b64(data: dict[str, object]) -> str:
+    raw = json.dumps(data).encode()
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+@pytest.mark.parametrize(
+    "case", ["wrong key", "wrong aud", "wrong iss", "alg none", "HS512", "garbage", "no sub"]
+)
+def test_bad_tokens_are_refused(case: str) -> None:
+    key = _key()
+    service = _service(SigningKeys(key, None), SettableClock(NOW))
+    claims = _claims(NOW)
+    headers = {"kid": key_id(key)}
+    if case == "wrong key":
+        credential = jwt.encode(claims, _key(), algorithm="HS256", headers=headers)
+    elif case == "wrong aud":
+        credential = jwt.encode({**claims, "aud": "other"}, key, algorithm="HS256", headers=headers)
+    elif case == "wrong iss":
+        credential = jwt.encode({**claims, "iss": "other"}, key, algorithm="HS256", headers=headers)
+    elif case == "alg none":
+        credential = _b64({"alg": "none", "typ": "JWT", **headers}) + "." + _b64(claims) + "."
+    elif case == "HS512":
+        credential = jwt.encode(claims, key * 2, algorithm="HS512", headers=headers)
+    elif case == "no sub":
+        claims.pop("sub")
+        credential = jwt.encode(claims, key, algorithm="HS256", headers=headers)
+    else:
+        credential = "not-a-jwt"
+    with pytest.raises(InvalidAccessToken) as caught:
+        service.verify(credential)
+    assert credential not in str(caught.value)
+
+
+def test_previous_key_verifies_during_a_rotation_only() -> None:
+    old, new = _key(), _key()
+    clock = SettableClock(NOW)
+    signed_with_old = _service(SigningKeys(old, None), clock).issue(USER)
+
+    rotating = _service(SigningKeys(new, old), clock)
+    assert rotating.verify(signed_with_old) == USER
+    assert rotating.verify(rotating.issue(USER)) == USER
+
+    dropped = _service(SigningKeys(new, None), clock)
+    with pytest.raises(InvalidAccessToken):
+        dropped.verify(signed_with_old)
+
+
+def test_header_names_the_key_and_algorithm() -> None:
+    key = _key()
+    issued = _service(SigningKeys(key, None), SettableClock(NOW)).issue(USER)
+    header = jwt.get_unverified_header(issued)
+    assert header["alg"] == "HS256"
+    assert header["kid"] == key_id(key)
+    assert key.hex() not in issued

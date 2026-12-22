@@ -8,7 +8,10 @@ here in the same slice; a table without an entry fails that test too. There is n
 PRIVILEGES``: a table-level default would grant columns (``snap_moments.fire_at``) that a role
 must never read, and a column-level REVOKE cannot narrow a table-level GRANT.
 
-``ct_owner`` has no entry: it owns the tables.
+``ct_owner`` has no entry: it owns the tables. The identity tables (revision 0002, W3 decision 11):
+``ct_api`` reads and inserts them, updates only the columns a command changes and deletes only
+devices; ``ct_readonly`` reads every column except token hashes, email addresses, push tokens and
+``auth_identities.subject`` (the address, for the email provider).
 """
 
 from __future__ import annotations
@@ -36,6 +39,19 @@ _EVENT_WRITER = RoleGrant(
     },
 )
 
+
+def _api(*, update: set[str] | None = None, delete: bool = False) -> RoleGrant:
+    """ct_api on an identity table: SELECT and INSERT, UPDATE on ``update``, DELETE if asked."""
+    table = {"SELECT", "INSERT"} | ({"DELETE"} if delete else set())
+    columns = {"UPDATE": frozenset(update)} if update else {}
+    return RoleGrant(table_privileges=frozenset(table), column_privileges=columns)
+
+
+def _readonly(*columns: str) -> RoleGrant:
+    """ct_readonly on an identity table: SELECT on the named columns only."""
+    return RoleGrant(column_privileges={"SELECT": frozenset(columns)})
+
+
 GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     "domain_events": {
         API: _EVENT_WRITER,
@@ -47,5 +63,47 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             },
         ),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    "users": {
+        API: _api(update={"email", "display_name", "timezone", "locale"}),
+        READONLY: _readonly("id", "display_name", "timezone", "locale", "created_at"),
+    },
+    "auth_identities": {
+        API: _api(),
+        # Not subject: for the email provider it is the address (W3 decision 11).
+        READONLY: _readonly("id", "user_id", "provider", "created_at"),
+    },
+    "refresh_tokens": {
+        API: _api(update={"used_at", "revoked_at"}),
+        READONLY: _readonly(
+            "id",
+            "family_id",
+            "user_id",
+            "issued_at",
+            "expires_at",
+            "family_expires_at",
+            "used_at",
+            "revoked_at",
+        ),
+    },
+    "magic_links": {
+        API: _api(update={"consumed_at"}),
+        READONLY: _readonly("id", "issued_at", "expires_at", "consumed_at"),
+    },
+    "devices": {
+        API: _api(
+            update={
+                "user_id",
+                "platform",
+                "dual_capture",
+                "os_version",
+                "app_version",
+                "last_seen_at",
+            },
+            delete=True,
+        ),
+        READONLY: _readonly(
+            "id", "user_id", "platform", "dual_capture", "os_version", "app_version", "last_seen_at"
+        ),
     },
 }

@@ -1,12 +1,12 @@
 """One command, exactly one event, in the command's own transaction (AC-X2, ARCHITECTURE 2.2).
 
 Every state change runs through ``run_command``: the handler does its work while the unit of
-work is open and returns its result and the one ``NewEvent``. Projection writes in the same
-transaction (AC-X2) have no path yet: the handler's view exposes no connection. The first slice
-that writes a projection (``wp1-identity-api``, W3) adds a projection port beside ``UnitOfWork``
-(W2 decision 11). The helper stamps the event with the injected clock, appends it and commits. A
-handler that returns no event, appends one itself, or commits or rolls back itself raises
-``EventCountError``, and the transaction rolls back; so does any exception.
+work is open and returns its result and the one ``NewEvent``. Projection writes go through the
+view's projection ports (``identity``, W3 decision 1), which the view forwards from the unit of
+work, so they share the command's transaction (AC-X2, W2 decision 11). The helper stamps the
+event with the injected clock, appends it and commits. A handler that returns no event, appends
+one itself, or commits or rolls back itself raises ``EventCountError``, and the transaction rolls
+back; so does any exception, projection writes included.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from types import TracebackType
 from typing import Self
 from uuid import UUID
 
-from cotraining.app.ports import Clock, UnitOfWork
+from cotraining.app.ports import Clock, IdentityStore, UnitOfWork
 
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 
@@ -38,11 +38,19 @@ class EventCountError(RuntimeError):
 
 
 class _HandlerView:
-    """The unit of work as a handler sees it: appends are counted, the boundary is the helper's."""
+    """The unit of work as a handler sees it: appends are counted, the boundary is the helper's.
 
-    def __init__(self) -> None:
+    It forwards the projection ports only; ``append``, ``commit`` and ``rollback`` are refused.
+    """
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
         self.appended = 0
         self.ended = False
+
+    @property
+    def identity(self) -> IdentityStore:
+        return self._uow.identity
 
     async def __aenter__(self) -> Self:
         return self
@@ -78,7 +86,7 @@ async def run_command[T](
     if occurred_at.tzinfo is None or occurred_at.utcoffset() is None:
         raise ValueError("the clock must return a timezone-aware datetime")
     async with uow_factory() as uow:
-        view = _HandlerView()
+        view = _HandlerView(uow)
         try:
             result, event = await handler(view)
             if view.appended or view.ended:

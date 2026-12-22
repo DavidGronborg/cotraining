@@ -1,4 +1,8 @@
-"""Revision 0001 creates domain_events, its trigger and the ct_* roles, and reverses cleanly."""
+"""Revision 0001 creates domain_events, its trigger and the ct_* roles, and reverses cleanly.
+
+The head is revision 0002 (the identity tables, ``tests/db/test_identity_migration.py``); the round
+trip below runs both.
+"""
 
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ EXPECTED_COLUMNS = {
     ("payload", "jsonb", "NO"),
     ("occurred_at", "timestamp with time zone", "NO"),
 }
+IDENTITY_TABLES = ("users", "auth_identities", "refresh_tokens", "magic_links", "devices")
 TRIGGERS = {"domain_events_append_only_row", "domain_events_append_only_truncate"}
 
 
@@ -106,7 +111,10 @@ async def test_downgrade_then_upgrade_round_trips(fresh_db: TestDb) -> None:
 
     await asyncio.to_thread(upgrade, fresh_db.name)
     assert await _table_exists(fresh_db)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0001"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0002"
+    for table in IDENTITY_TABLES:
+        exists = await _scalar(fresh_db, f"SELECT to_regclass('public.{table}') IS NOT NULL")
+        assert exists is True, table
 
 
 async def _roles_used_elsewhere(db: TestDb) -> set[str]:

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Python package `cotraining`: the FastAPI app and the jobs share it, and one image runs it with four entrypoints (`api`, `tick`, `moment`, `media`). It serves `GET /health` (since W0), holds every config key in `cotraining.settings`, and keeps its pure domain rules in the package `cotraining.domain`, whose modules include `cotraining.domain.moment_draw` (W2: the AC-4.6 moment draw and the AC-4.7 capture window); its jobs are still idle heartbeat loops.
+The Python package `cotraining`: the FastAPI app and the jobs share it, and one image runs it with four entrypoints (`api`, `tick`, `moment`, `media`). It serves `GET /health` (since W0) and the identity API (W3, `wp1-identity-api`: `/v1/auth/*` sign-in with Apple, Google, magic link and the guarded dev sign-in; `/v1/me` and `/v1/me/devices` behind a bearer token), holds every config key in `cotraining.settings`, and keeps its pure domain rules in the package `cotraining.domain`, whose modules include `cotraining.domain.moment_draw` (W2: the AC-4.6 moment draw and the AC-4.7 capture window); its jobs are still idle heartbeat loops.
 
 ## Stack
 
@@ -19,11 +19,12 @@ The Python package `cotraining`: the FastAPI app and the jobs share it, and one 
 Module boundaries (ARCHITECTURE 2.2):
 
 - `cotraining.domain`: pure functions and dataclasses. No I/O, no clock, no random, no framework import. Time and randomness arrive as arguments from an injected `Clock` and `RandomSource`; numbers arrive in a `Settings` argument.
-- `cotraining.app`: command handlers and the ports (`Clock`, `RandomSource`, later `BlobStore`, `Scheduler`, `PushSender`, ...).
-- `cotraining.http`: FastAPI routers and the OpenAPI schema. `GET /health` is unversioned; product routes go under `/v1`.
+- `cotraining.app`: command handlers and the ports (`Clock`, `RandomSource`, `IdentityStore`, `ProviderTokenVerifier`, `EmailSender`, `IdSource`, `AccessTokenIssuer`, `DevSignInGate`, later `BlobStore`, `Scheduler`, `PushSender`, ...). `cotraining.app.identity` holds the identity commands; a handler reaches projection rows only through `uow.identity`, in the command's transaction (W3 decision 1).
+- `cotraining.http`: FastAPI routers and the OpenAPI schema. `GET /health` is unversioned; product routes go under `/v1`. `create_app(container_provider)` builds the app; the module-level `app` builds the production graph lazily, so it imports with no configuration. Every route outside the public list in `tests/test_openapi_auth.py` depends on `cotraining.http.deps.current_user` (AC-X8): a new route either does too or is added to that list with its reason.
 - `cotraining.jobs.tick|moment|media`: thin job shells. They may read the wall clock; the domain may not.
 - `cotraining.settings`: the one home of numeric rules (AC-X1).
-- `cotraining.composition` (later): the production object graph; it must never wire a seeded random source (T7).
+- `cotraining.composition`: the production object graph (`build_container`, `LazyContainer`), built on the first request that needs it; a missing `COTRAINING_DATABASE_URL` or `COTRAINING_JWT_SIGNING_KEY` answers 503. It must never wire a seeded random source (T7, `tests/test_composition.py`).
+- `cotraining.adapters.auth`: the access-token service (HS256 JWT), the Apple and Google ID-token verifier (`PyJWKClient`, injected key-set fetch), the logging email sender (the only `EmailSender` so far: it logs the link id, never the address, link or token), UUIDv7 ids, the dev sign-in policy, and `config` (the environment variables below).
 - `cotraining.adapters.db`: the engine, `SqlUnitOfWork`, the `ct_*` role names (`roles.py`) and the grant matrix (`grants.py`). SQLAlchemy is imported only under `cotraining.adapters`; `cotraining.app` imports none. Later adapters (`azure.*`) live under `cotraining.adapters` too.
 - Every state change runs through `cotraining.app.events.run_command`: one command writes exactly one `domain_events` row in its transaction (AC-X2).
 - D6: no camera, upload, queue consumption, push or WebSocket code before C1 to C4 close.
@@ -48,6 +49,23 @@ docker compose -f infra/compose.yaml up -d --wait postgres      # start only pos
 
 Migrations read `COTRAINING_DATABASE_URL` (`postgresql+asyncpg://...`: the superuser locally; hosted, an admin login with `CREATEROLE`, never `ct_owner`, which cannot create roles) and one password per role: `COTRAINING_DB_PASSWORD_CT_OWNER`, `_CT_API`, `_CT_JOBS`, `_CT_ERASURE`, `_CT_READONLY`. Locally every one is the placeholder `dev-only-not-a-secret`; set them in the shell, never in a file. Offline `--sql` generation is refused. The database tests create and drop their own `ct_test_<hex>` databases, set the role variables to the placeholder when unset, and skip with the reason when Postgres is down, unless `COTRAINING_REQUIRE_DB=1` (set by `check.mjs --full`), which makes them fail instead.
 
+The identity API reads these variables (`cotraining.adapters.auth.config`); none has a value in any file. Secrets are marked; hosted they come from Key Vault through a Container Apps `secretRef`, locally from a shell variable, never a file:
+
+| Variable | Meaning |
+| --- | --- |
+| `COTRAINING_JWT_SIGNING_KEY` | **secret**, required: HS256 access-token key, at least `signing_key_min_bytes` bytes; unset means 503 |
+| `COTRAINING_JWT_SIGNING_KEY_PREVIOUS` | **secret**, optional: the previous key during a rotation, verify only |
+| `COTRAINING_JWT_ISSUER` | default `cotraining-api` |
+| `COTRAINING_APPLE_AUDIENCES` | comma-separated client ids; default the bundle id `dk.dsgit.cotraining` |
+| `COTRAINING_GOOGLE_AUDIENCES` | comma-separated client ids; no default: unset means Google sign-in answers 503 |
+| `COTRAINING_MAGIC_LINK_BASE_URL` | default `cotraining://auth/magic-link` |
+| `COTRAINING_ENVIRONMENT` | `local` or anything else; unset reads as hosted |
+| `COTRAINING_DEV_SIGNIN` | `on` to enable the D8 dev sign-in (every guard must hold, W3 decision 9) |
+| `COTRAINING_DEV_SIGNIN_PASSPHRASE` | **secret**: at least `dev_signin_passphrase_min_chars` characters |
+| `COTRAINING_DEV_SIGNIN_EMAILS` | comma-separated allow-list; every address must end in `@example.test` |
+| `COTRAINING_DEV_SIGNIN_ALLOW_HOSTED` | `yes` to allow it outside `local`; David's decision alone |
+| `COTRAINING_FORWARDED_ALLOW_IPS` | the proxy hops whose `X-Forwarded-For` uvicorn believes (comma-separated addresses or networks); unset means loopback only. Hosted: the ingress hop's addresses, or the per-client magic-link limit keys on the ingress (W3 decision 8) |
+
 `node scripts/check.mjs` runs all of these in order.
 
 ## Conventions
@@ -57,4 +75,7 @@ Migrations read `COTRAINING_DATABASE_URL` (`postgresql+asyncpg://...`: the super
 - After changing a route or a response model, run `npm run generate -w @cotraining/contracts` and commit the regenerated contract.
 - Fixtures use synthetic names only (`user-synthetic-a`, `pact-demo-1`).
 - **Migrations** are expand-contract and reversible: every revision has a working `downgrade`, tested by `tests/db/test_migration.py`. A revision is frozen history: it imports nothing from `cotraining` (guarded by `tests/test_alembic_revisions.py`) and writes its role names and grants as literals. A new table, or any grant change, declares the head's grants in `cotraining/adapters/db/grants.py` and grants them in a new revision in the same slice, or `tests/db/test_grants.py` fails.
+- **Identity tests build every key and token at test time** (`secrets`, `cryptography`, `tests/auth/keys.py`): never a key, PEM block or JWT-shaped literal, and never a string literal of 8 or more characters assigned to a name containing `token`, `secret` or `password` (the secret scan's `generic-assignment` rule); build such values from a call or a constant with a neutral name. The provider verifier takes an injected key-set fetch, so no test opens a socket.
+- **A port call that may block on the network runs off the event loop** (`asyncio.to_thread`), as `IdentityService.sign_in_with_provider` does with the provider verifier (W3 decision 17); a test proves the call runs on another thread.
+- **One event per identity command** is proven twice: on the fakes (`tests/app/test_identity_commands.py`) and on the database as `ct_api` (`tests/db/test_identity_events.py`, a row count per command and zero for every refusal). A new command adds a row to both.
 - **`domain_events` is append-only.** A trigger refuses UPDATE, DELETE and TRUNCATE for every role; only `ct_erasure` may rewrite `actor_id` and remove or null payload values (ADR-05). Payloads carry ids, never names or free text.

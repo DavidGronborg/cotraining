@@ -1,17 +1,24 @@
 """The HTTP surface: FastAPI app and routers (ARCHITECTURE 2.2).
 
-W0 serves only ``GET /health``; it reads no database and no storage. Product routes will live
-under ``/v1``.
+``GET /health`` is unversioned and reads no database and no storage. Product routes live under
+``/v1``: ``/v1/auth/*`` (public, sign-in) and ``/v1/me`` (bearer token). ``create_app`` takes the
+container provider, so tests wire fakes; the module-level ``app`` builds the production graph
+lazily (``cotraining.composition.LazyContainer``), so importing it needs no configuration.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-app = FastAPI(title="CoTraining API", version="0.0.0")
+from cotraining.composition import Container, LazyContainer
+from cotraining.http import auth, me
+
+TITLE = "CoTraining API"
+VERSION = "0.0.0"
 
 
 class HealthResponse(BaseModel):
@@ -20,7 +27,26 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
-@app.get("/health", response_model=HealthResponse, operation_id="getHealth", tags=["health"])
 def get_health() -> HealthResponse:
     """Liveness: the process is up and serving."""
     return HealthResponse(status="ok")
+
+
+def create_app(container_provider: Callable[[], Container]) -> FastAPI:
+    """The app with every route; ``container_provider`` is called per request that needs it."""
+    application = FastAPI(title=TITLE, version=VERSION)
+    application.state.container_provider = container_provider
+    application.add_api_route(
+        "/health",
+        get_health,
+        methods=["GET"],
+        response_model=HealthResponse,
+        operation_id="getHealth",
+        tags=["health"],
+    )
+    application.include_router(auth.router)
+    application.include_router(me.router)
+    return application
+
+
+app = create_app(LazyContainer())

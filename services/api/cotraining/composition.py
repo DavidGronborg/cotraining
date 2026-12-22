@@ -1,0 +1,93 @@
+"""The production object graph (ARCHITECTURE 2.2): built lazily, once, on the first request that
+needs it.
+
+Importing this module (or ``cotraining.http``) reads no environment variable and opens no socket,
+so ``GET /health``, the OpenAPI dump and the compose smoke run with no configuration. A missing
+``COTRAINING_DATABASE_URL`` or ``COTRAINING_JWT_SIGNING_KEY`` makes every route that needs the
+graph answer 503 (W3 decision 10). It wires the system clock and ``secrets``-based ids and never a
+seeded random source (T7).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from cotraining.adapters.auth import config
+from cotraining.adapters.auth.config import AuthNotConfigured
+from cotraining.adapters.auth.dev_signin import DevSignInPolicy
+from cotraining.adapters.auth.email_logging import LoggingEmailSender
+from cotraining.adapters.auth.ids import Uuid7Ids
+from cotraining.adapters.auth.jwt_tokens import AccessTokenService
+from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifier, https_jwks
+from cotraining.adapters.db.engine import create_engine_from_env
+from cotraining.adapters.db.uow import SqlUnitOfWork
+from cotraining.app.identity.commands import IdentityService
+from cotraining.settings import DEFAULTS, Settings
+
+
+class ServiceUnavailable(RuntimeError):
+    """The graph cannot be built: configuration is missing. Carries no configuration value."""
+
+
+class SystemClock:
+    """The wall clock, in UTC. Only composition wires it."""
+
+    def now(self) -> datetime:
+        return datetime.now(UTC)
+
+
+@dataclass(frozen=True, slots=True)
+class Container:
+    """What the HTTP layer needs."""
+
+    identity: IdentityService
+    access_tokens: AccessTokenService
+    provider_configured: Callable[[str], bool]
+
+
+def build_container(settings: Settings = DEFAULTS) -> Container:
+    """The production graph from the environment; ``ServiceUnavailable`` when unconfigured."""
+    try:
+        # The key first: while it is unset, no engine is created (review F-m9).
+        keys = config.jwt_signing_keys(settings)
+        engine = create_engine_from_env()
+    except (RuntimeError, AuthNotConfigured) as err:
+        raise ServiceUnavailable(type(err).__name__) from None
+    clock = SystemClock()
+    access = AccessTokenService(keys, config.jwt_issuer(), settings, clock)
+    jwks = https_jwks()
+    verifier = JwksProviderVerifier(
+        jwks,
+        {APPLE: config.apple_audiences(), GOOGLE: config.google_audiences()},
+        clock,
+        refresh_jwks=jwks.refresh,
+    )
+    identity = IdentityService(
+        uow_factory=lambda: SqlUnitOfWork(engine),
+        clock=clock,
+        ids=Uuid7Ids(clock),
+        settings=settings,
+        access_tokens=access,
+        verifier=verifier,
+        email_sender=LoggingEmailSender(),
+        link_base_url=config.magic_link_base_url(),
+        dev_gate=DevSignInPolicy(config.dev_signin(), config.environment(), settings),
+    )
+    return Container(
+        identity=identity, access_tokens=access, provider_configured=verifier.configured
+    )
+
+
+class LazyContainer:
+    """Builds the production graph on first use and keeps it; retries while unconfigured."""
+
+    def __init__(self, build: Callable[[], Container] = build_container) -> None:
+        self._build = build
+        self._container: Container | None = None
+
+    def __call__(self) -> Container:
+        if self._container is None:
+            self._container = self._build()
+        return self._container

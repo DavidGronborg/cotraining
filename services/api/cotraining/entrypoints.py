@@ -20,10 +20,28 @@ ROLES = ("api", "tick", "moment", "media")
 JOB_MODULES: dict[str, ModuleType] = {"tick": tick, "moment": moment, "media": media}
 API_TARGET = "cotraining.http:app"
 API_HOST = "0.0.0.0"  # noqa: S104 - binds inside the container; compose publishes on 127.0.0.1 only
+# The hops whose X-Forwarded-For uvicorn believes (W3 decision 8, review F-M2). Unset or blank
+# trusts loopback only, uvicorn's own default, whatever uvicorn's FORWARDED_ALLOW_IPS says. Hosted
+# behind the Container Apps ingress, David sets it to the ingress hop's addresses, so the
+# per-client magic-link limit keys on the caller rather than on the ingress.
+FORWARDED_ALLOW_IPS_ENV = "COTRAINING_FORWARDED_ALLOW_IPS"
+LOOPBACK_ONLY = "127.0.0.1"
+
+
+def forwarded_allow_ips() -> str:
+    """The trusted proxy hops for ``uvicorn``; loopback only unless configured."""
+    value = os.environ.get(FORWARDED_ALLOW_IPS_ENV, "").strip()
+    return value or LOOPBACK_ONLY
 
 
 def _run_api() -> int:
-    uvicorn.run(API_TARGET, host=API_HOST, port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(
+        API_TARGET,
+        host=API_HOST,
+        port=int(os.environ.get("PORT", "8000")),
+        proxy_headers=True,
+        forwarded_allow_ips=forwarded_allow_ips(),
+    )
     return 0
 
 
