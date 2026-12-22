@@ -1,0 +1,95 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp7-trigger-copy",
+  "run": "wf-wave-wp1-identity-api-r2",
+  "label": "union-review:wp1-identity-api-r2",
+  "sealedAt": "2026-12-22T08:28:02.246Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-22/wf-wave-wp1-identity-api-r2-union-review.md",
+    "sha256": "0f793c722f1fd1b2bcbe7aab78092f0b7be488e726af8c618aa423b7f89287c1"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "2064fd1348042c1a2cae59488b99a10dad612adf"
+  },
+  "head": "2064fd1348042c1a2cae59488b99a10dad612adf",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "a4a0d082f0ee006c5f1d462e1c73637bc2164f9d1789062b5e3632ae3562e5dc",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/push_copy.py",
+      "sha256": "204461a108896dd3b9fde51edcadce9ae509f756dca1ec3d54e2213a4ae619c8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_push_copy.py",
+      "sha256": "ca4d5311737024011b5b65ccae98782e58ad247fb576a64fc5e1303033cb1ec4",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp7-trigger-copy-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp7-trigger-copy.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp7-trigger-copy-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp7-trigger-copy-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp7-trigger-copy-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp7-trigger-copy-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
