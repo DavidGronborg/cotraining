@@ -1,0 +1,122 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp9-policy-drafts",
+  "run": "wf-wave-wp1-identity-api-r2",
+  "label": "union-review:wp1-identity-api-r2",
+  "sealedAt": "2026-12-22T08:28:01.580Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-22/wf-wave-wp1-identity-api-r2-union-review.md",
+    "sha256": "0f793c722f1fd1b2bcbe7aab78092f0b7be488e726af8c618aa423b7f89287c1"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "2064fd1348042c1a2cae59488b99a10dad612adf"
+  },
+  "head": "2064fd1348042c1a2cae59488b99a10dad612adf",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "files": [],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp9-policy-drafts-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp9-policy-drafts.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp9-policy-drafts-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp9-policy-drafts-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp9-policy-drafts-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp9-policy-drafts-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/QUESTIONS-FOR-COUNSEL.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/README.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/privacy-policy.da.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/privacy-policy.en.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/records-of-processing.da.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/records-of-processing.en.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/terms-of-use.da.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/terms-of-use.en.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

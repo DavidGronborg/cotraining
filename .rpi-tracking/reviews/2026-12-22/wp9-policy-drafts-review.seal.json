@@ -1,0 +1,117 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp9-policy-drafts",
+  "run": "wf-wave-wp1-identity-api-r2",
+  "label": "review:wp9-policy-drafts",
+  "sealedAt": "2026-12-22T07:58:47.619Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-22/wp9-policy-drafts-review.md",
+    "sha256": "7060822d67eba8fcab17d0e9e861ae608bc3908f92dc85a3a6b0e3fd3f3a157a"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "2064fd1348042c1a2cae59488b99a10dad612adf"
+  },
+  "head": "2064fd1348042c1a2cae59488b99a10dad612adf",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "files": [],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp9-policy-drafts-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp9-policy-drafts.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp9-policy-drafts-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp9-policy-drafts-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp9-policy-drafts-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/QUESTIONS-FOR-COUNSEL.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/README.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/privacy-policy.da.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/privacy-policy.en.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/records-of-processing.da.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/records-of-processing.en.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/terms-of-use.da.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/legal/terms-of-use.en.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

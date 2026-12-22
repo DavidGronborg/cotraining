@@ -225,6 +225,20 @@ Taken unattended on the plan's recommendation; David may override any of them. S
 9. **`tsconfig.json` is committed in the form `next build` writes** (Next 16.5.3 adds `.next/dev/types/**/*.ts` to `include`), so a build leaves the tree clean. `types/next.d.ts` carries the two references Next puts in the generated, ignored `next-env.d.ts`, so `tsc --noEmit` passes before any build. Generated output is ignored in `apps/web/.gitignore`, since the root `.gitignore` is outside this slice.
 10. **Root `CLAUDE.md` and `AGENTS.md` still call `apps/web` empty and list no web commands.** They are outside this slice's file ownership; the main session updates them when it lands the slice.
 
+## Policy drafts (slice wp9-policy-drafts, 2026-12-22)
+
+Taken unattended on the plan's recommendation; David may override any of them. Docs only: no code, nothing published or sent (D6). The drafts under `docs/legal/` are first drafts for counsel (SPEC AC-9.4, THREAT-MODEL 5A C3), each marked DRAFT, not reviewed by counsel, not published.
+
+1. **One file per document per language** (`privacy-policy`, `terms-of-use`, `records-of-processing`, each `.en.md` and `.da.md`), with the same section numbers and boxes in both, so a lawyer can read either language alone and parity is checkable by heading. A bilingual file was rejected as hard to review and diff.
+2. **Every statement carries a source tag** `[Source: KEY ref]` into the delivery record in the platform (`delivery/cotraining/`), or into this repository's DECISIONS and ADRs; `docs/legal/README.md` holds the key. Keys and ids are not translated.
+3. **Every undecided point is a box** (`OPEN QUESTION FOR COUNSEL (Qn)`, in Danish `ÅBENT SPØRGSMÅL TIL RÅDGIVER (Qn)`), numbered by `docs/legal/QUESTIONS-FOR-COUNSEL.md`, which owns Q1 to Q18 and maps the three condition numberings (THREAT-MODEL C1 to C6, DPIA C-1 to C-8, AI-RISK C1 to C5). No legal basis for bystanders, no age rule and no consent sufficiency is asserted.
+4. **Blur by default, retract, "pause for private place" and the pre-session reminder appear only as bracketed alternatives in box Q9,** never as features: they are undecided (THREAT-MODEL T1, DPIA M4 to M6, O-P1), and a change to how the camera is used is David's (AC-X12).
+5. **The manual check-in (cotraining-D8) is described as a mode of the product** in all three texts, carrying only the session row and no image, with box Q17 asking David whether it stays for real users after the gate.
+6. **Retention and sub-processor statuses are copied verbatim** (Decided, In spec, PROPOSED, OPEN, NOT SET, NOT CHOSEN, pending). The drafts therefore go stale when a period is decided or a provider chosen; re-read them then (SUB-PROCESSORS "Register actions" 4).
+7. **Controller details are placeholders** in square brackets ("DSG-IT (David), to be confirmed"); the record holds no address, contact or DPO. The terms' liability, governing law and venue section holds only box Q6: the record has no position.
+8. **`QUESTIONS-FOR-COUNSEL.md` is in English only,** as the record is; counsel can ask for a Danish copy. The Danish drafts are marked as a machine-drafted translation for counsel or a translator to check.
+9. **Root `CLAUDE.md` and `AGENTS.md` do not list `docs/legal/`.** They are outside this slice's file ownership; the main session adds the row when it lands the slice.
+
 ## David's decisions
 
 - **O1, iOS bundle identifier: `dk.dsgit.cotraining`** (proposed 2026-12-21 and unopposed by David; he can still change it before the first build). It is permanent for the App Store record. Builds run under the Expo owner `dsgronborgs-team` and the Azure subscription `AgentFabrikken-Central`, resource group `rg-cotraining` in swedencentral. Per W1a mobile decision 3, these identifiers are set in the build environment (`COTRAINING_IOS_BUNDLE_ID`) and recorded here, not in the config.
