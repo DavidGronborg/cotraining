@@ -18,7 +18,7 @@ const pairs: readonly Pair[] = [
   { fg: 'ink-soft', bg: 'surface-page', kind: 'text', themes: BOTH, why: 'ink-soft on page' },
   { fg: 'ink-soft', bg: 'stage', kind: 'text', themes: BOTH, why: 'ink-soft on stage' },
   { fg: 'ink', bg: 'stage-far', kind: 'text', themes: BOTH, why: 'ink on stage-far' },
-  { fg: 'on-band', bg: 'band', kind: 'text', themes: BOTH, why: 'on-band on band' },
+  { fg: 'on-band', bg: 'band', kind: 'text', themes: BOTH, why: 'on-band on band; also the milestone halo (a UI line, held to the text bar)' },
   { fg: 'on-you', bg: 'you', kind: 'text', themes: BOTH, why: 'on-you on you' },
   { fg: 'partner', bg: 'surface-page', kind: 'text', themes: BOTH, why: 'partner text on page' },
   { fg: 'partner', bg: 'partner-soft', kind: 'text', themes: BOTH, why: 'partner text on partner-soft' },
@@ -47,6 +47,13 @@ const pairs: readonly Pair[] = [
   // Status as theme.ts uses it: light only (theme.ts exports the light theme; status has no dark value).
   { fg: 'success-solid', bg: 'surface-page', kind: 'text', themes: ['light'], why: 'theme.color.ok on ground' },
   { fg: 'danger-solid', bg: 'surface-page', kind: 'text', themes: ['light'], why: 'theme.color.error on ground' },
+  // W3 shared components (components/)
+  { fg: 'ink-soft', bg: 'surface-sunken', kind: 'text', themes: BOTH, why: 'lost streak chip, camera off pill' },
+  { fg: 'text-secondary', bg: 'surface-raised', kind: 'text', themes: BOTH, why: 'inactive tab label' },
+  { fg: 'ink', bg: 'surface-raised', kind: 'text', themes: BOTH, why: 'active tab marker and label' },
+  { fg: 'partner', bg: 'surface-raised', kind: 'ui', themes: BOTH, why: 'partner avatar ring' },
+  { fg: 'you-edge', bg: 'surface-page', kind: 'ui', themes: BOTH, why: 'you avatar ring vs page' },
+  { fg: 'rescue', bg: 'rescue-soft', kind: 'ui', themes: BOTH, why: 'at-risk ring, drawn on the rescue-soft chip' },
 ];
 
 const rows = pairs.flatMap((p) =>

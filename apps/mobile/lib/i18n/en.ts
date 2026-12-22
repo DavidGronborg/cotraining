@@ -16,4 +16,35 @@ export const en: typeof da = {
       en: 'English',
     },
   },
+  camera: {
+    name: 'Camera live. Your snaps are being taken.',
+    state: {
+      live: 'Camera live',
+      ready: 'Camera ready',
+      capturing: 'Snap now',
+      off: 'Camera off',
+    },
+  },
+  pact: {
+    state: {
+      building: 'Band holding',
+      at_risk: 'At risk',
+      rescued: 'Rescued',
+      lost: "Nobody's fault",
+      milestone: 'Milestone',
+    },
+    weeks_one: '{{count}} week',
+    weeks_other: '{{count}} weeks',
+    hoursLeft_one: '{{count}} hour left',
+    hoursLeft_other: '{{count}} hours left',
+  },
+  cast: {
+    label: 'You two',
+    you: 'You',
+    partner: '{{name}}, your partner',
+  },
+  nav: {
+    back: 'Back',
+    tabs: 'Main menu',
+  },
 };

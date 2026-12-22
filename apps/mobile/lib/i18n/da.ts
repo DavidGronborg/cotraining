@@ -15,4 +15,35 @@ export const da = {
       en: 'English',
     },
   },
+  camera: {
+    name: 'Kamera live. Dine snaps bliver taget.',
+    state: {
+      live: 'Kamera live',
+      ready: 'Kamera klar',
+      capturing: 'Snap nu',
+      off: 'Kamera slukket',
+    },
+  },
+  pact: {
+    state: {
+      building: 'Båndet holder',
+      at_risk: 'I fare',
+      rescued: 'Reddet',
+      lost: 'Ingens skyld',
+      milestone: 'Milepæl',
+    },
+    weeks_one: '{{count}} uge',
+    weeks_other: '{{count}} uger',
+    hoursLeft_one: '{{count}} time tilbage',
+    hoursLeft_other: '{{count}} timer tilbage',
+  },
+  cast: {
+    label: 'Jer to',
+    you: 'Dig',
+    partner: '{{name}}, din partner',
+  },
+  nav: {
+    back: 'Tilbage',
+    tabs: 'Hovedmenu',
+  },
 };

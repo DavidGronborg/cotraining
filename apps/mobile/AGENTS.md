@@ -2,15 +2,17 @@
 
 ## Overview
 
-The CoTraining Expo app (iOS and Android), npm workspace `@cotraining/mobile`. Since W1a (`wp0-mobile-shell`) it is a development-build shell: one home route that calls `GET /health` through the `@cotraining/contracts` types and shows ok or an error state, a Danish/English switch, and the EAS profiles that take a build to TestFlight internal testing (`docs/RELEASE-IOS.md`). Per ARCHITECTURE 2.1 and 10 it grows `features/*`, `lib/push/` and `modules/dual-capture/` (own Expo module, ADR-04) in later waves.
+The CoTraining Expo app (iOS and Android), npm workspace `@cotraining/mobile`. Since W1a (`wp0-mobile-shell`) it is a development-build shell: one home route that calls `GET /health` through the `@cotraining/contracts` types and shows ok or an error state, a Danish/English switch, and the EAS profiles that take a build to TestFlight internal testing (`docs/RELEASE-IOS.md`). Since W3 (`wp8-shared-components`) it also holds the shared presentational components the screens build on, and the camera-live indicator (AC-4.11), mounted in the root layout and fed by a synthetic live-session store. Per ARCHITECTURE 2.1 and 10 it grows `features/*`, `lib/push/` and `modules/dual-capture/` (own Expo module, ADR-04) in later waves.
 
 Layout today:
 
 | Path | Holds |
 | --- | --- |
-| `app/` | expo-router routes: `_layout.tsx` (i18n, TanStack Query provider, stack) and `index.tsx` (re-exports the home screen) |
+| `app/` | expo-router routes: `_layout.tsx` (i18n, TanStack Query provider, stack, the camera-live pill) and `index.tsx` (re-exports the home screen) |
+| `components/` | shared presentational components, no data fetching: `CameraLivePill` (the AC-4.11 indicator) and its `LensMark`, `LiveAwareModal` (the only `Modal`), `PactBand` and `StreakChip`, `MemberAvatar` and `Cast`, `ScreenHeader`, `TabBar`; `metrics.ts` (named sizes off the `space` scale, each with its source) and `useReducedMotion.ts`; their tests, including the route-level indicator test `CameraLivePill.routes.test.tsx` and the modal guard `modal-guard.test.ts` |
 | `features/home/` | `HomeScreen.tsx` and its test |
 | `lib/api/` | `config.ts` (the API base URL from the app config) and `health.ts` (typed `GET /health`) |
+| `lib/live/` | `live-store.ts` (Zustand): whether a session is live and the indicator's state (live, ready, capturing, off); synthetic until the capture slice and the server feed it |
 | `lib/i18n/` | `da.ts`, `en.ts` (catalogues), `index.ts` (i18next), `locale-store.ts` (Zustand) |
 | `lib/tokens/` | the design tokens: OKLCH source for light and dark plus space, radius, type and motion (`source.ts`), the OKLCH-to-sRGB converter (`oklch.ts`), WCAG contrast maths (`contrast.ts`), the derived sRGB themes and scales (`index.ts`), and the AA contrast test (`tokens.contrast.test.ts`); a new text/background pair goes into that test |
 | `lib/theme.ts` | the shell's named colours and sizes, mapped from the `lib/tokens` light theme until a `useTheme()` hook switches themes |
@@ -30,7 +32,7 @@ Layout today:
 ## Boundaries
 
 - `modules/dual-capture/` is imported only from `features/capture/` (ADR-04, T17); a code-level check will enforce it.
-- No camera, upload, push or realtime code before conditions C1 to C4 close (D6). No gallery or media-library picker (AC-4.14). No camera, microphone, photo or push permission in `app.config.ts` until then.
+- No camera, upload, push or realtime code before conditions C1 to C4 close (D6). `lib/live/` holds state only: no camera, `AppState`, timer or network code (its test reads the source). No gallery or media-library picker (AC-4.14). No camera, microphone, photo or push permission in `app.config.ts` until then.
 - Development and release builds only, never Expo Go (AC-0.4).
 - Synthetic data only; no secrets in the app bundle or its config. No Apple or Expo credential, token, key or id in any file: the ids come from the environment, EAS holds the signing material.
 - An agent never runs `eas login`, `eas init`, `eas build` or `eas submit`: those are David's (`docs/RELEASE-IOS.md`).
@@ -69,4 +71,9 @@ Strict rule: when `COTRAINING_BUILD_PROFILE` or `EAS_BUILD_PROFILE` is set, a mi
 - No typed routes (`experiments.typedRoutes`): the generated types make `tsc` fail until a dev server has run. `types/expo.d.ts` replaces the generated `expo-env.d.ts`.
 - No raw colour or size in a component: use `lib/theme.ts` or `lib/tokens`. A token value changes in `lib/tokens/source.ts` together with the platform's Duo CSS, never as a hex in code.
 - No URL in a component: the base URL comes from `lib/api/config.ts`.
+- The camera-live pill is mounted only in `app/_layout.tsx` and inside `LiveAwareModal`, never per screen, and takes no props. `CameraLivePill.routes.test.tsx` renders every route file under `app/` through the real root layout and fails if one shows no indicator while a session is live; a new route is covered without editing it.
+- `Modal` from `react-native` is imported only by `components/LiveAwareModal.tsx`, and no route or screen uses a modal `presentation` (`modal`, `formSheet`, ...): `components/modal-guard.test.ts` fails otherwise, because a native modal would cover the root layout's pill. It catches a named import or re-export, `X.Modal` through a namespace or default import, and a `require` in a file that names `Modal`, in ts, tsx, js and jsx; it cannot see a presentation set through a variable or a third-party sheet library, so review those by hand.
+- A pill offset or height lives in `metrics.ts` (`PILL_OFFSET`, `PILL_RESERVE`, `PILL_CLEARANCE`); `ScreenHeader` starts its content at `PILL_CLEARANCE`, so change them there, never in a component.
+- Route-level tests live in `components/` (or `features/`), never in `app/`, where every file becomes a route.
+- Components read colours from `lib/tokens` `themes.light` until a `useTheme()` hook lands; sizes come from `lib/tokens` or `components/metrics.ts`. Marks (lens, chevron, band marks) are drawn from Views: no icon library, no emoji, no image; avatars are initials, never photos.
 - Install Expo packages with `npx expo install <pkg>` from this directory, so versions match the SDK, and keep one copy of `react` in the root lockfile (`npm ls react`).
