@@ -1,0 +1,132 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "dom-week-close-streak-verdict",
+  "run": "wf-wave-dom-week-close-streak-verdict",
+  "label": "review:dom-week-close-streak-verdict",
+  "sealedAt": "2026-12-21T23:31:26.843Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-21/dom-week-close-streak-verdict-review.md",
+    "sha256": "39a76c5e0986d7ecf417b3a59b0f36396d31737a1110f7ab5031beddd4a08edd"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "4440ada24763377be1ebf872aafde8188deaa174"
+  },
+  "head": "4440ada24763377be1ebf872aafde8188deaa174",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "7cd70ab63c139cd122cfcf74d61f6737ce6c73ab09068ec1cad9dbfe9feef162",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/streak.py",
+      "sha256": "a22745d8a8cc99ff1db989dc913978c4ed25f30ef640c8212eae603ac79e5fe9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/verdict.py",
+      "sha256": "c3efbc47d28aa479c1e074602b4e3df250bacf73c03fd9cef73445bdd564280d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/week_close.py",
+      "sha256": "d486a301cf88301bb02d46676c3d1ecd444c3e7d3826c13eda66921a04c021f5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/pyproject.toml",
+      "sha256": "f6d608bba4cd546c6ebdedbcb2876fd80fc37ea2fe8064b21aaa17a566c1d3a1",
+      "delta": "1cabff21bb69020861f1393e443b1bd747550ccfa2fa18a82cca38f74cd85947"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_streak.py",
+      "sha256": "e72cd3d0f61132da3ef38d6c4cbb70615c812a351ba6d43670d17b1a9f917b4a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_verdict.py",
+      "sha256": "92fde7600df6ccf508d272669b50644391620b39a1a51fc331bdc61a032064ce",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_week_close.py",
+      "sha256": "3e3300eba24b96fb3938fed08f8424a0826f357968303ab8531799846090c310",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_week_close_properties.py",
+      "sha256": "bff2fb1f4dc830ea0a03bfdba0ba60645431de883357d600414b5e7c3379cbae",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/uv.lock",
+      "sha256": "51cd150b24abfe0873318d695c9421f05d7f69175dc9b9f46597746a7d4f3761",
+      "delta": "bf3a4cd46074054a80e36c8d279950e3289478c5de63434fd10fcf2910bcd3a5"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/dom-week-close-streak-verdict-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/dom-week-close-streak-verdict.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/dom-week-close-streak-verdict-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/dom-week-close-streak-verdict-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/dom-week-close-streak-verdict-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
