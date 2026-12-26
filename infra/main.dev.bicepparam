@@ -39,7 +39,7 @@ param jwtPreviousKeySecretName = ''
 // scripts/hosting-secrets.ps1 -DevPassphrase, then set devSignin to on, devSigninEmails to synthetic
 // @example.test addresses, devSigninAllowHosted to yes and devSigninPassphraseSecretName to the vault
 // name dev-signin-passphrase, and deploy. infra/verify.mjs refuses an "on" missing any of the four.
-param devSignin = 'off'
-param devSigninEmails = ''
-param devSigninAllowHosted = 'no'
-param devSigninPassphraseSecretName = ''
+param devSignin = 'on'
+param devSigninEmails = 'tester-synthetic-a@example.test,tester-synthetic-b@example.test'
+param devSigninAllowHosted = 'yes'
+param devSigninPassphraseSecretName = 'dev-signin-passphrase'
