@@ -2,7 +2,8 @@
 
 Runs as ``ct_api`` or ``ct_jobs``, which hold ``INSERT`` on the five content columns and
 ``SELECT (seq)`` on ``domain_events`` and nothing else there (``cotraining.adapters.db.grants``).
-Projection writes go through ``identity``, ``pacts`` and ``outbox`` (W5) on the same connection,
+Projection writes go through ``identity``, ``pacts``, ``outbox`` (W5) and ``planning`` (W6) on the
+same connection,
 so they share the transaction.
 """
 
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncTransactio
 from cotraining.adapters.db.identity import SqlIdentityStore
 from cotraining.adapters.db.outbox import SqlOutboxStore
 from cotraining.adapters.db.pacts import SqlPactStore
+from cotraining.adapters.db.planning import SqlPlanningStore
 from cotraining.app.events import NewEvent
 
 _INSERT_EVENT = text(
@@ -61,6 +63,11 @@ class SqlUnitOfWork:
     def outbox(self) -> SqlOutboxStore:
         """The notification outbox over this transaction's connection (W5 decision 1)."""
         return SqlOutboxStore(self.connection)
+
+    @property
+    def planning(self) -> SqlPlanningStore:
+        """The planning projection over this transaction's connection (W6)."""
+        return SqlPlanningStore(self.connection)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()

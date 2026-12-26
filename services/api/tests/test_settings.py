@@ -103,6 +103,10 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "outbox_backoff_base_seconds": (int, 60),
     "outbox_backoff_cap_seconds": (int, 3600),
     "outbox_drain_batch": (int, 50),
+    # Planning (W6, wp3-planning-api)
+    "plan_label_max_chars": (int, 80),
+    "plan_tags_max": (int, 5),
+    "plan_tag_max_chars": (int, 32),
 }
 
 
@@ -110,8 +114,8 @@ def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
-    # + 6 outbox keys
-    assert len(names) == 80
+    # + 6 outbox keys + 3 planning keys
+    assert len(names) == 83
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

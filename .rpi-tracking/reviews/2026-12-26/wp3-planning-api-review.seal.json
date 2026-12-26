@@ -1,0 +1,335 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp3-planning-api",
+  "run": "wf-wave-wp3-planning-api",
+  "label": "review:wp3-planning-api",
+  "sealedAt": "2026-12-26T22:26:27.999Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-26/wp3-planning-api-review.md",
+    "sha256": "27cd4ea71b7f6548e9f0e0903110b7c3da49925a50819456bfd111fef4517610"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "4f58fa1d8fae41fc7ed193d622f2bbcd90d45a3a"
+  },
+  "head": "4f58fa1d8fae41fc7ed193d622f2bbcd90d45a3a",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "fb1fbf2ccc5e6665367e82fb401713a8cca321c3356949d145a4495ce87dad31",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "1325999b5d10d9e125b0f6d0d1c323d35740145a97f91bd6faee65eceff1317f",
+      "delta": "5c3a120caaaea95f8af16830179baf960491c604b55ab5261c152e7e029158f1"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "109ddcfc9db57322effe66a64de3d30aa0c75dac6a75c6ad100eecf5b7a4107f",
+      "delta": "f6e54b70bca43969693486992ac60cb34611ee133893f0db31a06f3e432e3622"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0005_planning.py",
+      "sha256": "813fc7ca873669e07d7244ef41d3a9f016c3d9bd8f133736e2ffd52d0c3b3254",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/config.py",
+      "sha256": "01fec9dd88741f86630f957fe8ad03ab052ac9c45f4f203a6c288e57f60ce67a",
+      "delta": "9941416db888d1fb7857c8793c90ef2b5c1b76eaeadf6c071e7a9decc49d651a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "301508573fe6d8842c4d1f475626ac206b7c5fc377a46d46a642b87b2f75c567",
+      "delta": "82f9f290d0f5c6986b3887da1c222e5bb8cc8ba890950633c89ca340b6f19028"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/planning.py",
+      "sha256": "5a7f3b11a103d99887d79f74ee56de9a86f6199e2b0d3ad4938b94c4c5fab7c0",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "8dd32599926e14c3cb71d0a64d333d4dc76cd84ae4bfddc1ef2265f904f5c559",
+      "delta": "243fbd3ad1424398b6a155b57c3d78b817c772ad50034bf64e17276d30efdc4d"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "61fc58cf06c8f76feb1b1b812031486665149f2380e4817f9cad7d8a818dbc62",
+      "delta": "27d8a7b785ca96abf5a7e4d9ba15028453496a8f0841170be78fbd2ea69271fa"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/outbox.py",
+      "sha256": "b0c8e028fac8029d55b3182bfe5fc6491b7867ffd0ade8a5900c23800ee4cc2b",
+      "delta": "083aa8ea5a69d368fca1b55f3d75dc570321b85a6326a977340e1bcbac7e687d"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/planning/__init__.py",
+      "sha256": "781a2aa0daca02a39caa037b7109e32e6f879803c76528e10e61f7356f9e16d7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/planning/commands.py",
+      "sha256": "cdc1c6b613468a6a400ffd16f90cdc855107dabb18ed7ed0a83f7a0e0a4c2822",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/planning/model.py",
+      "sha256": "68343231d8663188fa4e4cf21cffcff5930899a5e8d989bb48c899402739cd9d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/planning/tick.py",
+      "sha256": "ffd3d37e4b99872e4f54006589207550bdd3bd607383a012501128186f917352",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "4b2008060c171eccb92ffd5324e071d2390ca1cc8a907f53956d22fa2cedf7df",
+      "delta": "eac909868425223017e1accffcd864aec1a11267e662afb73fdab66e00c43888"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "5d6774e57988732294a8c659c0d12d5d2e12a97e4cc655da2e9ef8925b8eb764",
+      "delta": "d1bb106abde31ac36ae12264975a8e71e781e067a68d2f8335c5cf40dd6e9e0d"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/planning.py",
+      "sha256": "3d6239f14daa5c5c5c60ba54ffdc49c7d4fe8ad66b9fb90fb9bc70b83fdec0d8",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "10c1591179d4e548be171ce95aafd4bef98b5fcc3187de0fe0b07d5b1483ef58",
+      "delta": "c55ddf1b36f962eb65d11087fbf3d46aaa8d02a2f2120a192b00eb177887245f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "bf60e3b004612fb3d0959302fb95dc5c7e452cfae51b693fc2b409875b516810",
+      "delta": "212a7241b00ba77c2c110f1ecd715efb48e73308d2a1a50fe41d278d3bf7fd4f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/fields.py",
+      "sha256": "820f72538b94829ddc1ee61c7c18cbcb4819a61f1a8e8990a039e9c09db1c37e",
+      "delta": "74a0052032d2b5690d37cdc03c5829dcddb9556d73cc470d2f005d8e5c847dbd"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/planning.py",
+      "sha256": "bc5ead41a213d48883f583b2c6e3826256981392ee51e4b8fa9d1d3e4dac9d8f",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "731b56707e8301a6d6cde9c179b49f743caaa46589be91880337c98842f5e182",
+      "delta": "f00d7dfe5c093730319daab62867aea5e056956f873adf37787d355d0e5cba0e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "23ff3802dd31173c18098eef638c9e08e218f586d7d0cfa1469d7202d1e48371",
+      "delta": "c6437c481b03f8204c628d3f6db8ed5baf5641e4fb20afde523e6c1c099c91c5"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/planning_support.py",
+      "sha256": "5ee100a9afd3386a6a7c67d706426f9308a467d92b949e890cc9562538ad3936",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_planning_commands.py",
+      "sha256": "180c47184ca1efa0b8c5ae29ff28943c7c7b03e4f0f982fd9cd004995acd2923",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_planning_tick.py",
+      "sha256": "4c6773afa3e2b5c2956e4971ee6fe3de55b5b25e568f3323372922e6c076557d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "355abc5857b3c797b9bb800763f1d4d148e5739ff314b68805f372016c5eb920",
+      "delta": "11b54215aee9fae1860e4148fa34fa702115959d46f9fd15b996eff0262f7a48"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "34dbeb8743ba5a9ddd27bc0527a775babb59c21a45464b0ff8074afe98359184",
+      "delta": "e365e97c8229a03e9da8d901935b64b9d87ae354787816f0952c89ab0bf16243"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "75e663ceb76fd34fece3b4a01bad0b9726b6aeb83d56a7214e699759e4069f6e",
+      "delta": "8267f482e1d85182f241f47eff89b7d827d2a2653c4a0eb197b05be50f48a049"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_outbox_migration.py",
+      "sha256": "c58e60b31357360558b2bea9cbef2a6b8ce770ee20b41ed46c45653d91cb2e31",
+      "delta": "d5ff064b4667747792aa4c1a619dbf4005d836668ea44a21f9b4d19b06b1bcee"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "e2d473abe3faa1174eca25c910235dff9481b4b44f61c2419a93a190195e74cf",
+      "delta": "e365e97c8229a03e9da8d901935b64b9d87ae354787816f0952c89ab0bf16243"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_planning_events.py",
+      "sha256": "7f81b1bc64e83d8e082ba53e59dda35c09d4e24baeff645ef8c4500462212e67",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_planning_migration.py",
+      "sha256": "cf053f486cf177dd3e41e75a50f54981a89b1fa4cbdc4b44d90da8b0662c46cd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_planning_store.py",
+      "sha256": "ba12ccf3ab830a4568a06369ed30fcd99cbcf531135d5ad1f6cbbc5c027cc60d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_planning.py",
+      "sha256": "8ea87799d38849aa97bbcad70e40f984a6a3be9cb5c945c2ccbc393b2135466b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "5a927f54aa9e328eceeaea80420c1ead3cce720b988d29df76c1fd1e316f9f4c",
+      "delta": "b2a1f501eb5c7cb1a9ecc82440abdf1bad15eacf47b96f6f7db4e06a2b66a737"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "28d0e3bfee093b0e460bebd7852ee00c095d04cf7ca579ff25a138697f0daf5e",
+      "delta": "c22b97742d40db6c7c46f840f0cc0ba475bf429c2796560c2e9f3c8242214f70"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_pact_membership.py",
+      "sha256": "39ac142fcfb406c939b94a57cc4fecb35a12ff7f05a697c09eae28735a8c5c48",
+      "delta": "ccc0b68a4604f98652aa82571b3c49060a621468edd10cce1fe86136fb892c60"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_planning_routes.py",
+      "sha256": "9fbe360e0c0bb5bb4614490f93e1335f05c5f7920e74131c98204bbe53e9a113",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_session_membership.py",
+      "sha256": "29b8a344ffbcdf8028ee666508a0a9a227565cd263beb86269e29f6cce267091",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "43691a43783a1a1b3959d196c0acad98709311aa48fe9da4b0bd3d05089781f8",
+      "delta": "6c898bdff3e776e942b4fb6825b1f6735eb680e615c12471abcf248204a074ad"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "3a52f8bf8b65a2fef0efa5febb1f6d4959f5d392dd47f8d4e63550cbfd3d76ff",
+      "delta": "7728fcc98b051181c5b738a43403d1439f60e902332dde90b21a1bd9e319f503"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "0996beaf4a02f4af18f085931fd250538a33f817e2e4ce83d3cdff128faff945",
+      "delta": "14202074cbd627fd7b5814a82a3210ee151b00c4e89964854df4b9e095ab58f7"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-26/wp3-planning-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-26/wp3-planning-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-26/wp3-planning-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-26/wp3-planning-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp3-planning-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

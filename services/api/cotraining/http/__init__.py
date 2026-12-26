@@ -2,7 +2,8 @@
 
 ``GET /health`` is unversioned and reads no database and no storage. Product routes live under
 ``/v1``: ``/v1/auth/*`` (public, sign-in), ``/v1/me`` and ``/v1/pacts`` (bearer token), and
-``/v1/invites`` (the preview is public, the code is its credential; accepting needs a token).
+``/v1/invites`` (the preview is public, the code is its credential; accepting needs a token),
+``/v1/pacts/{pact_id}/weeks/*`` and ``/v1/sessions/{session_id}`` (planning, W6; bearer token).
 ``create_app`` takes the container provider, so tests wire fakes; the module-level ``app``
 builds the production graph lazily (``cotraining.composition.LazyContainer``), so importing it
 needs no configuration.
@@ -17,7 +18,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from cotraining.composition import Container, LazyContainer
-from cotraining.http import auth, invites, me, pacts
+from cotraining.http import auth, invites, me, pacts, planning
 
 TITLE = "CoTraining API"
 VERSION = "0.0.0"
@@ -50,6 +51,7 @@ def create_app(container_provider: Callable[[], Container]) -> FastAPI:
     application.include_router(me.router)
     application.include_router(pacts.router)
     application.include_router(invites.router)
+    application.include_router(planning.router)
     return application
 
 

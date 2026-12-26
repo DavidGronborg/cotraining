@@ -87,7 +87,7 @@ async def test_upgrade_creates_the_outbox_owned_by_ct_owner(fresh_db: TestDb) ->
         "SELECT count(*) FROM pg_indexes WHERE indexname = 'notification_outbox_due_idx'",
     )
     assert index == 1
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0004"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0005"
 
 
 async def test_a_duplicate_dedupe_key_is_refused(fresh_db: TestDb) -> None:
@@ -128,7 +128,7 @@ async def test_downgrade_to_0003_drops_the_outbox_and_the_token_grant(fresh_db: 
     assert await _scalar(fresh_db, "SELECT count(*) FROM devices") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0004"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0005"
 
 
 async def test_ct_readonly_never_reads_the_push_text(fresh_db: TestDb) -> None:
@@ -152,6 +152,13 @@ async def test_ct_jobs_updates_only_the_delivery_columns(fresh_db: TestDb) -> No
     )
     await _refused(fresh_db, JOBS, "DELETE FROM notification_outbox")
     await _refused(fresh_db, JOBS, "UPDATE notification_outbox SET payload = '{}'::jsonb")
+
+
+async def test_at_0004_ct_jobs_neither_inserts_nor_reads_the_key(fresh_db: TestDb) -> None:
+    # Revision 0005 (W6, wp3-planning-api) gives ct_jobs INSERT and SELECT (dedupe_key) for the
+    # plan-lock step's enqueue; at 0004 it has neither (W5 decision 6).
+    await asyncio.to_thread(upgrade, fresh_db.name, "0004")
+    await _exec(fresh_db, _user(), _device(), _message(2))
     await _refused(fresh_db, JOBS, "SELECT dedupe_key FROM notification_outbox")
     await _refused(
         fresh_db,

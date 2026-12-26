@@ -17,7 +17,14 @@ nor ``invites.code_hash``. The outbox (revision 0004, W5 decision 6): ``ct_api``
 inserts it (``INSERT ... ON CONFLICT ... RETURNING id``); ``ct_jobs`` reads the delivery columns
 (not ``dedupe_key`` or ``created_at``), updates only ``sent_at``, ``attempts``, ``send_after``,
 ``last_error`` and ``given_up_at``, and reads ``devices.user_id`` and ``devices.expo_push_token``
-to send; ``ct_readonly`` reads every outbox column except ``payload`` (the push text).
+to send; ``ct_readonly`` reads every outbox column except ``payload`` (the push text). The
+planning tables (revision 0005, W6 wp3-planning-api): ``ct_api`` reads and inserts them, updates
+only the columns a command changes and deletes only ``planned_sessions`` (a plan is replaced
+before its lock); ``ct_jobs`` reads and inserts weeks, plans and sessions, updates only a week's
+``status`` and ``locked_at``, reads the pact, member and user columns the tick's planning steps
+need, and inserts into the outbox with ``SELECT (dedupe_key)`` for its ``ON CONFLICT`` (amending
+W5 decision 6); ``ct_readonly`` reads every planning column except a session's ``label`` and
+``tags``.
 """
 
 from __future__ import annotations
@@ -72,6 +79,10 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     },
     "users": {
         API: _api(update={"email", "display_name", "timezone", "locale"}),
+        # The plan-lock step reads the recipients' name, zone and language (W6).
+        JOBS: RoleGrant(
+            column_privileges={"SELECT": frozenset({"id", "display_name", "timezone", "locale"})}
+        ),
         READONLY: _readonly("id", "display_name", "timezone", "locale", "created_at"),
     },
     "auth_identities": {
@@ -128,6 +139,12 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 "renewed_at",
             }
         ),
+        # The tick's planning steps read which pacts are active, their zone and their weeks (W6).
+        JOBS: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"id", "status", "timezone", "starts_on", "ends_at"})
+            }
+        ),
         READONLY: _readonly(
             "id",
             "status",
@@ -146,6 +163,11 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     },
     "pact_members": {
         API: _api(update={"signed_at", "weekly_target", "left_at"}),
+        JOBS: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"pact_id", "user_id", "weekly_target", "left_at"})
+            }
+        ),
         READONLY: _readonly(
             "pact_id", "user_id", "joined_at", "signed_at", "weekly_target", "left_at"
         ),
@@ -156,7 +178,8 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "id", "pact_id", "issued_by", "issued_at", "expires_at", "accepted_by", "accepted_at"
         ),
     },
-    # The outbox (revision 0004, W5 decision 6): no DELETE for anyone, no INSERT for ct_jobs yet.
+    # The outbox (revision 0004, W5 decision 6): no DELETE for anyone. ct_jobs inserts since 0005
+    # (W6: the plan-lock step enqueues plan_locked), with SELECT (dedupe_key) for ON CONFLICT.
     "notification_outbox": {
         API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
         JOBS: RoleGrant(
@@ -172,10 +195,14 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                         "attempts",
                         "last_error",
                         "given_up_at",
+                        "dedupe_key",
                     }
                 ),
                 "UPDATE": frozenset(
                     {"sent_at", "attempts", "send_after", "last_error", "given_up_at"}
+                ),
+                "INSERT": frozenset(
+                    {"id", "user_id", "kind", "payload", "send_after", "created_at", "dedupe_key"}
                 ),
             },
         ),
@@ -190,6 +217,47 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "given_up_at",
             "created_at",
             "dedupe_key",
+        ),
+    },
+    # The planning tables (revision 0005, W6 wp3-planning-api).
+    "pact_weeks": {
+        API: _api(update={"status", "locked_at"}),
+        JOBS: _api(update={"status", "locked_at"}),
+        READONLY: _readonly(
+            "id", "pact_id", "week_start", "status", "locks_at", "locked_at", "created_at"
+        ),
+    },
+    "week_plans": {
+        API: _api(update={"source", "target", "placed", "planned_at"}),
+        JOBS: _api(),
+        READONLY: _readonly("pact_week_id", "user_id", "source", "target", "placed", "planned_at"),
+    },
+    "planned_sessions": {
+        API: _api(update={"scheduled_day", "slot_start_at", "rescheduled_from"}, delete=True),
+        JOBS: _api(),
+        # Not label or tags: a session's free text (W6).
+        READONLY: _readonly(
+            "id",
+            "pact_week_id",
+            "user_id",
+            "scheduled_day",
+            "slot_start_at",
+            "status",
+            "rescheduled_from",
+            "created_at",
+        ),
+    },
+    "reschedule_requests": {
+        API: _api(update={"status", "responded_by", "responded_at"}),
+        READONLY: _readonly(
+            "id",
+            "planned_session_id",
+            "requested_by",
+            "new_start_at",
+            "status",
+            "requested_at",
+            "responded_by",
+            "responded_at",
         ),
     },
 }

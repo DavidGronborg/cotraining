@@ -8,6 +8,11 @@ unauthenticated request. Every non-public router depends on it.
 E2-6): it runs after ``current_user`` and before the body is validated, and answers 404 with one
 body whether the pact is missing or the caller is not (or no longer) a member, so a pact's
 existence is never revealed. ``tests/http/test_pact_membership.py`` enumerates the routes.
+
+``require_session_member`` is the same check for every ``/v1/sessions/{session_id}`` route (W6):
+404 with the same body whether the session is missing, the caller is not a member of its pact,
+or it is the partner's session of a week that has not locked yet (D-11).
+``tests/http/test_session_membership.py`` enumerates those routes.
 """
 
 from __future__ import annotations
@@ -70,3 +75,15 @@ async def require_member(pact_id: UUID, user_id: CurrentUser, container: Contain
 
 
 PactMember = Annotated[UUID, Depends(require_member)]
+
+
+async def require_session_member(
+    session_id: UUID, user_id: CurrentUser, container: ContainerDep
+) -> UUID:
+    """The ``{session_id}`` of a session the caller may see; 404 otherwise (AC-X7)."""
+    if not await container.planning.can_see_session(user_id, session_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    return session_id
+
+
+SessionMember = Annotated[UUID, Depends(require_session_member)]

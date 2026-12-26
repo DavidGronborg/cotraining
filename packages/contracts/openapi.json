@@ -444,6 +444,75 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MemberPlanResponse": {
+        "description": "One member's plan as the caller may see it: the partner's only after the lock.",
+        "properties": {
+          "placed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed"
+          },
+          "planned": {
+            "title": "Planned",
+            "type": "boolean"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionResponse"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "sessions_visible": {
+            "title": "Sessions Visible",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "weekly_target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Target"
+          }
+        },
+        "required": [
+          "user_id",
+          "weekly_target",
+          "planned",
+          "source",
+          "placed",
+          "sessions_visible",
+          "sessions"
+        ],
+        "title": "MemberPlanResponse",
+        "type": "object"
+      },
       "MemberResponse": {
         "properties": {
           "display_name": {
@@ -711,6 +780,25 @@
         "title": "PactSign",
         "type": "object"
       },
+      "PlanRequest": {
+        "additionalProperties": false,
+        "description": "The whole plan of the week: exactly the caller's weekly target of slots (AC-3.1).",
+        "properties": {
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotRequest"
+            },
+            "maxItems": 6,
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slots"
+        ],
+        "title": "PlanRequest",
+        "type": "object"
+      },
       "ProposedTermsResponse": {
         "properties": {
           "forfeit_text": {
@@ -808,6 +896,226 @@
         "title": "RefreshRequest",
         "type": "object"
       },
+      "RescheduleAnswer": {
+        "additionalProperties": false,
+        "description": "The partner's answer to the open request on the session.",
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "RescheduleAnswer",
+        "type": "object"
+      },
+      "RescheduleBody": {
+        "additionalProperties": false,
+        "description": "Move one of the caller's sessions to a new start in the same pact week (AC-3.4).",
+        "properties": {
+          "new_start_at": {
+            "format": "date-time",
+            "title": "New Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_start_at"
+        ],
+        "title": "RescheduleBody",
+        "type": "object"
+      },
+      "RescheduleResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "new_start_at": {
+            "format": "date-time",
+            "title": "New Start At",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "responded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responded At"
+          },
+          "responded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responded By"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "requested_by",
+          "new_start_at",
+          "status",
+          "requested_at",
+          "responded_by",
+          "responded_at"
+        ],
+        "title": "RescheduleResponse",
+        "type": "object"
+      },
+      "SessionResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pact_id": {
+            "format": "uuid",
+            "title": "Pact Id",
+            "type": "string"
+          },
+          "pact_week_id": {
+            "format": "uuid",
+            "title": "Pact Week Id",
+            "type": "string"
+          },
+          "reschedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RescheduleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rescheduled_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rescheduled From"
+          },
+          "scheduled_day": {
+            "format": "date",
+            "title": "Scheduled Day",
+            "type": "string"
+          },
+          "slot_start_at": {
+            "format": "date-time",
+            "title": "Slot Start At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pact_id",
+          "pact_week_id",
+          "week_start",
+          "user_id",
+          "scheduled_day",
+          "slot_start_at",
+          "status",
+          "label",
+          "tags",
+          "rescheduled_from",
+          "reschedule"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SlotRequest": {
+        "additionalProperties": false,
+        "description": "One planned session: an aware start instant, a label and up to ``plan_tags_max`` tags.",
+        "properties": {
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start_at",
+          "label"
+        ],
+        "title": "SlotRequest",
+        "type": "object"
+      },
       "TokenPairResponse": {
         "properties": {
           "access_token": {
@@ -874,6 +1182,71 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeekResponse": {
+        "properties": {
+          "locked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked At"
+          },
+          "locks_at": {
+            "format": "date-time",
+            "title": "Locks At",
+            "type": "string"
+          },
+          "pact_id": {
+            "format": "uuid",
+            "title": "Pact Id",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/MemberPlanResponse"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "week_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Id"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pact_id",
+          "week_id",
+          "week_start",
+          "status",
+          "locks_at",
+          "locked_at",
+          "plans"
+        ],
+        "title": "WeekResponse",
         "type": "object"
       }
     },
@@ -2080,6 +2453,416 @@
         "summary": "Sign Pact",
         "tags": [
           "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/weeks/current": {
+      "get": {
+        "description": "The pact's current week: its first week until it starts, then the week holding now.",
+        "operationId": "getCurrentWeek",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact, week or session for this caller"
+          },
+          "409": {
+            "description": "the planning state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Current Week",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/weeks/{week_start}": {
+      "get": {
+        "description": "One week of the pact (its local Monday). Before the lock the partner's plan shows only\nwhether it is set; from the lock both plans are visible to both (AC-3.1).",
+        "operationId": "getWeek",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact, week or session for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Week",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/weeks/{week_start}/plan": {
+      "put": {
+        "description": "Set or replace the caller's plan of the week before it locks: exactly the weekly target\nof sessions, in the future, inside the local week, one per day (E3-1, AC-3.1).",
+        "operationId": "putWeekPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact, week or session for this caller"
+          },
+          "409": {
+            "description": "the planning state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Put Week Plan",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}": {
+      "get": {
+        "description": "One planned session by id (cotraining-D8: the manual check-in addresses it so).",
+        "operationId": "getSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact, week or session for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Session",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/reschedule": {
+      "post": {
+        "description": "Ask the partner to move one of the caller's sessions of a locked week: before it starts,\nat most ``reschedules_per_user_per_week``, to a future start in the same week (AC-3.4).",
+        "operationId": "requestReschedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact, week or session for this caller"
+          },
+          "409": {
+            "description": "the planning state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Request Reschedule",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/reschedule/respond": {
+      "post": {
+        "description": "The partner approves or declines the open request; without an approval in time the\noriginal start stands (AC-3.4).",
+        "operationId": "respondReschedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact, week or session for this caller"
+          },
+          "409": {
+            "description": "the planning state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Respond Reschedule",
+        "tags": [
+          "planning"
         ]
       }
     }

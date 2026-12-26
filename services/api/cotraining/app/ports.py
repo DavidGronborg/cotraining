@@ -40,7 +40,8 @@ class UnitOfWork(Protocol):
 
     Leaving the ``async with`` block without ``commit`` rolls the transaction back. Events go
     through ``append``; projection writes go through the projection ports it exposes
-    (``identity``, W3 decision 1; ``pacts``, W4; ``outbox``, W5), over the same transaction, so a
+    (``identity``, W3 decision 1; ``pacts``, W4; ``outbox``, W5; ``planning``, W6), over the same
+    transaction, so a
     command's projection rows and its one event commit or roll back together (AC-X2, W2 decision
     11).
     """
@@ -71,6 +72,11 @@ class UnitOfWork(Protocol):
     @property
     def outbox(self) -> OutboxStore:
         """The notification outbox in this unit; a message commits with its cause (W5)."""
+        ...
+
+    @property
+    def planning(self) -> PlanningStore:
+        """The planning projection (weeks, plans, sessions, reschedules) in this unit (W6)."""
         ...
 
     async def commit(self) -> None: ...
@@ -443,6 +449,171 @@ class PushSender(Protocol):
     recording fake in ``tests/fakes.py``; production wires none."""
 
     async def send(self, message: PushMessage) -> PushOutcome: ...
+
+
+class PushRecipient(Protocol):
+    """What ``cotraining.app.outbox.enqueue_push`` reads of a recipient: id and time zone.
+
+    A ``UserRecord`` is one; so is a ``PlanningMember``, which the tick reads as ``ct_jobs``
+    without the e-mail address (W6)."""
+
+    @property
+    def id(self) -> UUID: ...
+
+    @property
+    def timezone(self) -> str: ...
+
+
+# --- Planning (W6, wp3-planning-api) ------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class PlanningMember:
+    """A current pact member as the planning reads them: target, and what a push needs."""
+
+    id: UUID
+    weekly_target: int | None
+    display_name: str | None
+    timezone: str
+    locale: str
+
+
+@dataclass(frozen=True, slots=True)
+class PlanningPact:
+    """A pact as the planning reads it: status, zone, the range of its weeks and its current
+    members, ordered by user id."""
+
+    id: UUID
+    status: str
+    timezone: str
+    starts_on: date | None
+    ends_at: datetime | None
+    members: tuple[PlanningMember, ...]
+
+    def member(self, user_id: UUID) -> PlanningMember | None:
+        return next((m for m in self.members if m.id == user_id), None)
+
+
+@dataclass(frozen=True, slots=True)
+class PactWeekRecord:
+    """A ``pact_weeks`` row. ``status`` is a ``cotraining.domain.pact_week.WeekStatus`` value."""
+
+    id: UUID
+    pact_id: UUID
+    week_start: date
+    status: str
+    locks_at: datetime
+    created_at: datetime
+    locked_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class WeekPlanRecord:
+    """A ``week_plans`` row: the member planned (``member``) or was auto-planned (``auto``)."""
+
+    pact_week_id: UUID
+    user_id: UUID
+    source: str
+    target: int
+    placed: int
+    planned_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedSessionRecord:
+    """A ``planned_sessions`` row. ``status`` is a ``SessionStatus`` value."""
+
+    id: UUID
+    pact_week_id: UUID
+    user_id: UUID
+    scheduled_day: date
+    slot_start_at: datetime
+    label: str
+    tags: tuple[str, ...]
+    status: str
+    created_at: datetime
+    rescheduled_from: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RescheduleRecord:
+    """A ``reschedule_requests`` row: ``pending``, ``approved`` or ``declined``."""
+
+    id: UUID
+    planned_session_id: UUID
+    requested_by: UUID
+    new_start_at: datetime
+    status: str
+    requested_at: datetime
+    responded_by: UUID | None = None
+    responded_at: datetime | None = None
+
+
+class PlanningStore(Protocol):
+    """The planning projection, written in the command's own transaction (W6).
+
+    Runs as ``ct_api`` for the member commands and as ``ct_jobs`` for the tick's steps; only the
+    member commands delete (``delete_sessions``, a plan replaced before its lock)."""
+
+    async def pact(self, pact_id: UUID) -> PlanningPact | None:
+        """The pact and its current members (left members excluded)."""
+        ...
+
+    async def active_pacts(self) -> Sequence[PlanningPact]:
+        """Every ``active`` pact, oldest id first: the tick's candidates."""
+        ...
+
+    async def ensure_week(self, week: PactWeekRecord) -> PactWeekRecord:
+        """Insert the week unless the pact already has one for that Monday; return the stored."""
+        ...
+
+    async def lock_week(self, week_id: UUID) -> PactWeekRecord | None:
+        """The week, row-locked until the transaction ends (``SELECT ... FOR UPDATE``)."""
+        ...
+
+    async def week(self, pact_id: UUID, week_start: date) -> PactWeekRecord | None: ...
+
+    async def get_week(self, week_id: UUID) -> PactWeekRecord | None: ...
+
+    async def set_week_status(self, week_id: UUID, status: str, locked_at: datetime) -> None: ...
+
+    async def week_plans(self, week_id: UUID) -> Sequence[WeekPlanRecord]: ...
+
+    async def insert_week_plan(self, plan: WeekPlanRecord) -> None: ...
+
+    async def update_week_plan(self, plan: WeekPlanRecord) -> None: ...
+
+    async def sessions(
+        self, week_id: UUID, user_id: UUID | None = None
+    ) -> Sequence[PlannedSessionRecord]:
+        """The week's sessions (of one member when ``user_id`` is given), by start, then id."""
+        ...
+
+    async def insert_session(self, session: PlannedSessionRecord) -> None: ...
+
+    async def delete_sessions(self, week_id: UUID, user_id: UUID) -> int:
+        """Delete the member's sessions of the week (``ct_api`` only); return how many."""
+        ...
+
+    async def session(self, session_id: UUID) -> PlannedSessionRecord | None: ...
+
+    async def move_session(
+        self,
+        session_id: UUID,
+        slot_start_at: datetime,
+        scheduled_day: date,
+        rescheduled_from: datetime,
+    ) -> None: ...
+
+    async def reschedules(self, session_ids: Sequence[UUID]) -> Sequence[RescheduleRecord]:
+        """The requests on these sessions, oldest first."""
+        ...
+
+    async def insert_reschedule(self, request: RescheduleRecord) -> None: ...
+
+    async def answer_reschedule(
+        self, request_id: UUID, status: str, responded_by: UUID, responded_at: datetime
+    ) -> None: ...
 
 
 class LiveSessionProbe(Protocol):

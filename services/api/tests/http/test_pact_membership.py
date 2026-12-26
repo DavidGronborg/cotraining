@@ -39,6 +39,10 @@ MEMBER_ROUTES = {
     ("POST", "/v1/pacts/{pact_id}/pause/resume"),
     ("POST", "/v1/pacts/{pact_id}/leave"),
     ("POST", "/v1/pacts/{pact_id}/renew"),
+    # The planning routes (W6, wp3-planning-api).
+    ("GET", "/v1/pacts/{pact_id}/weeks/current"),
+    ("GET", "/v1/pacts/{pact_id}/weeks/{week_start}"),
+    ("PUT", "/v1/pacts/{pact_id}/weeks/{week_start}/plan"),
 }
 
 

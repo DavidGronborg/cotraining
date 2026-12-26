@@ -21,8 +21,10 @@ back and stops blocking the rows behind it (W5 decision 13). Delivery is at leas
 between a send and its commit sends that message again. ``last_error`` holds one of the fixed
 codes below, never an exception's text, a token or a body.
 
-No trigger enqueues yet (W16, ``wp7-triggers-nudges``), and no ``PushSender`` adapter exists
-before the WP4 gate (D6, W5 decision 7): the tick job runs the drain only when one is injected.
+The first trigger that enqueues is ``plan_locked``, from the tick's plan-lock step (W6,
+``wp3-planning-api``: ``cotraining.app.planning.tick``); the other triggers are W16's
+(``wp7-triggers-nudges``). No ``PushSender`` adapter exists before the WP4 gate (D6, W5 decision
+7): the tick job runs the drain only when one is injected, so a queued message is never sent.
 """
 
 from __future__ import annotations
@@ -40,9 +42,9 @@ from cotraining.app.ports import (
     OutboxRecord,
     PushMessage,
     PushOutcome,
+    PushRecipient,
     PushSender,
     UnitOfWork,
-    UserRecord,
 )
 from cotraining.domain import push_copy
 from cotraining.domain.push_copy import Lang, Trigger
@@ -96,7 +98,7 @@ async def enqueue_push(
     message_id: UUID,
     trigger: Trigger,
     entity_id: UUID,
-    recipient: UserRecord,
+    recipient: PushRecipient,
     lang: Lang,
     variant_index: int,
     partner_first_name: str,

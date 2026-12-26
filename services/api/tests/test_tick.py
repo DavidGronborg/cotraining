@@ -1,4 +1,6 @@
-"""The tick job's outbox drain step (W5): off without a push sender, a drain loop with one."""
+"""The tick job (W5, W6): the outbox drain step, off without a push sender, and the planning
+steps (auto-plan, then plan-lock), off without a database; the idle heartbeat with neither.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ import pytest
 
 from cotraining import composition
 from cotraining.app.outbox import DrainReport, OutboxDrainer
+from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import OutboxMessage
 from cotraining.jobs import tick
 from cotraining.settings import DEFAULTS, Settings
@@ -62,31 +65,36 @@ def test_without_a_drainer_the_tick_is_the_idle_heartbeat(
 
     monkeypatch.setattr(tick, "run_job", fake_run_job)
     lines: list[str] = []
-    assert tick.run_tick(DEFAULTS, None, log=lines.append) == 0
+    assert tick.run_tick(DEFAULTS, None, None, log=lines.append) == 0
     assert calls == [("tick", DEFAULTS)]
-    assert lines == [tick.DRAIN_OFF]
+    assert lines == [tick.DRAIN_OFF, tick.PLANNING_OFF]
 
 
-def test_main_wires_no_drainer(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_wires_no_drainer_and_no_planner_without_a_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
     seen: list[object] = []
 
-    def fake_run_tick(settings: Settings, drainer: OutboxDrainer | None) -> int:
-        seen.append(drainer)
+    def fake_run_tick(
+        settings: Settings, drainer: OutboxDrainer | None, planner: PlanningTick | None
+    ) -> int:
+        seen.append((drainer, planner))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [None]
+    assert seen == [(None, None)]
 
 
 async def test_the_loop_drains_and_beats_and_outlives_a_failed_drain(tmp_path: Path) -> None:
     drainer = _FlakyDrainer()
     lines: list[str] = []
     path = tmp_path / "heartbeat"
-    beats = await tick.drain_loop(
-        drainer,  # type: ignore[arg-type]
+    beats = await tick.beat_loop(
         DEFAULTS,
         path,
+        drainer=drainer,  # type: ignore[arg-type]
         stop=_Stop(after=3),
         sleep=_no_sleep,
         wall=lambda: 1234.5,
@@ -120,8 +128,13 @@ async def test_the_loop_sends_through_a_real_drainer(tmp_path: Path) -> None:
         lambda: InMemoryOutboxDrainUnit(store), sender, FixedClock(AT), DEFAULTS
     )
     lines: list[str] = []
-    await tick.drain_loop(
-        drainer, DEFAULTS, tmp_path / "hb", stop=_Stop(after=2), sleep=_no_sleep, log=lines.append
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=drainer,
+        stop=_Stop(after=2),
+        sleep=_no_sleep,
+        log=lines.append,
     )
     assert len(sender.sent) == 1
     assert lines == [
@@ -156,12 +169,121 @@ def test_with_a_drainer_run_tick_runs_the_drain_loop(
     lines: list[str] = []
     settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
 
-    assert tick.run_tick(settings, drainer, log=lines.append) == 0  # type: ignore[arg-type]
+    assert tick.run_tick(settings, drainer, None, log=lines.append) == 0  # type: ignore[arg-type]
 
     assert drainer.drains == 2
     assert path.exists()
     assert lines == [
+        tick.PLANNING_OFF,
         "tick: outbox sent=1 retried=0 given_up=0 held=0",
         "tick: outbox drain failed: RuntimeError",
         "tick stopped",
     ]
+
+
+class _Planner:
+    """Records the order of its steps; ``fail`` names a step that raises."""
+
+    def __init__(self, fail: str = "") -> None:
+        self.calls: list[str] = []
+        self.fail = fail
+
+    async def auto_plan_due(self) -> int:
+        self.calls.append("auto_plan")
+        if self.fail == "auto_plan":
+            raise RuntimeError("synthetic failure: user-synthetic-a")
+        return 1
+
+    async def lock_due(self) -> int:
+        self.calls.append("lock")
+        if self.fail == "lock":
+            raise RuntimeError("synthetic failure: user-synthetic-a")
+        return 2
+
+
+async def test_with_only_a_planner_each_beat_auto_plans_then_locks(tmp_path: Path) -> None:
+    planner = _Planner()
+    lines: list[str] = []
+    path = tmp_path / "heartbeat"
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        path,
+        planner=planner,  # type: ignore[arg-type]
+        stop=_Stop(after=2),
+        sleep=_no_sleep,
+        wall=lambda: 99.0,
+        log=lines.append,
+    )
+    assert beats == 2
+    assert planner.calls == ["auto_plan", "lock", "auto_plan", "lock"]
+    assert lines == ["tick: planning auto_planned=1 locked=2"] * 2
+    assert path.read_text(encoding="utf-8") == "99.0"
+
+
+@pytest.mark.parametrize("step", ["auto_plan", "lock"])
+async def test_a_failed_planning_step_is_logged_by_class_and_the_loop_goes_on(
+    tmp_path: Path, step: str
+) -> None:
+    planner = _Planner(fail=step)
+    drainer = _FlakyDrainer()
+    lines: list[str] = []
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=drainer,  # type: ignore[arg-type]
+        planner=planner,  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert beats == 1
+    assert planner.calls == ["auto_plan", "lock"]  # the other step still ran
+    assert drainer.drains == 1  # and so did the drain
+    assert lines[0] == "tick: planning failed: RuntimeError"
+    assert all("user-synthetic" not in line for line in lines)
+
+
+def test_with_a_planner_run_tick_runs_the_beat_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(name: str, settings: Settings) -> int:
+        raise AssertionError("the idle heartbeat must not run when there is a planner")
+
+    monkeypatch.setattr(tick, "run_job", refuse)
+    monkeypatch.setattr(tick, "heartbeat_path", lambda: tmp_path / "heartbeat")
+    monkeypatch.setattr(tick, "StopOnSignal", lambda: _Stop(after=1))
+    planner = _Planner()
+    lines: list[str] = []
+    settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
+    assert tick.run_tick(settings, None, planner, log=lines.append) == 0  # type: ignore[arg-type]
+    assert lines == [
+        tick.DRAIN_OFF,
+        "tick: planning auto_planned=1 locked=2",
+        "tick stopped",
+    ]
+
+
+def test_no_database_builds_no_planner_and_creates_no_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+
+    def refuse() -> object:
+        raise AssertionError("no engine may be created without a database URL")
+
+    monkeypatch.setattr(composition, "create_engine_from_env", refuse)
+    assert composition.build_planning_tick(DEFAULTS) is None
+
+
+def test_a_database_url_builds_a_planner_on_its_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://synthetic@127.0.0.1/x")
+    made: list[object] = []
+
+    def fake_engine() -> object:
+        made.append(object())
+        return made[-1]
+
+    monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
+    planner = composition.build_planning_tick(DEFAULTS)
+    assert isinstance(planner, PlanningTick)
+    assert len(made) == 1

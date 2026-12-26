@@ -22,12 +22,15 @@ from cotraining.adapters.auth.email_logging import LoggingEmailSender
 from cotraining.adapters.auth.ids import Uuid7Ids
 from cotraining.adapters.auth.jwt_tokens import AccessTokenService
 from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifier, https_jwks
+from cotraining.adapters.db.config import database_configured
 from cotraining.adapters.db.engine import create_engine_from_env
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.app.identity.commands import IdentityService
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import NoLiveSession, PactService
+from cotraining.app.planning.commands import PlanningService
+from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import PushSender
 from cotraining.settings import DEFAULTS, Settings
 
@@ -51,6 +54,7 @@ class Container:
     access_tokens: AccessTokenService
     provider_configured: Callable[[str], bool]
     pacts: PactService
+    planning: PlanningService
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -90,11 +94,15 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         settings=settings,
         live_sessions=NoLiveSession(),
     )
+    planning = PlanningService(
+        uow_factory=lambda: SqlUnitOfWork(engine), clock=clock, ids=ids, settings=settings
+    )
     return Container(
         identity=identity,
         access_tokens=access,
         provider_configured=verifier.configured,
         pacts=pacts,
+        planning=planning,
     )
 
 
@@ -115,6 +123,26 @@ def build_outbox_drainer(
         unit_factory=lambda: SqlOutboxDrainUnit(engine),
         sender=sender,
         clock=SystemClock(),
+        settings=settings,
+    )
+
+
+def build_planning_tick(settings: Settings = DEFAULTS) -> PlanningTick | None:
+    """The tick job's planning steps (auto-plan, then plan-lock), or ``None`` without a database.
+
+    Without ``COTRAINING_DATABASE_URL`` nothing else is read and no engine is created, so the
+    compose tick and today's hosted tick (which has no database login, W4 hosting decision 5)
+    stay the idle heartbeat. With it the steps connect with that URL, whose login for the tick is
+    ``ct_jobs`` (W6). Never a seeded random source (T7).
+    """
+    if not database_configured():
+        return None
+    engine = create_engine_from_env()
+    clock = SystemClock()
+    return PlanningTick(
+        uow_factory=lambda: SqlUnitOfWork(engine),
+        clock=clock,
+        ids=Uuid7Ids(clock),
         settings=settings,
     )
 

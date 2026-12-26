@@ -452,6 +452,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pacts/{pact_id}/weeks/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Current Week
+         * @description The pact's current week: its first week until it starts, then the week holding now.
+         */
+        get: operations["getCurrentWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pacts/{pact_id}/weeks/{week_start}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Week
+         * @description One week of the pact (its local Monday). Before the lock the partner's plan shows only
+         *     whether it is set; from the lock both plans are visible to both (AC-3.1).
+         */
+        get: operations["getWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pacts/{pact_id}/weeks/{week_start}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Week Plan
+         * @description Set or replace the caller's plan of the week before it locks: exactly the weekly target
+         *     of sessions, in the future, inside the local week, one per day (E3-1, AC-3.1).
+         */
+        put: operations["putWeekPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session
+         * @description One planned session by id (cotraining-D8: the manual check-in addresses it so).
+         */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{session_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Reschedule
+         * @description Ask the partner to move one of the caller's sessions of a locked week: before it starts,
+         *     at most ``reschedules_per_user_per_week``, to a future start in the same week (AC-3.4).
+         */
+        post: operations["requestReschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{session_id}/reschedule/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Respond Reschedule
+         * @description The partner approves or declines the open request; without an approval in time the
+         *     original start stands (AC-3.4).
+         */
+        post: operations["respondReschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -610,6 +734,29 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /**
+         * MemberPlanResponse
+         * @description One member's plan as the caller may see it: the partner's only after the lock.
+         */
+        MemberPlanResponse: {
+            /** Placed */
+            placed: number | null;
+            /** Planned */
+            planned: boolean;
+            /** Sessions */
+            sessions: components["schemas"]["SessionResponse"][];
+            /** Sessions Visible */
+            sessions_visible: boolean;
+            /** Source */
+            source: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Weekly Target */
+            weekly_target: number | null;
+        };
         /** MemberResponse */
         MemberResponse: {
             /** Display Name */
@@ -694,6 +841,14 @@ export interface components {
             /** Weekly Target */
             weekly_target: number;
         };
+        /**
+         * PlanRequest
+         * @description The whole plan of the week: exactly the caller's weekly target of slots (AC-3.1).
+         */
+        PlanRequest: {
+            /** Slots */
+            slots: components["schemas"]["SlotRequest"][];
+        };
         /** ProposedTermsResponse */
         ProposedTermsResponse: {
             /** Forfeit Text */
@@ -725,6 +880,119 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /**
+         * RescheduleAnswer
+         * @description The partner's answer to the open request on the session.
+         */
+        RescheduleAnswer: {
+            /** Approve */
+            approve: boolean;
+        };
+        /**
+         * RescheduleBody
+         * @description Move one of the caller's sessions to a new start in the same pact week (AC-3.4).
+         */
+        RescheduleBody: {
+            /**
+             * New Start At
+             * Format: date-time
+             */
+            new_start_at: string;
+        };
+        /** RescheduleResponse */
+        RescheduleResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * New Start At
+             * Format: date-time
+             */
+            new_start_at: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Requested By
+             * Format: uuid
+             */
+            requested_by: string;
+            /** Responded At */
+            responded_at: string | null;
+            /** Responded By */
+            responded_by: string | null;
+            /** Status */
+            status: string;
+        };
+        /** SessionResponse */
+        SessionResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Pact Id
+             * Format: uuid
+             */
+            pact_id: string;
+            /**
+             * Pact Week Id
+             * Format: uuid
+             */
+            pact_week_id: string;
+            reschedule: components["schemas"]["RescheduleResponse"] | null;
+            /** Rescheduled From */
+            rescheduled_from: string | null;
+            /**
+             * Scheduled Day
+             * Format: date
+             */
+            scheduled_day: string;
+            /**
+             * Slot Start At
+             * Format: date-time
+             */
+            slot_start_at: string;
+            /** Status */
+            status: string;
+            /** Tags */
+            tags: string[];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+        };
+        /**
+         * SlotRequest
+         * @description One planned session: an aware start instant, a label and up to ``plan_tags_max`` tags.
+         */
+        SlotRequest: {
+            /** Label */
+            label: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+        };
         /** TokenPairResponse */
         TokenPairResponse: {
             /** Access Token */
@@ -751,6 +1019,32 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WeekResponse */
+        WeekResponse: {
+            /** Locked At */
+            locked_at: string | null;
+            /**
+             * Locks At
+             * Format: date-time
+             */
+            locks_at: string;
+            /**
+             * Pact Id
+             * Format: uuid
+             */
+            pact_id: string;
+            /** Plans */
+            plans: components["schemas"]["MemberPlanResponse"][];
+            /** Status */
+            status: string;
+            /** Week Id */
+            week_id: string | null;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
         };
     };
     responses: never;
@@ -1904,6 +2198,360 @@ export interface operations {
                 content?: never;
             };
             /** @description the pact's state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCurrentWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact, week or session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the planning state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact, week or session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putWeekPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact, week or session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the planning state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact, week or session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    requestReschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact, week or session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the planning state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    respondReschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact, week or session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the planning state refuses it; detail is the code */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -59,3 +59,6 @@ ShortText = Annotated[str, Field(min_length=1, max_length=DEFAULTS.device_field_
 # An ID token, an opaque token or a passphrase: a provider JWT is a few KB, so it cannot share
 # the short-text cap (W3 decision 20, review F-m19).
 Credential = Annotated[str, Field(min_length=1, max_length=DEFAULTS.credential_field_max_chars)]
+# A planned session's label and one of its preset tags (W6 decision 9).
+SlotLabel = Annotated[str, Field(min_length=1, max_length=DEFAULTS.plan_label_max_chars)]
+SlotTag = Annotated[str, Field(min_length=1, max_length=DEFAULTS.plan_tag_max_chars)]

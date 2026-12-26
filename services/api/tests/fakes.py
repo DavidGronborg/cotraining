@@ -7,7 +7,7 @@ import random
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
@@ -22,11 +22,17 @@ from cotraining.app.ports import (
     PactMemberRecord,
     PactMemberTaken,
     PactRecord,
+    PactWeekRecord,
+    PlannedSessionRecord,
+    PlanningMember,
+    PlanningPact,
     PushMessage,
     PushOutcome,
     RefreshTokenRecord,
+    RescheduleRecord,
     UserRecord,
     VerifiedIdentity,
+    WeekPlanRecord,
 )
 
 if TYPE_CHECKING:
@@ -297,6 +303,199 @@ class InMemoryPactStore:
         return True
 
 
+@dataclass
+class PlanningTables:
+    """The in-memory planning rows (revision 0005)."""
+
+    weeks: dict[uuid.UUID, PactWeekRecord] = field(default_factory=dict)
+    plans: dict[tuple[uuid.UUID, uuid.UUID], WeekPlanRecord] = field(default_factory=dict)
+    sessions: dict[uuid.UUID, PlannedSessionRecord] = field(default_factory=dict)
+    reschedules: dict[uuid.UUID, RescheduleRecord] = field(default_factory=dict)
+
+
+class InMemoryPlanningStore:
+    """``PlanningStore`` over dicts, with the tables' keys and unique rules. Tests only.
+
+    Pacts, members and users are read from the pact and identity stores it is given, so a test
+    sets up a pact through ``PactService`` and plans on it.
+    """
+
+    def __init__(self, pacts: InMemoryPactStore, identity: InMemoryIdentityStore) -> None:
+        self.tables = PlanningTables()
+        self._pacts = pacts
+        self._identity = identity
+
+    def snapshot(self) -> PlanningTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: PlanningTables) -> None:
+        self.tables = saved
+
+    def _planning_pact(self, pact: PactRecord) -> PlanningPact:
+        members = []
+        for m in self._pacts.tables.members.values():
+            if m.pact_id != pact.id or m.left_at is not None:
+                continue
+            user = self._identity.tables.users[m.user_id]
+            members.append(
+                PlanningMember(
+                    id=m.user_id,
+                    weekly_target=m.weekly_target,
+                    display_name=user.display_name,
+                    timezone=user.timezone,
+                    locale=user.locale,
+                )
+            )
+        return PlanningPact(
+            id=pact.id,
+            status=pact.status,
+            timezone=pact.timezone,
+            starts_on=pact.starts_on,
+            ends_at=pact.ends_at,
+            members=tuple(sorted(members, key=lambda m: m.id)),
+        )
+
+    async def pact(self, pact_id: uuid.UUID) -> PlanningPact | None:
+        found = self._pacts.tables.pacts.get(pact_id)
+        return None if found is None else self._planning_pact(found)
+
+    async def active_pacts(self) -> Sequence[PlanningPact]:
+        active = [p for p in self._pacts.tables.pacts.values() if p.status == "active"]
+        return [self._planning_pact(p) for p in sorted(active, key=lambda p: p.id)]
+
+    async def ensure_week(self, week: PactWeekRecord) -> PactWeekRecord:
+        found = await self.week(week.pact_id, week.week_start)
+        if found is not None:
+            return found
+        if week.id in self.tables.weeks:
+            raise ConstraintViolation("pact_weeks.id")
+        if week.week_start.weekday() != 0:
+            raise ConstraintViolation("ck_pact_weeks_monday")
+        self.tables.weeks[week.id] = week
+        return week
+
+    async def lock_week(self, week_id: uuid.UUID) -> PactWeekRecord | None:
+        return self.tables.weeks.get(week_id)
+
+    async def week(self, pact_id: uuid.UUID, week_start: date) -> PactWeekRecord | None:
+        return next(
+            (
+                w
+                for w in self.tables.weeks.values()
+                if w.pact_id == pact_id and w.week_start == week_start
+            ),
+            None,
+        )
+
+    async def get_week(self, week_id: uuid.UUID) -> PactWeekRecord | None:
+        return self.tables.weeks.get(week_id)
+
+    async def set_week_status(self, week_id: uuid.UUID, status: str, locked_at: datetime) -> None:
+        self.tables.weeks[week_id] = replace(
+            self.tables.weeks[week_id], status=status, locked_at=locked_at
+        )
+
+    async def week_plans(self, week_id: uuid.UUID) -> Sequence[WeekPlanRecord]:
+        rows = [p for p in self.tables.plans.values() if p.pact_week_id == week_id]
+        return sorted(rows, key=lambda p: p.user_id)
+
+    async def insert_week_plan(self, plan: WeekPlanRecord) -> None:
+        key = (plan.pact_week_id, plan.user_id)
+        if key in self.tables.plans:
+            raise ConstraintViolation("week_plans_pkey")
+        if not 0 <= plan.placed <= plan.target:
+            raise ConstraintViolation("ck_week_plans_placed")
+        self.tables.plans[key] = plan
+
+    async def update_week_plan(self, plan: WeekPlanRecord) -> None:
+        key = (plan.pact_week_id, plan.user_id)
+        if key not in self.tables.plans:
+            raise ConstraintViolation("week_plans_pkey")
+        self.tables.plans[key] = plan
+
+    async def sessions(
+        self, week_id: uuid.UUID, user_id: uuid.UUID | None = None
+    ) -> Sequence[PlannedSessionRecord]:
+        rows = [
+            s
+            for s in self.tables.sessions.values()
+            if s.pact_week_id == week_id and (user_id is None or s.user_id == user_id)
+        ]
+        return sorted(rows, key=lambda s: (s.slot_start_at, s.id))
+
+    async def insert_session(self, session: PlannedSessionRecord) -> None:
+        if session.id in self.tables.sessions:
+            raise ConstraintViolation("planned_sessions.id")
+        if any(
+            s.pact_week_id == session.pact_week_id
+            and s.user_id == session.user_id
+            and s.scheduled_day == session.scheduled_day
+            for s in self.tables.sessions.values()
+        ):
+            raise ConstraintViolation("uq_planned_sessions_day")
+        self.tables.sessions[session.id] = session
+
+    async def delete_sessions(self, week_id: uuid.UUID, user_id: uuid.UUID) -> int:
+        doomed = [
+            s.id
+            for s in self.tables.sessions.values()
+            if s.pact_week_id == week_id and s.user_id == user_id
+        ]
+        if any(r.planned_session_id in doomed for r in self.tables.reschedules.values()):
+            raise ConstraintViolation("reschedule_requests.planned_session_id")
+        for session_id in doomed:
+            del self.tables.sessions[session_id]
+        return len(doomed)
+
+    async def session(self, session_id: uuid.UUID) -> PlannedSessionRecord | None:
+        return self.tables.sessions.get(session_id)
+
+    async def move_session(
+        self,
+        session_id: uuid.UUID,
+        slot_start_at: datetime,
+        scheduled_day: date,
+        rescheduled_from: datetime,
+    ) -> None:
+        row = self.tables.sessions[session_id]
+        if any(
+            s.id != session_id
+            and s.pact_week_id == row.pact_week_id
+            and s.user_id == row.user_id
+            and s.scheduled_day == scheduled_day
+            for s in self.tables.sessions.values()
+        ):
+            raise ConstraintViolation("uq_planned_sessions_day")
+        self.tables.sessions[session_id] = replace(
+            row,
+            slot_start_at=slot_start_at,
+            scheduled_day=scheduled_day,
+            rescheduled_from=rescheduled_from,
+        )
+
+    async def reschedules(self, session_ids: Sequence[uuid.UUID]) -> Sequence[RescheduleRecord]:
+        wanted = set(session_ids)
+        rows = [r for r in self.tables.reschedules.values() if r.planned_session_id in wanted]
+        return sorted(rows, key=lambda r: (r.requested_at, r.id))
+
+    async def insert_reschedule(self, request: RescheduleRecord) -> None:
+        if request.id in self.tables.reschedules:
+            raise ConstraintViolation("reschedule_requests.id")
+        self.tables.reschedules[request.id] = request
+
+    async def answer_reschedule(
+        self,
+        request_id: uuid.UUID,
+        status: str,
+        responded_by: uuid.UUID,
+        responded_at: datetime,
+    ) -> None:
+        row = self.tables.reschedules[request_id]
+        self.tables.reschedules[request_id] = replace(
+            row, status=status, responded_by=responded_by, responded_at=responded_at
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class OutboxRow:
     """An in-memory ``notification_outbox`` row: the enqueued message and its delivery state."""
@@ -484,7 +683,8 @@ class FakeLiveSessions:
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity``, ``pacts`` and ``outbox`` are in-memory stores (shared when passed in) whose
+    ``identity``, ``pacts``, ``outbox`` and ``planning`` are in-memory stores (shared when
+    passed in) whose
     writes are undone unless the unit of work commits. ``log``, when given, collects every
     committed event, so a test can count events across the units of work of several commands.
     """
@@ -495,6 +695,7 @@ class FakeUnitOfWork:
         log: list[NewEvent] | None = None,
         pacts: InMemoryPactStore | None = None,
         outbox: InMemoryOutboxStore | None = None,
+        planning: InMemoryPlanningStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self.committed = False
@@ -505,10 +706,14 @@ class FakeUnitOfWork:
         self._identity = identity if identity is not None else InMemoryIdentityStore()
         self._pacts = pacts if pacts is not None else InMemoryPactStore()
         self._outbox = outbox if outbox is not None else InMemoryOutboxStore()
+        self._planning = (
+            planning if planning is not None else InMemoryPlanningStore(self._pacts, self._identity)
+        )
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
         self._saved_outbox: OutboxTables | None = None
+        self._saved_planning: PlanningTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -522,11 +727,16 @@ class FakeUnitOfWork:
     def outbox(self) -> InMemoryOutboxStore:
         return self._outbox
 
+    @property
+    def planning(self) -> InMemoryPlanningStore:
+        return self._planning
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
         self._saved_pacts = self._pacts.snapshot()
         self._saved_outbox = self._outbox.snapshot()
+        self._saved_planning = self._planning.snapshot()
         return self
 
     async def __aexit__(
@@ -550,6 +760,7 @@ class FakeUnitOfWork:
         self._saved = None
         self._saved_pacts = None
         self._saved_outbox = None
+        self._saved_planning = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
 
@@ -564,6 +775,9 @@ class FakeUnitOfWork:
         if self._saved_outbox is not None:
             self._outbox.restore(self._saved_outbox)
             self._saved_outbox = None
+        if self._saved_planning is not None:
+            self._planning.restore(self._saved_planning)
+            self._saved_planning = None
 
 
 class SequentialIds:

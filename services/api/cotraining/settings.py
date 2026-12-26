@@ -149,6 +149,11 @@ class Settings:
     outbox_backoff_cap_seconds: int = 3600  # W5 decision 4: the longest retry delay
     outbox_drain_batch: int = 50  # W5 decision 4: messages one drain pass sends at most
 
+    # --- Planning (W6, wp3-planning-api): see docs/DECISIONS.md W6 (wp3); proposals ---
+    plan_label_max_chars: int = 80  # W6 decision 9: a planned session's label cap (proposal)
+    plan_tags_max: int = 5  # W6 decision 9: preset tags per planned session (proposal)
+    plan_tag_max_chars: int = 32  # W6 decision 9: one tag's length cap (proposal)
+
 
 DEFAULTS = Settings()
 

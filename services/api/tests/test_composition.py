@@ -16,6 +16,7 @@ import pytest
 
 from cotraining import composition
 from cotraining.adapters.auth.providers import HttpsJwks
+from cotraining.app.planning.commands import PlanningService
 from cotraining.composition import LazyContainer, ServiceUnavailable, build_container
 from cotraining.settings import DEFAULTS
 
@@ -93,6 +94,7 @@ def test_configured_graph_builds_without_connecting(monkeypatch: pytest.MonkeyPa
     assert lazy() is container
     assert container.provider_configured("apple")
     assert not container.provider_configured("google")
+    assert isinstance(container.planning, PlanningService)
     assert build_container() is not container
 
 
