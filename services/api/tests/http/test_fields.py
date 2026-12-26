@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import zoneinfo
+from collections.abc import Iterator
+from importlib import resources
+from pathlib import Path
+
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
@@ -46,3 +51,51 @@ def test_a_key_that_is_not_a_zone_is_a_validation_error(key: str) -> None:
 )
 def test_a_zone_is_accepted(key: str) -> None:
     assert _TIMEZONE.validate_python(key) == key
+
+
+_HOST_ONLY = ["posixrules", "localtime", "posix/Europe/Copenhagen"]
+
+
+@pytest.fixture
+def host_tzpath(tmp_path: Path) -> Iterator[Path]:
+    """A temporary host zoneinfo holding TZif files that are no IANA zone, as a Linux host does.
+
+    ``ZoneInfo`` searches ``TZPATH`` before the ``tzdata`` package, so these keys load here on
+    every host, Windows included; the zone list must still refuse them (round-2 review RT19).
+    """
+    tzif = resources.files("tzdata.zoneinfo.Europe").joinpath("Copenhagen").read_bytes()
+    for name in _HOST_ONLY:
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(tzif)
+    saved = zoneinfo.TZPATH
+    zoneinfo.reset_tzpath(to=[str(tmp_path)])
+    zoneinfo.ZoneInfo.clear_cache()
+    try:
+        yield tmp_path
+    finally:
+        zoneinfo.reset_tzpath(to=list(saved))
+        zoneinfo.ZoneInfo.clear_cache()
+
+
+@pytest.mark.parametrize("key", _HOST_ONLY)
+def test_a_host_only_tzif_file_is_refused_when_zoneinfo_would_load_it(
+    host_tzpath: Path, key: str
+) -> None:
+    # The precondition that makes this test able to fail: the key loads from the host path.
+    assert zoneinfo.ZoneInfo(key).key == key
+    with pytest.raises(ValidationError):
+        _TIMEZONE.validate_python(key)
+
+
+@pytest.mark.parametrize("error", [PermissionError, IsADirectoryError])
+def test_an_oserror_from_the_zone_loader_is_a_validation_error(
+    monkeypatch: pytest.MonkeyPatch, error: type[OSError]
+) -> None:
+    # A listed zone whose host TZif file cannot be read (round-2 review RT18).
+    def unreadable(key: str) -> zoneinfo.ZoneInfo:
+        raise error(key)
+
+    monkeypatch.setattr("cotraining.http.fields.ZoneInfo", unreadable)
+    with pytest.raises(ValidationError):
+        _TIMEZONE.validate_python("Europe/Copenhagen")

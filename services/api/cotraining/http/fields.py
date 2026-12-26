@@ -35,8 +35,9 @@ def _iana_timezone(value: str) -> str:
     try:
         ZoneInfo(value)
     except (ZoneInfoNotFoundError, ValueError, OSError):
-        # OSError: a key naming a tzdata directory (America, Etc) raises PermissionError or
-        # IsADirectoryError, which Pydantic would let escape as a 500 (review F-M5).
+        # OSError: a listed key whose TZif file cannot be read (ZoneInfo searches the host's
+        # zoneinfo first: a permission or I/O error) would escape Pydantic as a 500 (review
+        # F-M5). Directory keys (America, Etc) no longer get here: the zone list refuses them.
         raise ValueError("timezone must be an IANA zone name") from None
     return value
 
