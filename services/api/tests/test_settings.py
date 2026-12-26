@@ -96,15 +96,22 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "forfeit_text_max_chars": (int, 200),
     "invite_requests_per_client": (int, 10),
     "invite_request_window_minutes": (int, 60),
+    # Outbox (W5, wp7-outbox-pushsender)
+    "quiet_hours_start_minute": (int, 1320),
+    "quiet_hours_end_minute": (int, 420),
+    "outbox_max_attempts": (int, 5),
+    "outbox_backoff_base_seconds": (int, 60),
+    "outbox_backoff_cap_seconds": (int, 3600),
+    "outbox_drain_batch": (int, 50),
 }
 
 
 def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
-    assert (
-        len(names) == 74
-    )  # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
+    # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
+    # + 6 outbox keys
+    assert len(names) == 80
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

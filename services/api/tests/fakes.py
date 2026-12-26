@@ -17,9 +17,13 @@ from cotraining.app.ports import (
     InvalidProviderToken,
     InviteRecord,
     MagicLinkRecord,
+    OutboxMessage,
+    OutboxRecord,
     PactMemberRecord,
     PactMemberTaken,
     PactRecord,
+    PushMessage,
+    PushOutcome,
     RefreshTokenRecord,
     UserRecord,
     VerifiedIdentity,
@@ -293,6 +297,180 @@ class InMemoryPactStore:
         return True
 
 
+@dataclass(frozen=True, slots=True)
+class OutboxRow:
+    """An in-memory ``notification_outbox`` row: the enqueued message and its delivery state."""
+
+    message: OutboxMessage
+    send_after: datetime
+    attempts: int = 0
+    sent_at: datetime | None = None
+    last_error: str | None = None
+    given_up_at: datetime | None = None
+
+    def record(self) -> OutboxRecord:
+        m = self.message
+        return OutboxRecord(
+            id=m.id,
+            user_id=m.user_id,
+            kind=m.kind,
+            payload=dict(m.payload),
+            send_after=self.send_after,
+            attempts=self.attempts,
+            sent_at=self.sent_at,
+            last_error=self.last_error,
+            given_up_at=self.given_up_at,
+        )
+
+
+@dataclass
+class OutboxTables:
+    """The in-memory outbox rows and their unique dedupe-key index."""
+
+    rows: dict[uuid.UUID, OutboxRow] = field(default_factory=dict)
+    by_key: dict[str, uuid.UUID] = field(default_factory=dict)
+
+
+class InMemoryOutboxStore:
+    """``OutboxStore`` over dicts, with the table's unique dedupe key. Tests only.
+
+    ``devices`` maps a user to the push tokens the drain reads; ``claimed`` holds the rows an open
+    ``InMemoryOutboxDrainUnit`` has locked, so two open units claim disjoint rows.
+    """
+
+    def __init__(self) -> None:
+        self.tables = OutboxTables()
+        self.devices: dict[uuid.UUID, list[str]] = {}
+        self.claimed: set[uuid.UUID] = set()
+
+    def snapshot(self) -> OutboxTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: OutboxTables) -> None:
+        self.tables = saved
+
+    @property
+    def rows(self) -> list[OutboxRow]:
+        return sorted(self.tables.rows.values(), key=lambda r: (r.send_after, r.message.id))
+
+    async def insert(self, message: OutboxMessage) -> bool:
+        if message.id in self.tables.rows:
+            raise ConstraintViolation("notification_outbox.id")
+        if message.dedupe_key in self.tables.by_key:
+            return False
+        self.tables.rows[message.id] = OutboxRow(message=message, send_after=message.send_after)
+        self.tables.by_key[message.dedupe_key] = message.id
+        return True
+
+
+class InMemoryOutboxDrainUnit:
+    """``OutboxDrainUnit`` over an ``InMemoryOutboxStore``: marks apply on ``commit`` only."""
+
+    def __init__(self, store: InMemoryOutboxStore) -> None:
+        self._store = store
+        self._claimed: set[uuid.UUID] = set()
+        self._pending: dict[uuid.UUID, OutboxRow] = {}
+        self.committed = False
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self._pending.clear()
+        self._store.claimed -= self._claimed
+        self._claimed.clear()
+
+    async def claim_next(self, at: datetime) -> OutboxRecord | None:
+        due = [
+            r
+            for r in self._store.rows
+            if r.sent_at is None
+            and r.given_up_at is None
+            and r.send_after <= at
+            and r.message.id not in self._store.claimed
+        ]
+        if not due:
+            return None
+        row = due[0]
+        self._store.claimed.add(row.message.id)
+        self._claimed.add(row.message.id)
+        return row.record()
+
+    async def claim(self, record_id: uuid.UUID) -> OutboxRecord | None:
+        row = self._store.tables.rows.get(record_id)
+        if (
+            row is None
+            or row.sent_at is not None
+            or row.given_up_at is not None
+            or record_id in self._store.claimed
+        ):
+            return None
+        self._store.claimed.add(record_id)
+        self._claimed.add(record_id)
+        return row.record()
+
+    async def push_tokens(self, user_id: uuid.UUID) -> Sequence[str]:
+        return sorted(self._store.devices.get(user_id, []))
+
+    def _current(self, record_id: uuid.UUID) -> OutboxRow:
+        if record_id not in self._claimed:
+            raise ConstraintViolation("notification_outbox: row not claimed by this unit")
+        return self._pending.get(record_id, self._store.tables.rows[record_id])
+
+    async def mark_sent(self, record_id: uuid.UUID, at: datetime, attempts: int) -> None:
+        row = self._current(record_id)
+        self._pending[record_id] = replace(row, sent_at=at, attempts=attempts)
+
+    async def mark_held(self, record_id: uuid.UUID, send_after: datetime) -> None:
+        row = self._current(record_id)
+        self._pending[record_id] = replace(row, send_after=send_after)
+
+    async def mark_retry(
+        self, record_id: uuid.UUID, attempts: int, send_after: datetime, error: str
+    ) -> None:
+        row = self._current(record_id)
+        self._pending[record_id] = replace(
+            row, attempts=attempts, send_after=send_after, last_error=error
+        )
+
+    async def mark_given_up(
+        self, record_id: uuid.UUID, at: datetime, attempts: int, error: str
+    ) -> None:
+        row = self._current(record_id)
+        self._pending[record_id] = replace(row, given_up_at=at, attempts=attempts, last_error=error)
+
+    async def commit(self) -> None:
+        self._store.tables.rows.update(self._pending)
+        self._pending.clear()
+        self.committed = True
+
+
+class RecordingPushSender:
+    """A ``PushSender`` that records every message; no network (D6). Tests only.
+
+    ``script`` is consumed one entry per send: an outcome is returned, an exception raised. Once
+    it is empty every send is ``delivered``.
+    """
+
+    def __init__(self, script: Sequence[PushOutcome | Exception] = ()) -> None:
+        self.sent: list[PushMessage] = []
+        self.script: list[PushOutcome | Exception] = list(script)
+
+    async def send(self, message: PushMessage) -> PushOutcome:
+        self.sent.append(message)
+        if not self.script:
+            return PushOutcome.delivered
+        step = self.script.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+
 class FakeLiveSessions:
     """A ``LiveSessionProbe`` a test sets per pact."""
 
@@ -306,9 +484,9 @@ class FakeLiveSessions:
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity`` and ``pacts`` are in-memory stores (shared when passed in) whose writes are
-    undone unless the unit of work commits. ``log``, when given, collects every committed event,
-    so a test can count events across the units of work of several commands.
+    ``identity``, ``pacts`` and ``outbox`` are in-memory stores (shared when passed in) whose
+    writes are undone unless the unit of work commits. ``log``, when given, collects every
+    committed event, so a test can count events across the units of work of several commands.
     """
 
     def __init__(
@@ -316,6 +494,7 @@ class FakeUnitOfWork:
         identity: InMemoryIdentityStore | None = None,
         log: list[NewEvent] | None = None,
         pacts: InMemoryPactStore | None = None,
+        outbox: InMemoryOutboxStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self.committed = False
@@ -325,9 +504,11 @@ class FakeUnitOfWork:
         self._next_seq = 1
         self._identity = identity if identity is not None else InMemoryIdentityStore()
         self._pacts = pacts if pacts is not None else InMemoryPactStore()
+        self._outbox = outbox if outbox is not None else InMemoryOutboxStore()
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
+        self._saved_outbox: OutboxTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -337,10 +518,15 @@ class FakeUnitOfWork:
     def pacts(self) -> InMemoryPactStore:
         return self._pacts
 
+    @property
+    def outbox(self) -> InMemoryOutboxStore:
+        return self._outbox
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
         self._saved_pacts = self._pacts.snapshot()
+        self._saved_outbox = self._outbox.snapshot()
         return self
 
     async def __aexit__(
@@ -363,6 +549,7 @@ class FakeUnitOfWork:
         self.committed = True
         self._saved = None
         self._saved_pacts = None
+        self._saved_outbox = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
 
@@ -374,6 +561,9 @@ class FakeUnitOfWork:
         if self._saved_pacts is not None:
             self._pacts.restore(self._saved_pacts)
             self._saved_pacts = None
+        if self._saved_outbox is not None:
+            self._outbox.restore(self._saved_outbox)
+            self._saved_outbox = None
 
 
 class SequentialIds:

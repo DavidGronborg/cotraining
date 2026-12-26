@@ -1,0 +1,232 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp7-outbox-pushsender",
+  "run": "wf-wave-wp7-outbox-pushsender",
+  "label": "union-review:wp7-outbox-pushsender",
+  "sealedAt": "2026-12-26T19:28:41.665Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-26/wf-wave-wp7-outbox-pushsender-union-review.md",
+    "sha256": "5b740438371a965d18164f709b8b1c7c33c1223647064729603c1b54a28e838a"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "2a8fe8e87147f8764f4bb9d4341419688219e107"
+  },
+  "head": "2a8fe8e87147f8764f4bb9d4341419688219e107",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "9ceabb6015ba13abb68c09ccc41b98d9bdf276e383b4e8e8fef64c4ef50609bf",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0004_notification_outbox.py",
+      "sha256": "14d0f3b641ea0cadef45a3f8259ca2c34cafa74bfcf89d6d5d870aa24dea026b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "c3a1b398f25e4edc0130dd098f60ddb9e2a3df13cc435e49f08ba3d886157103",
+      "delta": "a3e6f27c33478851294070ca9674dfb540205a3a09eac3a25ab18d6858ab758d"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/outbox.py",
+      "sha256": "6e44195dde81934b197b35033cf2130360b815d94311261b0eddb686de9af523",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "63df02d4ddda64d23c04fab15135b0d3951e5b15ddb469c2dcae6043b7ba48ec",
+      "delta": "da9741ca6d16a43c73b0962bdd77e3fd57be533a1f85a8d6f585d7e617b37c5a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "43bac9c5095ba2878e9709547a5ec84f9767136705d4cc46946bc2a2dccf811f",
+      "delta": "6d67d1e6d8655502d720b7e9545d79519614aed5f90e2ebeaf6991f7a7bba54a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/outbox.py",
+      "sha256": "d1e1875752f966d0a8da0c56cd353d6798307188d50ea8f06aee15f7803c1dcc",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "89953cbc0f4a211517fdf192fa4317da7e950ff8df249bbe63c424dd6c00cde8",
+      "delta": "0f06b8a502b3d9fdc7fb2d68f56d7910c0bb3a5ba6a35edf497a37bdf2bfc1d2"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "44068b03ff6fa87b021291a0d81d522f37555722942a8ed67a6824c6efc0dc9b",
+      "delta": "ba81af5db471fef884f804b11f08a10660dc89f1dfc4a63096332df242473eca"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/quiet_hours.py",
+      "sha256": "7c3e9808938696582df922255759b4b83750bcd5db45d1ed7a963b5f413149a9",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/heartbeat.py",
+      "sha256": "0943d70ee65878c4a5d484b139a862b40d3d038b6f48ffbd0c531f351e240598",
+      "delta": "dacfb8bb12c8e521fdbc3b4b068b9a7a0ee682aca00ddb063cac7deb92760a36"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "8db35f3005cb4cce7283437307a7d3a9e740ed0374dcbe728401729fabb20dfb",
+      "delta": "dc29155bde033431da89afb77e2e9bbe32babc1d9271a07f9307f263cf3228da"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "23a0469dd3be24e3b3259c048ad5049f5fe3b292a8e83e0698e197a73e1d7892",
+      "delta": "236fbf4cb570950ff89aed4640d25912b369f4386a1ea3e55943d06cdc599000"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_outbox.py",
+      "sha256": "f8a5bbaa7d7686591c28f60cfdad6b0ba915f288b87ea0d36f4c4cdeb87a002e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_outbox_drain.py",
+      "sha256": "d4d028817641f78a4da12453f7c4f631fcf0a7349eaac53d86328d6149de0e92",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "9ffa323142234a1131c40ee9be07553d4631d24ef51e1a9b6a17df8740f9f455",
+      "delta": "f51fdf2a35ff4ca54ddee0ab9f2309273b0a672601a1fa5ae1227215ee16d978"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "760ef73732e145908f641c8e9e3486b4bfb0826123c83077e8654e3080e3263b",
+      "delta": "11e4e26ee4cb239d6adb22d5d3ab3b2de44265c6c12dffbedbeaba28a484b191"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "e5aee12dfeb492143a58896cc51c493d9a0b54622a05cdc4decd81357162e2b0",
+      "delta": "fe652bd1a758a0d32095c1265281ebca2eb70573f83dc036d3ce7da01ee1dfa2"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_outbox_migration.py",
+      "sha256": "ab7df4cb58b97da2c01b96d918efb88e925e3186877427e6ed0f9004fc1e0b29",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_outbox_store.py",
+      "sha256": "03640dfb4dc7f6f8b797a4a706ac5dc16db60204b9aacb728f3dbf8a83f56cb3",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "ccf43785d90289bd254bcc87d917721b0991dfd9998b59ba92731e44d5992534",
+      "delta": "c6b356518112eed9138cbe2e73fa4802d4d6e7e75cdcdb29e1c41af0b19afbf2"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_quiet_hours.py",
+      "sha256": "4f66e8d011eee0474afaf635bdbba7cd224418e16beaf5a905de0df44ea7a610",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "8c5c9b4663e6a97abe6a955426966376de9aed71eee84665bbc0d349b146ba93",
+      "delta": "77fdafa1e1a85da37b32906dea01c6b4a0bde59e1bc43ba23dd35081b8bb3a59"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "342a80e599b3b277bd0308b6a1dc6e72056180147973d240ac4f0134c8509dd3",
+      "delta": "05b69a67b0a5a3aadc792ea749f3f29b50a7f21e7f208fcec9b3e875d4d77fb1"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "9b65c5262962a4890a97390e22e995b1dcfb46a4400ae87f403753a5869f7b2f",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-26/wp7-outbox-pushsender-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-26/wp7-outbox-pushsender.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-26/wp7-outbox-pushsender-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-26/wp7-outbox-pushsender-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp7-outbox-pushsender-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp7-outbox-pushsender-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -64,7 +64,7 @@ def run_idle(
     return beats
 
 
-class _StopOnSignal:
+class StopOnSignal:
     """Set on SIGTERM or SIGINT so the loop ends cleanly."""
 
     def __init__(self) -> None:
@@ -81,7 +81,7 @@ class _StopOnSignal:
 
 def run_job(name: str, settings: Settings) -> int:
     """The body of a W0 job entrypoint."""
-    stop = _StopOnSignal()
+    stop = StopOnSignal()
     run_idle(name, settings, heartbeat_path(), stop=stop)
     _log(f"{name} stopped")
     return 0

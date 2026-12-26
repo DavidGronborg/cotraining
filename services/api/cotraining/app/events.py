@@ -2,10 +2,11 @@
 
 Every state change runs through ``run_command``: the handler does its work while the unit of
 work is open and returns its result and the one ``NewEvent``. Projection writes go through the
-view's projection ports (``identity``, W3 decision 1; ``pacts``, W4), which the view forwards
-from the unit of work, so they share the command's transaction (AC-X2, W2 decision 11). The
-helper stamps the event with the injected clock, appends it and commits. A handler that returns
-no event, appends one itself, or commits or rolls back itself raises ``EventCountError``, and the
+view's projection ports (``identity``, W3 decision 1; ``pacts``, W4; ``outbox``, W5 decision 1),
+which the view forwards from the unit of work, so they share the command's transaction (AC-X2,
+W2 decision 11). An outbox message is such a projection write, never a second event. The helper
+stamps the event with the injected clock, appends it and commits. A handler that returns no
+event, appends one itself, or commits or rolls back itself raises ``EventCountError``, and the
 transaction rolls back; so does any exception, projection writes included.
 """
 
@@ -18,7 +19,7 @@ from types import TracebackType
 from typing import Self
 from uuid import UUID
 
-from cotraining.app.ports import Clock, IdentityStore, PactStore, UnitOfWork
+from cotraining.app.ports import Clock, IdentityStore, OutboxStore, PactStore, UnitOfWork
 
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 
@@ -55,6 +56,10 @@ class _HandlerView:
     @property
     def pacts(self) -> PactStore:
         return self._uow.pacts
+
+    @property
+    def outbox(self) -> OutboxStore:
+        return self._uow.outbox
 
     async def __aenter__(self) -> Self:
         return self

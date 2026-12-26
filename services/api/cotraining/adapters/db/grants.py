@@ -13,7 +13,11 @@ must never read, and a column-level REVOKE cannot narrow a table-level GRANT.
 devices; ``ct_readonly`` reads every column except token hashes, email addresses, push tokens and
 ``auth_identities.subject`` (the address, for the email provider). The pact tables (revision
 0003, W4): the same shape, no DELETE, and ``ct_readonly`` reads neither ``pacts.forfeit_text``
-nor ``invites.code_hash``.
+nor ``invites.code_hash``. The outbox (revision 0004, W5 decision 6): ``ct_api`` reads and
+inserts it (``INSERT ... ON CONFLICT ... RETURNING id``); ``ct_jobs`` reads the delivery columns
+(not ``dedupe_key`` or ``created_at``), updates only ``sent_at``, ``attempts``, ``send_after``,
+``last_error`` and ``given_up_at``, and reads ``devices.user_id`` and ``devices.expo_push_token``
+to send; ``ct_readonly`` reads every outbox column except ``payload`` (the push text).
 """
 
 from __future__ import annotations
@@ -104,6 +108,8 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             },
             delete=True,
         ),
+        # The drain reads the push tokens of a recipient's devices (W5 decision 6).
+        JOBS: RoleGrant(column_privileges={"SELECT": frozenset({"user_id", "expo_push_token"})}),
         READONLY: _readonly(
             "id", "user_id", "platform", "dual_capture", "os_version", "app_version", "last_seen_at"
         ),
@@ -148,6 +154,42 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
         API: _api(update={"accepted_by", "accepted_at"}),
         READONLY: _readonly(
             "id", "pact_id", "issued_by", "issued_at", "expires_at", "accepted_by", "accepted_at"
+        ),
+    },
+    # The outbox (revision 0004, W5 decision 6): no DELETE for anyone, no INSERT for ct_jobs yet.
+    "notification_outbox": {
+        API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        JOBS: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset(
+                    {
+                        "id",
+                        "user_id",
+                        "kind",
+                        "payload",
+                        "send_after",
+                        "sent_at",
+                        "attempts",
+                        "last_error",
+                        "given_up_at",
+                    }
+                ),
+                "UPDATE": frozenset(
+                    {"sent_at", "attempts", "send_after", "last_error", "given_up_at"}
+                ),
+            },
+        ),
+        READONLY: _readonly(
+            "id",
+            "user_id",
+            "kind",
+            "send_after",
+            "sent_at",
+            "attempts",
+            "last_error",
+            "given_up_at",
+            "created_at",
+            "dedupe_key",
         ),
     },
 }

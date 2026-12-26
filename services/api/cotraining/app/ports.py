@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import StrEnum
 from types import TracebackType
 from typing import TYPE_CHECKING, Protocol, Self
 from uuid import UUID
@@ -39,8 +40,9 @@ class UnitOfWork(Protocol):
 
     Leaving the ``async with`` block without ``commit`` rolls the transaction back. Events go
     through ``append``; projection writes go through the projection ports it exposes
-    (``identity``, W3 decision 1; ``pacts``, W4), over the same transaction, so a command's
-    projection rows and its one event commit or roll back together (AC-X2, W2 decision 11).
+    (``identity``, W3 decision 1; ``pacts``, W4; ``outbox``, W5), over the same transaction, so a
+    command's projection rows and its one event commit or roll back together (AC-X2, W2 decision
+    11).
     """
 
     async def __aenter__(self) -> Self: ...
@@ -64,6 +66,11 @@ class UnitOfWork(Protocol):
     @property
     def pacts(self) -> PactStore:
         """The pact projection (pacts, members, invites) in this unit (W4 decision 2)."""
+        ...
+
+    @property
+    def outbox(self) -> OutboxStore:
+        """The notification outbox in this unit; a message commits with its cause (W5)."""
         ...
 
     async def commit(self) -> None: ...
@@ -311,6 +318,131 @@ class PactStore(Protocol):
     async def mark_invite_accepted(self, invite_id: UUID, user_id: UUID, at: datetime) -> bool:
         """Mark the invite accepted; true only when it was unaccepted (race-safe single use)."""
         ...
+
+
+# --- Outbox and push (W5, wp7-outbox-pushsender) ------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class OutboxMessage:
+    """A ``notification_outbox`` row as a command enqueues it (W5 decisions 1 to 3).
+
+    ``kind`` is the ``cotraining.domain.push_copy.Trigger`` value; ``payload`` holds the rendered
+    text (key ``body``) and what the drain needs to apply quiet hours again: the recipient's time
+    zone (``tz``) and the ``QuietPolicy`` value (``quiet``) (W5 decision 12); ``send_after`` is the
+    due instant with quiet hours already applied; ``dedupe_key`` is
+    ``<trigger>:<entity_id>:<recipient_id>`` (``cotraining.app.outbox``).
+    """
+
+    id: UUID
+    user_id: UUID
+    kind: str
+    payload: Mapping[str, str]
+    send_after: datetime
+    dedupe_key: str
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class OutboxRecord:
+    """A ``notification_outbox`` row as the drain reads it: the columns ``ct_jobs`` may select.
+
+    ``last_error`` is one of the fixed codes of ``cotraining.app.outbox`` (W5 decision 4), never
+    provider text, a token or a body.
+    """
+
+    id: UUID
+    user_id: UUID
+    kind: str
+    payload: Mapping[str, str]
+    send_after: datetime
+    attempts: int
+    sent_at: datetime | None = None
+    last_error: str | None = None
+    given_up_at: datetime | None = None
+
+
+class OutboxStore(Protocol):
+    """The outbox, written in the command's own transaction (W5 decision 1)."""
+
+    async def insert(self, message: OutboxMessage) -> bool:
+        """Write the message; false, and nothing written, when its dedupe key already exists."""
+        ...
+
+
+class OutboxDrainUnit(Protocol):
+    """One delivery attempt's transaction: claim one due row, send it, record the outcome.
+
+    Leaving the ``async with`` block without ``commit`` rolls back and releases the claim. The
+    drain's writes are delivery bookkeeping, not domain state: they write no ``domain_events``
+    row and do not run through ``run_command`` (W5 decision 5).
+    """
+
+    async def __aenter__(self) -> Self: ...
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None: ...
+
+    async def claim_next(self, at: datetime) -> OutboxRecord | None:
+        """The oldest row due at ``at``, neither sent nor given up, locked for this unit; rows
+        another open unit holds are skipped (``FOR UPDATE SKIP LOCKED``)."""
+        ...
+
+    async def claim(self, record_id: UUID) -> OutboxRecord | None:
+        """The row ``record_id``, when it is neither sent nor given up and no other open unit
+        holds it, locked for this unit; ``None`` otherwise. Used to record a failed pass."""
+        ...
+
+    async def push_tokens(self, user_id: UUID) -> Sequence[str]:
+        """The push tokens of the user's registered devices, in a stable order."""
+        ...
+
+    async def mark_held(self, record_id: UUID, send_after: datetime) -> None:
+        """Move a claimed row's ``send_after`` (quiet hours), counting no attempt."""
+        ...
+
+    async def mark_sent(self, record_id: UUID, at: datetime, attempts: int) -> None: ...
+
+    async def mark_retry(
+        self, record_id: UUID, attempts: int, send_after: datetime, error: str
+    ) -> None: ...
+
+    async def mark_given_up(
+        self, record_id: UUID, at: datetime, attempts: int, error: str
+    ) -> None: ...
+
+    async def commit(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class PushMessage:
+    """One push to one device. Its ``repr`` names neither the token nor the body."""
+
+    token: str
+    kind: str
+    body: str
+
+    def __repr__(self) -> str:
+        return f"PushMessage(kind={self.kind!r})"
+
+
+class PushOutcome(StrEnum):
+    """What a ``PushSender`` reports for one message."""
+
+    delivered = "delivered"  # the provider accepted it
+    retryable = "retryable"  # a transient failure: try again later
+    unregistered = "unregistered"  # the device is no longer registered for pushes
+
+
+class PushSender(Protocol):
+    """Sends one push. No adapter exists before the WP4 gate (D6, W5 decision 7): tests use the
+    recording fake in ``tests/fakes.py``; production wires none."""
+
+    async def send(self, message: PushMessage) -> PushOutcome: ...
 
 
 class LiveSessionProbe(Protocol):

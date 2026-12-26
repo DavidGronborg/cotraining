@@ -141,6 +141,14 @@ class Settings:
     invite_requests_per_client: int = 10  # W4 decision 11: invite previews per client per window
     invite_request_window_minutes: int = 60  # W4 decision 11: invite preview rate-limit window
 
+    # --- Outbox (W5, wp7-outbox-pushsender): see docs/DECISIONS.md W5 (wp7); proposals ---
+    quiet_hours_start_minute: int = 1320  # W5 decision 8: 22:00, minutes after local midnight
+    quiet_hours_end_minute: int = 420  # W5 decision 8: 07:00, minutes after local midnight
+    outbox_max_attempts: int = 5  # W5 decision 4: send attempts before a message is given up
+    outbox_backoff_base_seconds: int = 60  # W5 decision 4: first retry delay, doubled per attempt
+    outbox_backoff_cap_seconds: int = 3600  # W5 decision 4: the longest retry delay
+    outbox_drain_batch: int = 50  # W5 decision 4: messages one drain pass sends at most
+
 
 DEFAULTS = Settings()
 

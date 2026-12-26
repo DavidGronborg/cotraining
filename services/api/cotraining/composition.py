@@ -23,9 +23,12 @@ from cotraining.adapters.auth.ids import Uuid7Ids
 from cotraining.adapters.auth.jwt_tokens import AccessTokenService
 from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifier, https_jwks
 from cotraining.adapters.db.engine import create_engine_from_env
+from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.app.identity.commands import IdentityService
+from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import NoLiveSession, PactService
+from cotraining.app.ports import PushSender
 from cotraining.settings import DEFAULTS, Settings
 
 
@@ -92,6 +95,27 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         access_tokens=access,
         provider_configured=verifier.configured,
         pacts=pacts,
+    )
+
+
+def build_outbox_drainer(
+    sender: PushSender | None, settings: Settings = DEFAULTS
+) -> OutboxDrainer | None:
+    """The tick job's outbox drainer, or ``None`` when there is no ``PushSender`` to send with.
+
+    No production ``PushSender`` exists until the WP4 gate (D6, W5 decision 7), so production
+    passes ``None``: then no environment variable is read and no engine is created, and the tick
+    job stays an idle heartbeat. With a sender it connects with ``COTRAINING_DATABASE_URL``, whose
+    login for the tick is ``ct_jobs``. Never a seeded random source (T7).
+    """
+    if sender is None:
+        return None
+    engine = create_engine_from_env()
+    return OutboxDrainer(
+        unit_factory=lambda: SqlOutboxDrainUnit(engine),
+        sender=sender,
+        clock=SystemClock(),
+        settings=settings,
     )
 
 
