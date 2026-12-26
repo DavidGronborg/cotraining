@@ -130,6 +130,17 @@ class Settings:
     dev_signin_failures_per_window: int = 5  # W3 decision 9: failed dev sign-ins per window
     credential_field_max_chars: int = 8192  # W3 decision 20: ID token, token, passphrase cap
 
+    # --- Pact (W4, wp2-pact-api): see docs/DECISIONS.md W4 (wp2-pact-api); proposals ---
+    pact_members: int = 2  # W4 decision 11: a pact is two partners (BRIEF, AC-2.1)
+    pact_length_weeks_default: int = 4  # W4 decision 11: BRIEF:40, AC-2.3 default length
+    pact_length_weeks_range: IntRange = field(
+        default_factory=lambda: IntRange(min=1, max=12)
+    )  # W4 decision 11: accepted pact lengths in weeks (proposal)
+    invite_days: int = 14  # W4 decision 11: an invite code's lifetime (proposal)
+    forfeit_text_max_chars: int = 200  # W4 decision 11: forfeit text cap (proposal)
+    invite_requests_per_client: int = 10  # W4 decision 11: invite previews per client per window
+    invite_request_window_minutes: int = 60  # W4 decision 11: invite preview rate-limit window
+
 
 DEFAULTS = Settings()
 

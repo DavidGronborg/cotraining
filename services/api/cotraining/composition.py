@@ -25,6 +25,7 @@ from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifi
 from cotraining.adapters.db.engine import create_engine_from_env
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.app.identity.commands import IdentityService
+from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.settings import DEFAULTS, Settings
 
 
@@ -46,6 +47,7 @@ class Container:
     identity: IdentityService
     access_tokens: AccessTokenService
     provider_configured: Callable[[str], bool]
+    pacts: PactService
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -65,10 +67,11 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         clock,
         refresh_jwks=jwks.refresh,
     )
+    ids = Uuid7Ids(clock)
     identity = IdentityService(
         uow_factory=lambda: SqlUnitOfWork(engine),
         clock=clock,
-        ids=Uuid7Ids(clock),
+        ids=ids,
         settings=settings,
         access_tokens=access,
         verifier=verifier,
@@ -76,8 +79,19 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         link_base_url=config.magic_link_base_url(),
         dev_gate=DevSignInPolicy(config.dev_signin(), config.environment(), settings),
     )
+    # No session exists before W6 and W8, so no pact is ever live yet (W4 decision 9).
+    pacts = PactService(
+        uow_factory=lambda: SqlUnitOfWork(engine),
+        clock=clock,
+        ids=ids,
+        settings=settings,
+        live_sessions=NoLiveSession(),
+    )
     return Container(
-        identity=identity, access_tokens=access, provider_configured=verifier.configured
+        identity=identity,
+        access_tokens=access,
+        provider_configured=verifier.configured,
+        pacts=pacts,
     )
 
 

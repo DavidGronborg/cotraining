@@ -1,0 +1,563 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp2-pact-api",
+  "run": "wf-wave-wp1-identity-api-r3",
+  "label": "union-review:wp1-identity-api-r3",
+  "sealedAt": "2026-12-26T14:31:41.860Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-22/wf-wave-wp1-identity-api-r3-union-review.md",
+    "sha256": "057dfd41e9a2e13fce2e94d60cff34ef6393d39d0d2a4a2b13dfbfe5229b9bc9"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "1baa0d8b21be71ae9ebd3aacd753fc001b8486fd"
+  },
+  "head": "e4b5a902b15abd154bab9cff47c7d17daf2fd563",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "23f8f5b4511048f6e9f9b17cd123a576d2b1c1ec48a98c77108711e671848a04",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "a16c981df4b3fabf25c3a1612b52a1e0872f17cc3ed5fe66eadf2854149cc052",
+      "delta": "148ce645e5ee30d68c1e3174bba8f40ba348b449872500d43aa2c2baab530732"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "524e2f361bd01a0b46638caeeb607c73bb226a6c6d8f2280755a5b894273db20",
+      "delta": "302b9606c0f7a9527f890a054eebc54cd4b5481ede009c30b30eb99d88f0976b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0002_identity.py",
+      "sha256": "3fa84186e1abe03d66d2d87dd07ddbdd92e25f15d00a16ed63898681ef287bb9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0003_pacts.py",
+      "sha256": "d95d5daf6ba31421f11e6f91b1884fa4cff81bf02613fb4577e27d5f740cbc43",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/__init__.py",
+      "sha256": "c978eb52caccf3d1042f2c3220cd10259cd4d98639c94a269d5d3ec9606472fa",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/config.py",
+      "sha256": "05beacf4397681a4c9b629c556fa0b73bcd72994b2c596fe612618de2ccfed35",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/dev_signin.py",
+      "sha256": "678ab37ecf5d44f9b080b129d5f385549cfa848366a1e553a40e61a3a8fdafc3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/email_logging.py",
+      "sha256": "df6ea4a844325934b758066bc1c1e87018640b14d48922417ad5568487d5e660",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/ids.py",
+      "sha256": "22204dd6c88ab5cf34be38811a79d6e19776e358253cfcaa2684a32efb171d0e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/jwt_tokens.py",
+      "sha256": "052aefbc7b31319c0e2a6cd5f972721a6ca37ca3bd631a7022166c20e6227250",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/providers.py",
+      "sha256": "d55e09f7b49fc2221810a5be7bc8ea06d3c41dc57cd70b975d1c630ea19a1000",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "102164cabbe5d7e66d24e7d1f27274404dfea244e08de53c8910e15c23ec9ba1",
+      "delta": "d00be0d5daba3345b344db720064cbcbc01271667374d0c933a02cc940e98c12"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/identity.py",
+      "sha256": "991bc1f81799fa929cf999a168c9b3feb144e38a39859e919fba92e2fe105002",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/pacts.py",
+      "sha256": "3438bcd9373bded2a1b41cd68bb0bcc6839e9e55b837e3a36e687942aa7933ed",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "b4c0acaae17a8f48b47e0d3360229b1d2fdca56b9ee8b18f854fcee79a8a384d",
+      "delta": "9e15e9e6ec798867190cb8bdf96f3112c62425248b58b074ba6b41046995121b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "06a620248b1ea6ad08897d563593140df35590060c05082cd40c71dd775ab7da",
+      "delta": "d317683c37da156c3b5cf82a17be8d805ea436e1f5b89ba0938421bef133a1e5"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/__init__.py",
+      "sha256": "93e21369a00b5b64e75eaeee439272365d4cfe5742c56191f8bd199e64bfa610",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/commands.py",
+      "sha256": "008630cf7a47ffcb3a0dc8bc1c9973742287260faebda081d1448e84f2b7c6fc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/model.py",
+      "sha256": "6dd308e7ae314a35b85b00bdaf2d139e5c3ceaa9c3f552c73d10e4462fdc20bf",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/rate_limit.py",
+      "sha256": "5a6ad4daceb3b982baf772c06b76cc63de4d6250532c27e3459c07f24b510238",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/secrets_util.py",
+      "sha256": "39cbc98527cb4634564f6f0c5ec1a9fb61fd23ebcd65045fe753af684ebcbb12",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/pact/__init__.py",
+      "sha256": "d9133544804fe08494343f2841d7cacb722ab1f63d4291aef039da44e9d9a6b3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/pact/commands.py",
+      "sha256": "c32142ded95269957fc24413da23e273a32ce2765b5d1895520f8aaeef515e4f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/pact/model.py",
+      "sha256": "30c3a62e1fa52a80ed3684217c97caaea8d8a58286165a3c03c5554564b14743",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "fc4affdf5507e124d2f8974d52fb1c474a614557270c1bb051e2b52a159b7258",
+      "delta": "3e92fd6e11875089ad687166fc5c67a4e4e655acf0e08256aae1e473e30a5718"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "3205071458ec8d5da4060c4badd1fe4be126d835635388f7f6b178dfebaa9a3d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/entrypoints.py",
+      "sha256": "a34627d3c9ea92b60561ae83a80b1ee538c3fd3bb514609378f36eb17733dc24",
+      "delta": "6117977420c382765e4654eafa9acf3d4bc065fd4702ab09f1b0cd2f81be59fe"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "6f3e543ba173c8134fc13751d2520c0aa2287dfe968db983a4a38d49786cc993",
+      "delta": "f14f087000bb9db2fc29bd228e534352f2dfd5a034eeee04f8be950ce8ba603e"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/auth.py",
+      "sha256": "e9f4b63d6e93ae50c748a5922e9bb91ca2874986b52ed52c1fc3e45f99af383b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "032d0aab6c3350f7142fed7bea08e582667dc01f89d2f0b6ef369208d8d8512d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/fields.py",
+      "sha256": "94166bcbc8b2acb4d60cf02711034476e8a1bfadb4b5cdc500e4b2917012b002",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/invites.py",
+      "sha256": "bfb8f9cadf1929d40d88453309ffc7ff92e95ed579f63c9b8f49c0c997b0cbbc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/me.py",
+      "sha256": "1eb1f1f00e7af18f72be97d96a986157e5d213e992b6365c76255b2bf6425370",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/pacts.py",
+      "sha256": "67fe7cd68ebf61138b418edac6a4e92457447bc1b599797c633f4943f00a28cd",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "94ea93267cfdd11caf9ef409c0335924d1407b47af1ba81e052b695128a6d6a9",
+      "delta": "54268d374c8b17ca2c99d090007ad81b4bb3dbd9aee84e2af96d813b537c73cc"
+    },
+    {
+      "status": "M",
+      "path": "services/api/pyproject.toml",
+      "sha256": "9a695b2b2ced8202bdee1b6f097be32a5f55fb13ba1728d1c1fc1ec8713b3eaf",
+      "delta": "053d4f2bc3a9ca23f8633caaf8ad539a00d8dedb403359a6e29516131df6a85f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/identity_support.py",
+      "sha256": "5501c127abbffb1dce0a7c4c48dac68fbbd0901f45243e6cfff5c8b7465b747e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/pact_support.py",
+      "sha256": "1279cf265a456ea098e9ebda116c02fe14c80878908c3fe511c7b850daa0ba72",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_events.py",
+      "sha256": "0e3abd1d1226cc476ee68f56843a8b1b94cc98d44418b8d1eac730bff6cb5eff",
+      "delta": "c0a123d5640ce92c162f9926856f4399d0e2e777a74ce9156b82b010096ea284"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_identity_commands.py",
+      "sha256": "070beac3475eedf8f0f20524170e15e1e78e62731ed8cabb2baafef136866286",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_pact_commands.py",
+      "sha256": "c4d24e20b5fff4fed84c0153c69d575a9feb7b0c58c1ec6a973e210949fdc3f2",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_rate_limit.py",
+      "sha256": "926bca073cfdb87f1a7c43b2cf1e87f0722361ac0c51cec15367557b5e27402f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/keys.py",
+      "sha256": "84e1e2b703f214e1d5dd74b883b3b1ef9073921b9803b01cab91871ff52fa1f5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_config.py",
+      "sha256": "ed09d33ebb6fd36023dc4e89b941fc9968c08bf948f506a2b66276f6a3b4235f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_dev_signin.py",
+      "sha256": "03e6335c035623407799563e964627ffc9c5a4ab80d05cc5005cc8fbe6d9eefb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_email_logging.py",
+      "sha256": "863d61e8a2b4fe6b3fa71b6c0b93229f064d5d6d377725a12a559f6c109a7242",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_ids.py",
+      "sha256": "8bd9ef90c68724e301ddf9cfcb931226bd0019aaee83b4d3da1bfdd553f79b65",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_jwt_tokens.py",
+      "sha256": "0dd1223e18745e55eadbd501a972d8cf1388886ae939957636348350f159b09a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_providers.py",
+      "sha256": "208143ce4f9b3123bc4757e4fb78f595f9deb74ecffcb2158f879de0c8854ac2",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_identity_events.py",
+      "sha256": "9c35a5c6ed3728f372aad0f510088a9ade355a227e0a18f96ee3ade959fc8763",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "536cd2d3fef38db205e2f61977aa12dea519bd8a293cb2b0f694f3a904d3713a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_identity_store.py",
+      "sha256": "8d7f02b909042b84442b5bcf8425c846fe098c8c9c20a0458bb7b77a727e7f3d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "d0d4eb84c7677523dac77a66ddc8210ee6bdb1e14e4290915a31d94775b58009",
+      "delta": "e4f2fd5ead6f016904d6640a6105fbfa621e398eb978df62bb4e321034d53033"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_events.py",
+      "sha256": "b22d14afd6484f14511436b9eedcc4f1de7fd27b340de7b8d29d4918e16719ec",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "7a3cea7bbee3786eeca712385efc2819a0a1755af9fe4fca2631ed91c0dd3563",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_store.py",
+      "sha256": "213e4531ce36ce05391bf55125d339db4f44b173c0c8c79d0cd0c44940da84b2",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "4465ac052d77541c0ff63e543b6a79be98754341e155f3bf62af7fcf003fc95b",
+      "delta": "b113cfe1eab7eaefed9af745b25071234d10dc501b485e0d5ab02212779a67c5"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "759b63339f42f7447da44411949f62801ea5e5796497f43b41e52897adc652c9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_auth_routes.py",
+      "sha256": "9bfac4928290c93395d6bb5d7ac88263b116a5d2c9348ab29cd04faacecd629b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_fields.py",
+      "sha256": "0e8d58741e0235c36c8a78d71c682ae5de52a4fdd688728af1a5e58047de36b6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_me_routes.py",
+      "sha256": "5175dd941f23859b5c5ae076f8660c325e094d955cac35cbbf7c65e84b5e010c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_pact_membership.py",
+      "sha256": "ee7f7af72cc47374de621525ea77cf9d6a49e0b6dd2e69e7422afc48f8df4e1b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_pact_routes.py",
+      "sha256": "5047b2cc933c725786a72f5600ca59df13b814c3ed19071a24442bdca221d009",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "e421a9154a8a7fa6af67892d9129baa99992d00ed575c4aa80f42852ced1af01",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_entrypoints.py",
+      "sha256": "6b8c512afa4e3d17c7e6edead6535ed7e4776d0b63a1fa01f84ce44351b2e339",
+      "delta": "0b5fafef407656dcd4c7fcfd3e03b9908ed819955549f225b74468e053d5468f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_openapi_auth.py",
+      "sha256": "c8a758063fcad7ed60867a76dcabbe9bfe30fd00acda181ce08e8a6bdfdaff42",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "90d74c7e5820ca0baf574e2bad3533c3d6f737bcc7badfeb6cd9c620b7cb310d",
+      "delta": "bd1058b013a0af72580c65edbcf4b8803c643695e5c59e481b8eb7fcf4d497af"
+    },
+    {
+      "status": "M",
+      "path": "services/api/uv.lock",
+      "sha256": "f4b813dbaace824174f5ef390aaf1ea9c23ba397ba0195de470c620d85f19d43",
+      "delta": "fd7b99ac0d913e56f23a6906d2938b8fa09d256cbf7d5b24788119ed0ef5b9d0"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp1-identity-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp1-identity-api-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp2-pact-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp1-identity-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp1-identity-api-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp2-pact-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp1-identity-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp1-identity-api-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp2-pact-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp1-identity-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp1-identity-api-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp2-pact-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp1-identity-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp1-identity-api-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp2-pact-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp2-pact-api-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

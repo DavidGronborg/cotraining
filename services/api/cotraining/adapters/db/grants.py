@@ -11,7 +11,9 @@ must never read, and a column-level REVOKE cannot narrow a table-level GRANT.
 ``ct_owner`` has no entry: it owns the tables. The identity tables (revision 0002, W3 decision 11):
 ``ct_api`` reads and inserts them, updates only the columns a command changes and deletes only
 devices; ``ct_readonly`` reads every column except token hashes, email addresses, push tokens and
-``auth_identities.subject`` (the address, for the email provider).
+``auth_identities.subject`` (the address, for the email provider). The pact tables (revision
+0003, W4): the same shape, no DELETE, and ``ct_readonly`` reads neither ``pacts.forfeit_text``
+nor ``invites.code_hash``.
 """
 
 from __future__ import annotations
@@ -104,6 +106,48 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
         ),
         READONLY: _readonly(
             "id", "user_id", "platform", "dual_capture", "os_version", "app_version", "last_seen_at"
+        ),
+    },
+    # The pact tables (revision 0003, W4 decision 12): no DELETE; ct_readonly never reads the
+    # forfeit text or the invite code hash.
+    "pacts": {
+        API: _api(
+            update={
+                "status",
+                "starts_on",
+                "ends_at",
+                "activated_at",
+                "pause_requested_by",
+                "paused_until",
+                "renewed_at",
+            }
+        ),
+        READONLY: _readonly(
+            "id",
+            "status",
+            "created_by",
+            "created_at",
+            "timezone",
+            "length_weeks",
+            "starts_on",
+            "ends_at",
+            "activated_at",
+            "pause_requested_by",
+            "paused_until",
+            "renewed_at",
+            "renewed_from",
+        ),
+    },
+    "pact_members": {
+        API: _api(update={"signed_at", "weekly_target", "left_at"}),
+        READONLY: _readonly(
+            "pact_id", "user_id", "joined_at", "signed_at", "weekly_target", "left_at"
+        ),
+    },
+    "invites": {
+        API: _api(update={"accepted_by", "accepted_at"}),
+        READONLY: _readonly(
+            "id", "pact_id", "issued_by", "issued_at", "expires_at", "accepted_by", "accepted_at"
         ),
     },
 }

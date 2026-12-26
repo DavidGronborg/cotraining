@@ -15,7 +15,11 @@ from cotraining.app.ports import (
     DeviceRecord,
     IdentityTaken,
     InvalidProviderToken,
+    InviteRecord,
     MagicLinkRecord,
+    PactMemberRecord,
+    PactMemberTaken,
+    PactRecord,
     RefreshTokenRecord,
     UserRecord,
     VerifiedIdentity,
@@ -189,18 +193,129 @@ class InMemoryIdentityStore:
         )
 
 
+@dataclass
+class PactTables:
+    """The in-memory pact rows."""
+
+    pacts: dict[uuid.UUID, PactRecord] = field(default_factory=dict)
+    members: dict[tuple[uuid.UUID, uuid.UUID], PactMemberRecord] = field(default_factory=dict)
+    invites: dict[uuid.UUID, InviteRecord] = field(default_factory=dict)
+
+
+class InMemoryPactStore:
+    """``PactStore`` over dicts, with the tables' uniqueness rules. Tests only."""
+
+    def __init__(self) -> None:
+        self.tables = PactTables()
+
+    def snapshot(self) -> PactTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: PactTables) -> None:
+        self.tables = saved
+
+    async def insert_pact(self, pact: PactRecord) -> None:
+        if pact.id in self.tables.pacts:
+            raise ConstraintViolation("pacts.id")
+        if pact.renewed_from is not None and any(
+            p.renewed_from == pact.renewed_from for p in self.tables.pacts.values()
+        ):
+            raise ConstraintViolation("pacts.renewed_from")
+        self.tables.pacts[pact.id] = pact
+
+    async def get_pact(self, pact_id: uuid.UUID) -> PactRecord | None:
+        return self.tables.pacts.get(pact_id)
+
+    async def lock_pact(self, pact_id: uuid.UUID) -> PactRecord | None:
+        return self.tables.pacts.get(pact_id)
+
+    async def update_pact(self, pact: PactRecord) -> None:
+        if pact.id not in self.tables.pacts:
+            raise ConstraintViolation("pacts.id")
+        self.tables.pacts[pact.id] = pact
+
+    async def insert_member(self, member: PactMemberRecord) -> None:
+        key = (member.pact_id, member.user_id)
+        if key in self.tables.members:
+            raise PactMemberTaken("pact_members (pact_id, user_id)")
+        if member.pact_id not in self.tables.pacts:
+            raise ConstraintViolation("pact_members.pact_id")
+        self.tables.members[key] = member
+
+    async def members(self, pact_id: uuid.UUID) -> Sequence[PactMemberRecord]:
+        rows = [m for m in self.tables.members.values() if m.pact_id == pact_id]
+        return sorted(rows, key=lambda m: (m.joined_at, m.user_id))
+
+    async def find_membership(
+        self, pact_id: uuid.UUID, user_id: uuid.UUID
+    ) -> PactMemberRecord | None:
+        row = self.tables.members.get((pact_id, user_id))
+        return None if row is None or row.left_at is not None else row
+
+    async def update_member(self, member: PactMemberRecord) -> None:
+        key = (member.pact_id, member.user_id)
+        if key not in self.tables.members:
+            raise ConstraintViolation("pact_members (pact_id, user_id)")
+        self.tables.members[key] = member
+
+    async def list_pacts_for(self, user_id: uuid.UUID) -> Sequence[PactRecord]:
+        ids = {
+            m.pact_id
+            for m in self.tables.members.values()
+            if m.user_id == user_id and m.left_at is None
+        }
+        return sorted((self.tables.pacts[i] for i in ids), key=lambda p: (p.created_at, p.id))
+
+    async def due_pacts(self, at: datetime) -> Sequence[PactRecord]:
+        due = [
+            p
+            for p in self.tables.pacts.values()
+            if (p.status == "paused" and p.paused_until is not None and p.paused_until <= at)
+            or (p.status == "active" and p.ends_at is not None and p.ends_at <= at)
+        ]
+        return sorted(due, key=lambda p: (p.created_at, p.id))
+
+    async def insert_invite(self, invite: InviteRecord) -> None:
+        if any(i.code_hash == invite.code_hash for i in self.tables.invites.values()):
+            raise ConstraintViolation("invites.code_hash")
+        self.tables.invites[invite.id] = invite
+
+    async def find_invite(self, code_hash: bytes) -> InviteRecord | None:
+        return next((i for i in self.tables.invites.values() if i.code_hash == code_hash), None)
+
+    async def mark_invite_accepted(
+        self, invite_id: uuid.UUID, user_id: uuid.UUID, at: datetime
+    ) -> bool:
+        row = self.tables.invites[invite_id]
+        if row.accepted_by is not None:
+            return False
+        self.tables.invites[invite_id] = replace(row, accepted_by=user_id, accepted_at=at)
+        return True
+
+
+class FakeLiveSessions:
+    """A ``LiveSessionProbe`` a test sets per pact."""
+
+    def __init__(self) -> None:
+        self.live: set[uuid.UUID] = set()
+
+    async def is_live(self, pact_id: uuid.UUID) -> bool:
+        return pact_id in self.live
+
+
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity`` is an in-memory store (shared when one is passed in) whose writes are undone
-    unless the unit of work commits. ``log``, when given, collects every committed event, so a
-    test can count events across the units of work of several commands.
+    ``identity`` and ``pacts`` are in-memory stores (shared when passed in) whose writes are
+    undone unless the unit of work commits. ``log``, when given, collects every committed event,
+    so a test can count events across the units of work of several commands.
     """
 
     def __init__(
         self,
         identity: InMemoryIdentityStore | None = None,
         log: list[NewEvent] | None = None,
+        pacts: InMemoryPactStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self.committed = False
@@ -209,16 +324,23 @@ class FakeUnitOfWork:
         self.exited = False
         self._next_seq = 1
         self._identity = identity if identity is not None else InMemoryIdentityStore()
+        self._pacts = pacts if pacts is not None else InMemoryPactStore()
         self._log = log
         self._saved: IdentityTables | None = None
+        self._saved_pacts: PactTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
         return self._identity
 
+    @property
+    def pacts(self) -> InMemoryPactStore:
+        return self._pacts
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
+        self._saved_pacts = self._pacts.snapshot()
         return self
 
     async def __aexit__(
@@ -240,6 +362,7 @@ class FakeUnitOfWork:
     async def commit(self) -> None:
         self.committed = True
         self._saved = None
+        self._saved_pacts = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
 
@@ -248,6 +371,9 @@ class FakeUnitOfWork:
         if self._saved is not None:
             self._identity.restore(self._saved)
             self._saved = None
+        if self._saved_pacts is not None:
+            self._pacts.restore(self._saved_pacts)
+            self._saved_pacts = None
 
 
 class SequentialIds:

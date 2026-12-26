@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from types import TracebackType
 from typing import TYPE_CHECKING, Protocol, Self
 from uuid import UUID
@@ -39,8 +39,8 @@ class UnitOfWork(Protocol):
 
     Leaving the ``async with`` block without ``commit`` rolls the transaction back. Events go
     through ``append``; projection writes go through the projection ports it exposes
-    (``identity``, W3 decision 1), over the same transaction, so a command's projection rows and
-    its one event commit or roll back together (AC-X2, W2 decision 11).
+    (``identity``, W3 decision 1; ``pacts``, W4), over the same transaction, so a command's
+    projection rows and its one event commit or roll back together (AC-X2, W2 decision 11).
     """
 
     async def __aenter__(self) -> Self: ...
@@ -59,6 +59,11 @@ class UnitOfWork(Protocol):
     @property
     def identity(self) -> IdentityStore:
         """The identity projection (users, identities, tokens, links, devices) in this unit."""
+        ...
+
+    @property
+    def pacts(self) -> PactStore:
+        """The pact projection (pacts, members, invites) in this unit (W4 decision 2)."""
         ...
 
     async def commit(self) -> None: ...
@@ -205,6 +210,113 @@ class IdentityStore(Protocol):
         ...
 
     async def list_devices(self, user_id: UUID) -> Sequence[DeviceRecord]: ...
+
+
+# --- Pact (W4, wp2-pact-api) ----------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class PactRecord:
+    """A ``pacts`` row. ``status`` is a ``cotraining.domain.pact.PactStatus`` value."""
+
+    id: UUID
+    status: str
+    created_by: UUID
+    created_at: datetime
+    timezone: str
+    length_weeks: int
+    forfeit_text: str | None
+    starts_on: date | None = None
+    ends_at: datetime | None = None
+    activated_at: datetime | None = None
+    pause_requested_by: UUID | None = None
+    paused_until: datetime | None = None
+    renewed_at: datetime | None = None
+    renewed_from: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PactMemberRecord:
+    """A ``pact_members`` row. A member who left keeps the row with ``left_at`` set."""
+
+    pact_id: UUID
+    user_id: UUID
+    joined_at: datetime
+    signed_at: datetime | None = None
+    weekly_target: int | None = None
+    left_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InviteRecord:
+    """An ``invites`` row. Only the SHA-256 of the code is ever stored."""
+
+    id: UUID
+    pact_id: UUID
+    code_hash: bytes
+    issued_by: UUID
+    issued_at: datetime
+    expires_at: datetime
+    accepted_by: UUID | None = None
+    accepted_at: datetime | None = None
+
+
+class PactMemberTaken(Exception):
+    """The user is already a member of the pact (the ``(pact_id, user_id)`` primary key)."""
+
+
+class PactStore(Protocol):
+    """The pact projection, written in the command's own transaction (W4 decision 2)."""
+
+    async def insert_pact(self, pact: PactRecord) -> None: ...
+
+    async def get_pact(self, pact_id: UUID) -> PactRecord | None: ...
+
+    async def lock_pact(self, pact_id: UUID) -> PactRecord | None:
+        """The pact, row-locked until the transaction ends (``SELECT ... FOR UPDATE``)."""
+        ...
+
+    async def update_pact(self, pact: PactRecord) -> None:
+        """Write the mutable columns of ``pact`` (status, dates, pause, renewal)."""
+        ...
+
+    async def insert_member(self, member: PactMemberRecord) -> None:
+        """Insert; ``PactMemberTaken`` when the user is already a member of the pact."""
+        ...
+
+    async def members(self, pact_id: UUID) -> Sequence[PactMemberRecord]:
+        """Every member row of the pact, those who left included, in ``joined_at`` order."""
+        ...
+
+    async def find_membership(self, pact_id: UUID, user_id: UUID) -> PactMemberRecord | None:
+        """The user's current membership: ``None`` when absent or when the user has left."""
+        ...
+
+    async def update_member(self, member: PactMemberRecord) -> None:
+        """Write ``signed_at``, ``weekly_target`` and ``left_at`` of the member row."""
+        ...
+
+    async def list_pacts_for(self, user_id: UUID) -> Sequence[PactRecord]:
+        """The pacts the user is a current member of, oldest first."""
+        ...
+
+    async def due_pacts(self, at: datetime) -> Sequence[PactRecord]:
+        """Paused pacts whose pause has run out and active pacts past ``ends_at``, at ``at``."""
+        ...
+
+    async def insert_invite(self, invite: InviteRecord) -> None: ...
+
+    async def find_invite(self, code_hash: bytes) -> InviteRecord | None: ...
+
+    async def mark_invite_accepted(self, invite_id: UUID, user_id: UUID, at: datetime) -> bool:
+        """Mark the invite accepted; true only when it was unaccepted (race-safe single use)."""
+        ...
+
+
+class LiveSessionProbe(Protocol):
+    """Whether a pact has a live session now (AC-2.4). Sessions arrive in W6 and W8."""
+
+    async def is_live(self, pact_id: UUID) -> bool: ...
 
 
 class ProviderTokenVerifier(Protocol):

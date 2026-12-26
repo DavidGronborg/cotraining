@@ -1,9 +1,11 @@
 """The HTTP surface: FastAPI app and routers (ARCHITECTURE 2.2).
 
 ``GET /health`` is unversioned and reads no database and no storage. Product routes live under
-``/v1``: ``/v1/auth/*`` (public, sign-in) and ``/v1/me`` (bearer token). ``create_app`` takes the
-container provider, so tests wire fakes; the module-level ``app`` builds the production graph
-lazily (``cotraining.composition.LazyContainer``), so importing it needs no configuration.
+``/v1``: ``/v1/auth/*`` (public, sign-in), ``/v1/me`` and ``/v1/pacts`` (bearer token), and
+``/v1/invites`` (the preview is public, the code is its credential; accepting needs a token).
+``create_app`` takes the container provider, so tests wire fakes; the module-level ``app``
+builds the production graph lazily (``cotraining.composition.LazyContainer``), so importing it
+needs no configuration.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from cotraining.composition import Container, LazyContainer
-from cotraining.http import auth, me
+from cotraining.http import auth, invites, me, pacts
 
 TITLE = "CoTraining API"
 VERSION = "0.0.0"
@@ -46,6 +48,8 @@ def create_app(container_provider: Callable[[], Container]) -> FastAPI:
     )
     application.include_router(auth.router)
     application.include_router(me.router)
+    application.include_router(pacts.router)
+    application.include_router(invites.router)
     return application
 
 

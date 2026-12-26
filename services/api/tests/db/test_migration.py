@@ -1,7 +1,7 @@
 """Revision 0001 creates domain_events, its trigger and the ct_* roles, and reverses cleanly.
 
-The head is revision 0002 (the identity tables, ``tests/db/test_identity_migration.py``); the round
-trip below runs both.
+The head is revision 0003 (the pact tables, ``tests/db/test_pact_migration.py``; 0002 is the
+identity tables, ``tests/db/test_identity_migration.py``); the round trip below runs all three.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ EXPECTED_COLUMNS = {
     ("occurred_at", "timestamp with time zone", "NO"),
 }
 IDENTITY_TABLES = ("users", "auth_identities", "refresh_tokens", "magic_links", "devices")
+PACT_TABLES = ("pacts", "pact_members", "invites")
 TRIGGERS = {"domain_events_append_only_row", "domain_events_append_only_truncate"}
 
 
@@ -111,8 +112,8 @@ async def test_downgrade_then_upgrade_round_trips(fresh_db: TestDb) -> None:
 
     await asyncio.to_thread(upgrade, fresh_db.name)
     assert await _table_exists(fresh_db)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0002"
-    for table in IDENTITY_TABLES:
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0003"
+    for table in (*IDENTITY_TABLES, *PACT_TABLES):
         exists = await _scalar(fresh_db, f"SELECT to_regclass('public.{table}') IS NOT NULL")
         assert exists is True, table
 

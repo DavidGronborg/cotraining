@@ -201,6 +201,56 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "InvitePreviewResponse": {
+        "description": "Exactly the three things the invite page shows (AC-2.2).",
+        "properties": {
+          "inviter_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inviter Display Name"
+          },
+          "reliability": {
+            "title": "Reliability",
+            "type": "integer"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProposedTermsResponse"
+          }
+        },
+        "required": [
+          "inviter_display_name",
+          "reliability",
+          "terms"
+        ],
+        "title": "InvitePreviewResponse",
+        "type": "object"
+      },
+      "InviteResponse": {
+        "description": "The code, shown once; the invite page is ``/i/{code}`` (W5).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "expires_at"
+        ],
+        "title": "InviteResponse",
+        "type": "object"
+      },
       "LogoutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -392,6 +442,298 @@
           "devices"
         ],
         "title": "MeResponse",
+        "type": "object"
+      },
+      "MemberResponse": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "left_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left At"
+          },
+          "signed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed At"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "weekly_target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Target"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "joined_at",
+          "signed_at",
+          "weekly_target",
+          "left_at"
+        ],
+        "title": "MemberResponse",
+        "type": "object"
+      },
+      "PactCreate": {
+        "additionalProperties": false,
+        "description": "The proposed terms. Each member sets their own weekly target when signing.",
+        "properties": {
+          "forfeit_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Text"
+          },
+          "length_weeks": {
+            "default": 4,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Length Weeks",
+            "type": "integer"
+          }
+        },
+        "title": "PactCreate",
+        "type": "object"
+      },
+      "PactResponse": {
+        "properties": {
+          "activated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "forfeit_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Text"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "length_weeks": {
+            "title": "Length Weeks",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "pause_requested_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Requested By"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "renewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renewed At"
+          },
+          "renewed_from": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renewed From"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_by",
+          "created_at",
+          "timezone",
+          "length_weeks",
+          "forfeit_text",
+          "starts_on",
+          "ends_at",
+          "activated_at",
+          "pause_requested_by",
+          "paused_until",
+          "renewed_at",
+          "renewed_from",
+          "members"
+        ],
+        "title": "PactResponse",
+        "type": "object"
+      },
+      "PactSign": {
+        "additionalProperties": false,
+        "description": "Accept the terms with this member's weekly target (AC-2.3).",
+        "properties": {
+          "weekly_target": {
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Weekly Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekly_target"
+        ],
+        "title": "PactSign",
+        "type": "object"
+      },
+      "ProposedTermsResponse": {
+        "properties": {
+          "forfeit_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Text"
+          },
+          "length_weeks": {
+            "title": "Length Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "length_weeks",
+          "forfeit_text"
+        ],
+        "title": "ProposedTermsResponse",
         "type": "object"
       },
       "ProviderSignIn": {
@@ -861,6 +1203,119 @@
         ]
       }
     },
+    "/v1/invites/{code}": {
+      "get": {
+        "description": "Who invites, their reliability and the proposed terms. No token: the code is the key.",
+        "operationId": "previewInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "no open invite with this code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "too many previews"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "summary": "Preview Invite",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/v1/invites/{code}/accept": {
+      "post": {
+        "description": "Join the pact as its second member; the code is used up. Signing is the next step.",
+        "operationId": "acceptInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no open invite with this code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Accept Invite",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "description": "The signed-in user's profile and devices.",
@@ -1046,6 +1501,585 @@
         "summary": "Remove Device",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/v1/pacts": {
+      "get": {
+        "description": "The pacts the caller is a current member of.",
+        "operationId": "listPacts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PactResponse"
+                  },
+                  "title": "Response Listpacts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Pacts",
+        "tags": [
+          "pacts"
+        ]
+      },
+      "post": {
+        "description": "Propose a pact; the caller is its first member and invites the partner next.",
+        "operationId": "createPact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PactCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "409": {
+            "description": "terms refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Pact",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}": {
+      "get": {
+        "description": "One pact and its members.",
+        "operationId": "getPact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Pact",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/invites": {
+      "post": {
+        "description": "A single-use invite code for the partner, valid ``invite_days``.",
+        "operationId": "issueInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Issue Invite",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/leave": {
+      "post": {
+        "description": "Leave at once: no consent and no reason (THREAT-MODEL T3). The pact ends.",
+        "operationId": "leavePact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Leave Pact",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/pause": {
+      "post": {
+        "description": "Ask the partner for a pause of up to ``pause_max_days``. No reason is asked (AC-2.4).",
+        "operationId": "requestPause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Request Pause",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/pause/respond": {
+      "post": {
+        "description": "The partner consents to the requested pause (AC-2.4).",
+        "operationId": "consentPause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Consent Pause",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/pause/resume": {
+      "post": {
+        "description": "End a pause early.",
+        "operationId": "resumePact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Resume Pact",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/renew": {
+      "post": {
+        "description": "Renew a completed pact: a new pending pact with the same members and terms (AC-2.5).",
+        "operationId": "renewPact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Renew Pact",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/sign": {
+      "post": {
+        "description": "Accept the terms; the pact becomes active when both members have signed (AC-2.3).",
+        "operationId": "signPact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PactSign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sign Pact",
+        "tags": [
+          "pacts"
         ]
       }
     }

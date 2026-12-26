@@ -3,7 +3,7 @@
 Two checks run over every operation in the schema: it declares the ``bearerAuth`` security
 requirement, and it really answers 401 with no token and with a garbage one. A route that declares
 security but forgets the dependency, or the reverse, fails. The public list cannot rot: every
-entry must exist in the schema, except one marked future, which must not exist yet (WP2 moves it).
+entry must exist in the schema.
 The last test is the in-suite negative control: an extra unauthenticated route is reported.
 """
 
@@ -23,8 +23,6 @@ from cotraining.http.deps import BEARER_SCHEME
 from tests.app.identity_support import World
 from tests.http.conftest import app_for
 
-FUTURE = "future: WP2"
-
 PUBLIC: dict[tuple[str, str], str] = {
     ("GET", "/health"): "liveness, unversioned (W0)",
     ("POST", "/v1/auth/apple"): "sign-in: Apple ID token (AC-1.1)",
@@ -34,7 +32,7 @@ PUBLIC: dict[tuple[str, str], str] = {
     ("POST", "/v1/auth/refresh"): "the refresh token is the credential (AC-1.4)",
     ("POST", "/v1/auth/logout"): "the refresh token is the credential (AC-1.4)",
     ("POST", "/v1/auth/dev"): "D8 dev sign-in, 404 unless every guard holds",
-    ("GET", "/v1/invites/{code}"): FUTURE,
+    ("GET", "/v1/invites/{code}"): "invite preview: the code is the credential (AC-2.2, AC-X8)",
 }
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 
@@ -122,11 +120,8 @@ def test_module_app_refuses_without_a_token_even_unconfigured(
 
 def test_public_list_does_not_rot() -> None:
     present = {(m, p) for m, p, _ in operations(module_app)}
-    for entry, reason in PUBLIC.items():
-        if reason == FUTURE:
-            assert entry not in present, f"{entry} exists now: drop its future mark"
-        else:
-            assert entry in present, f"{entry} is public but no longer exists"
+    for entry in PUBLIC:
+        assert entry in present, f"{entry} is public but no longer exists"
 
 
 def test_module_app_and_test_app_share_the_schema(fake_app: FastAPI) -> None:

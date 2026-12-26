@@ -3,6 +3,11 @@
 ``current_user`` answers 401 to a missing or malformed ``Authorization`` header before the
 container is built, so an unconfigured service still answers 401, never 503, to an
 unauthenticated request. Every non-public router depends on it.
+
+``require_member`` is the one membership check of every ``/v1/pacts/{pact_id}`` route (AC-X7,
+E2-6): it runs after ``current_user`` and before the body is validated, and answers 404 with one
+body whether the pact is missing or the caller is not (or no longer) a member, so a pact's
+existence is never revealed. ``tests/http/test_pact_membership.py`` enumerates the routes.
 """
 
 from __future__ import annotations
@@ -53,3 +58,15 @@ def current_user(
 
 ContainerDep = Annotated[Container, Depends(get_container)]
 CurrentUser = Annotated[UUID, Depends(current_user)]
+
+NOT_FOUND = "not found"
+
+
+async def require_member(pact_id: UUID, user_id: CurrentUser, container: ContainerDep) -> UUID:
+    """The ``{pact_id}`` of a pact the caller is a current member of; 404 otherwise (AC-X7)."""
+    if not await container.pacts.is_member(user_id, pact_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    return pact_id
+
+
+PactMember = Annotated[UUID, Depends(require_member)]

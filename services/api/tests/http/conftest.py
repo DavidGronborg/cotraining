@@ -1,4 +1,4 @@
-"""An app on the fakes: the identity service of ``tests.app.identity_support``, no database."""
+"""An app on the fakes: the identity and pact services of ``tests.app``, no database."""
 
 from __future__ import annotations
 
@@ -9,9 +9,24 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.composition import Container
 from cotraining.http import create_app
 from tests.app.identity_support import World
+
+
+def _pacts(world: World) -> PactService:
+    """The world's pact service; a plain identity ``World`` gets one on its own fakes."""
+    found = getattr(world, "pacts", None)
+    if isinstance(found, PactService):
+        return found
+    return PactService(
+        uow_factory=world.uow,
+        clock=world.clock,
+        ids=world.ids,
+        settings=world.settings,
+        live_sessions=NoLiveSession(),
+    )
 
 
 def container_for(world: World, *, google: bool = True) -> Container:
@@ -20,6 +35,7 @@ def container_for(world: World, *, google: bool = True) -> Container:
         identity=world.service,
         access_tokens=world.access,
         provider_configured=lambda provider: provider in configured,
+        pacts=_pacts(world),
     )
 
 

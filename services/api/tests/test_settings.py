@@ -88,6 +88,14 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "device_field_max_chars": (int, 200),
     "dev_signin_failures_per_window": (int, 5),
     "credential_field_max_chars": (int, 8192),
+    # Pact (W4, wp2-pact-api)
+    "pact_members": (int, 2),
+    "pact_length_weeks_default": (int, 4),
+    "pact_length_weeks_range": (IntRange, IntRange(min=1, max=12)),
+    "invite_days": (int, 14),
+    "forfeit_text_max_chars": (int, 200),
+    "invite_requests_per_client": (int, 10),
+    "invite_request_window_minutes": (int, 60),
 }
 
 
@@ -95,8 +103,8 @@ def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
     assert (
-        len(names) == 67
-    )  # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds
+        len(names) == 74
+    )  # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

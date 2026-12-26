@@ -2,7 +2,8 @@
 
 Runs as ``ct_api`` or ``ct_jobs``, which hold ``INSERT`` on the five content columns and
 ``SELECT (seq)`` on ``domain_events`` and nothing else there (``cotraining.adapters.db.grants``).
-Projection writes go through ``identity`` on the same connection, so they share the transaction.
+Projection writes go through ``identity`` and ``pacts`` on the same connection, so they share
+the transaction.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncTransaction
 
 from cotraining.adapters.db.identity import SqlIdentityStore
+from cotraining.adapters.db.pacts import SqlPactStore
 from cotraining.app.events import NewEvent
 
 _INSERT_EVENT = text(
@@ -48,6 +50,11 @@ class SqlUnitOfWork:
     def identity(self) -> SqlIdentityStore:
         """The identity projection over this transaction's connection (W3 decision 1)."""
         return SqlIdentityStore(self.connection)
+
+    @property
+    def pacts(self) -> SqlPactStore:
+        """The pact projection over this transaction's connection (W4 decision 2)."""
+        return SqlPactStore(self.connection)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()
