@@ -370,3 +370,41 @@ describe('profile and sign-out', () => {
     expect(s.getState().status).toBe('signed-out');
   });
 });
+
+describe('authed: the one bearer path for feature calls (W5 decision 1)', () => {
+  it('runs the call with the stored access token', async () => {
+    const { deps } = fakeDeps(live('1'));
+    const s = createSessionStore(deps);
+    const call = jest.fn(async (bearer: string) => bearer);
+    await expect(s.getState().authed(call)).resolves.toBe(opaque('access-1'));
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(deps.api.refreshTokens).not.toHaveBeenCalled();
+  });
+
+  it('refreshes once on a 401 and retries with the new token', async () => {
+    const { deps } = fakeDeps(live('1'));
+    deps.api.refreshTokens.mockResolvedValue(pair('2'));
+    const s = createSessionStore(deps);
+    const call = jest.fn(async (bearer: string) => {
+      if (bearer === opaque('access-1')) throw unauthorized();
+      return bearer;
+    });
+    await expect(s.getState().authed(call)).resolves.toBe(opaque('access-2'));
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(deps.api.refreshTokens).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second 401 signs out with the expired notice and throws', async () => {
+    const { deps, stored } = fakeDeps(live('1'));
+    deps.api.refreshTokens.mockResolvedValue(pair('2'));
+    const s = createSessionStore(deps);
+    s.setState({ status: 'signed-in' });
+    const call = jest.fn(async () => {
+      throw unauthorized();
+    });
+    await expect(s.getState().authed(call)).rejects.toMatchObject({ kind: 'unauthorized' });
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(s.getState()).toMatchObject({ status: 'signed-out', notice: 'auth.error.expired' });
+    expect(stored()).toBeNull();
+  });
+});

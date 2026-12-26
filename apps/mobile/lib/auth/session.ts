@@ -71,6 +71,11 @@ export type SessionState = {
   updateProfile: (patch: MePatch) => Promise<Outcome>;
   signOut: () => Promise<void>;
   clearNotice: () => void;
+  /**
+   * Run a bearer call with the current access token: one refresh and one retry on a 401, and a refresh the
+   * API refuses ends the session. The only way a feature makes a signed-in call (W5 decision 1).
+   */
+  authed: <T>(call: (bearer: string) => Promise<T>) => Promise<T>;
 };
 
 /** Refresh this long before the access token's stated expiry, so a call never leaves with a dying token. */
@@ -317,6 +322,8 @@ export function createSessionStore(deps: SessionDeps = defaultDeps) {
       },
 
       clearNotice: () => set({ notice: null }),
+
+      authed,
     };
   });
 }

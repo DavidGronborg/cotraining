@@ -9,6 +9,10 @@
 //   COTRAINING_APPLE_SIGNIN    exactly `on` adds Sign in with Apple and its entitlement (extra.appleSignIn).
 //                              Otherwise the entitlement is stripped, so the build works without the capability.
 //   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID  the public Google iOS client id (extra.googleIosClientId). No default.
+//   COTRAINING_LINK_DOMAIN     the bare host name that serves the invite universal link `https://<host>/i/{code}`
+//                              (ios.associatedDomains `applinks:<host>` and extra.linkDomain). No default: unset,
+//                              invites use the `cotraining://i/{code}` scheme only. A malformed value throws in
+//                              an EAS build and is ignored outside one.
 //
 // When either profile variable is set this is an EAS build and the config is strict: a missing or
 // malformed id throws, so no build is ever signed with a placeholder. Outside a build (tests,
@@ -26,6 +30,8 @@ type Env = Record<string, string | undefined>;
 
 const APPLE_SIGNIN_ENTITLEMENT = 'com.apple.developer.applesignin';
 const GOOGLE_IOS_CLIENT_ID_PATTERN = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+// A bare host name: labels of letters, digits and hyphens joined by dots; no scheme, path, port or wildcard.
+const LINK_DOMAIN_PATTERN = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
 // The entitlements without Sign in with Apple. Expo's prebuild applies expo-apple-authentication's plugin
 // whenever the package is installed, whether or not it is listed in `plugins`, and that plugin writes the
@@ -82,6 +88,8 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
   const devSignIn = value(env, 'EXPO_PUBLIC_DEV_SIGNIN') === 'on';
   const appleSignIn = value(env, 'COTRAINING_APPLE_SIGNIN') === 'on';
   const googleIosClientId = value(env, 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
+  const linkDomainSet = value(env, 'COTRAINING_LINK_DOMAIN');
+  const linkDomain = linkDomainSet !== undefined && LINK_DOMAIN_PATTERN.test(linkDomainSet) ? linkDomainSet : undefined;
 
   if (strict) {
     if (bundleId === undefined) {
@@ -102,6 +110,9 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
     }
     if (googleIosClientId !== undefined && !GOOGLE_IOS_CLIENT_ID_PATTERN.test(googleIosClientId)) {
       refuse(`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "${googleIosClientId}" is not a Google iOS client id.`);
+    }
+    if (linkDomainSet !== undefined && linkDomain === undefined) {
+      refuse(`COTRAINING_LINK_DOMAIN "${linkDomainSet}" is not a bare host name (no scheme, path or port).`);
     }
   }
 
@@ -124,6 +135,7 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       bundleIdentifier: bundleId ?? PLACEHOLDER_BUNDLE_ID,
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
+      ...(linkDomain !== undefined ? { associatedDomains: [`applinks:${linkDomain}`] } : {}),
     },
     plugins: [
       'expo-router',
@@ -137,6 +149,7 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       devSignIn,
       appleSignIn,
       ...(googleIosClientId !== undefined ? { googleIosClientId } : {}),
+      ...(linkDomain !== undefined ? { linkDomain } : {}),
       ...(projectId !== undefined ? { eas: { projectId } } : {}),
     },
   };

@@ -250,3 +250,42 @@ describe('Google sign-in (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID)', () => {
     expect(cfg.extra?.googleIosClientId).toBe(GOOGLE);
   });
 });
+
+describe('the invite universal link (COTRAINING_LINK_DOMAIN, W5)', () => {
+  // A synthetic host only; the real domain and its association file are David's.
+  const DOMAIN = 'links.synthetic.test';
+  const ids = { COTRAINING_IOS_BUNDLE_ID: BUNDLE, COTRAINING_EAS_PROJECT_ID: PROJECT };
+
+  it('is unset by default: no associated domain, no link domain, the scheme alone', () => {
+    const cfg = buildConfig({}, base);
+    expect(cfg.ios?.associatedDomains).toBeUndefined();
+    expect(cfg.extra?.linkDomain).toBeUndefined();
+    expect(cfg.scheme).toBe('cotraining');
+  });
+
+  it('adds the applinks domain and extra.linkDomain when set', () => {
+    const cfg = buildConfig({ COTRAINING_LINK_DOMAIN: DOMAIN }, base);
+    expect(cfg.ios?.associatedDomains).toEqual([`applinks:${DOMAIN}`]);
+    expect(cfg.extra?.linkDomain).toBe(DOMAIN);
+  });
+
+  it.each(['https://links.synthetic.test', 'links.synthetic.test/i', 'links.synthetic.test:443', '*.synthetic.test', 'localhost'])(
+    'ignores the malformed %j outside an EAS build',
+    (domain) => {
+      const cfg = buildConfig({ COTRAINING_LINK_DOMAIN: domain }, base);
+      expect(cfg.ios?.associatedDomains).toBeUndefined();
+      expect(cfg.extra?.linkDomain).toBeUndefined();
+    },
+  );
+
+  it('refuses a malformed value in an EAS build, naming the variable', () => {
+    expect(() =>
+      buildConfig({ ...ids, COTRAINING_BUILD_PROFILE: 'development', COTRAINING_LINK_DOMAIN: 'https://x.synthetic.test' }, base),
+    ).toThrow(/COTRAINING_LINK_DOMAIN/);
+  });
+
+  it('accepts a bare host name in an EAS build', () => {
+    const cfg = buildConfig({ ...ids, COTRAINING_BUILD_PROFILE: 'development', COTRAINING_LINK_DOMAIN: DOMAIN }, base);
+    expect(cfg.ios?.associatedDomains).toEqual([`applinks:${DOMAIN}`]);
+  });
+});

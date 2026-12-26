@@ -1,0 +1,241 @@
+// The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
+// signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
+// layout's guard is reduced to `signedIn`). Also: an invite link opens its preview signed in, and after sign-in
+// when it arrived signed out; sign-out forgets the pacts cache and a held code.
+import { userEvent } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+
+import RootLayout from '../../app/_layout';
+import HomeRoute from '../../app/index';
+import InviteCodeRoute from '../../app/invite/[code]';
+import InviteRoute from '../../app/invite/index';
+import PactTermsRoute from '../../app/pact/terms';
+import ProfileRoute from '../../app/profile';
+import AgeRoute from '../../app/welcome/age';
+import DevRoute from '../../app/welcome/dev';
+import WelcomeRoute from '../../app/welcome/index';
+import * as api from '../../lib/api/pact';
+import { useSession } from '../../lib/auth/session';
+import { da } from '../../lib/i18n/da';
+import { usePendingInvite } from '../../lib/pact/pending-invite';
+import { queryClient } from '../../lib/query-client';
+import { invitePreview, me, opaque, pact, twoMembers } from '../../lib/testing/fixtures';
+import { PACTS_KEY } from './queries';
+
+jest.setTimeout(60_000);
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { expoConfig: { extra: { apiBaseUrl: 'http://api.synthetic.test', devSignIn: false } } },
+}));
+jest.mock('../../lib/auth/token-store', () => ({
+  loadTokens: jest.fn(async () => null),
+  saveTokens: jest.fn(async () => {}),
+  clearTokens: jest.fn(async () => {}),
+}));
+jest.mock('../../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
+jest.mock('../../lib/api/health', () => ({ getHealth: jest.fn(() => new Promise(() => {})) }));
+jest.mock('../../lib/auth/providers/apple', () => ({
+  appleAvailability: jest.fn(async () => 'not-configured'),
+  signInWithApple: jest.fn(),
+}));
+jest.mock('../../lib/api/pact', () => ({
+  ...jest.requireActual('../../lib/api/pact'),
+  listPacts: jest.fn(),
+  createPact: jest.fn(),
+  issueInvite: jest.fn(),
+  signPact: jest.fn(),
+  previewInvite: jest.fn(),
+  acceptInvite: jest.fn(),
+}));
+
+const mocked = api as jest.Mocked<typeof api>;
+
+const routes = {
+  _layout: RootLayout,
+  index: HomeRoute,
+  profile: ProfileRoute,
+  'invite/index': InviteRoute,
+  'invite/[code]': InviteCodeRoute,
+  'pact/terms': PactTermsRoute,
+  'welcome/index': WelcomeRoute,
+  'welcome/age': AgeRoute,
+  'welcome/dev': DevRoute,
+};
+
+const real = { bootstrap: useSession.getState().bootstrap, authed: useSession.getState().authed };
+const code = opaque('invite');
+
+function signIn() {
+  useSession.setState({
+    status: 'signed-in',
+    me: me(),
+    notice: null,
+    pending: null,
+    bootstrap: async () => {},
+    authed: async (call) => call(opaque('access')),
+  });
+}
+
+function signedOut() {
+  useSession.setState({
+    status: 'signed-out',
+    me: null,
+    notice: null,
+    pending: null,
+    bootstrap: async () => {},
+    authed: async (call) => call(opaque('access')),
+  });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  queryClient.clear();
+  usePendingInvite.getState().clear();
+  mocked.listPacts.mockResolvedValue([]);
+  mocked.previewInvite.mockResolvedValue(invitePreview());
+});
+
+afterEach(() => {
+  queryClient.clear();
+  usePendingInvite.getState().clear();
+  useSession.setState({ status: 'loading', me: null, notice: null, pending: null, ...real });
+});
+
+describe('signed in with no pact (AC-8.5)', () => {
+  it('/ shows only the invite path', async () => {
+    signIn();
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(screen.queryByTestId('cast')).toBeNull();
+  });
+
+  it('/pact/terms does not exist: it lands on the invite path, never the terms', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/pact/terms' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/pact/terms');
+    expect(screen.queryByText(da.pactTerms.title)).toBeNull();
+    expect(screen.queryByText(da.pactTerms.consent)).toBeNull();
+  });
+
+  // The guard's own case: the terms screen would also send a user with no pact back to Today once the list
+  // has answered, so only a list that has not answered yet shows whether the route exists at all.
+  it('/pact/terms does not exist while the pacts list is still loading', async () => {
+    signIn();
+    mocked.listPacts.mockReturnValue(new Promise(() => {}));
+    const r = await renderRouter(routes, { initialUrl: '/pact/terms' });
+    await waitFor(() => expect(screen.getByLabelText(da.loading)).toBeTruthy());
+    expect(r.getPathname()).toBe('/');
+    expect(screen.queryByText(da.pactTerms.title)).toBeNull();
+  });
+
+  it('stays out of the terms after the pacts list answers no pact', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(mocked.listPacts).toHaveBeenCalled());
+    await act(async () => {
+      router.push('/pact/terms');
+    });
+    expect(r.getPathname()).not.toBe('/pact/terms');
+    expect(screen.queryByText(da.pactTerms.consent)).toBeNull();
+  });
+
+  it('the invite routes are reachable', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/invite' });
+    await waitFor(() => expect(screen.getByRole('button', { name: da.invite.create })).toBeTruthy());
+    expect(r.getPathname()).toBe('/invite');
+    await act(async () => {
+      router.push(`/invite/${code}`);
+    });
+    await waitFor(() => expect(screen.getByText('user-synthetic-b')).toBeTruthy());
+    expect(r.getPathname()).toBe(`/invite/${code}`);
+  });
+});
+
+describe('signed in with a pact', () => {
+  it('/pact/terms renders the terms', async () => {
+    signIn();
+    const p = pact({ members: twoMembers() });
+    mocked.listPacts.mockResolvedValue([p]);
+    queryClient.setQueryData(PACTS_KEY, [p]);
+    const r = await renderRouter(routes, { initialUrl: '/pact/terms' });
+    await waitFor(() => expect(screen.getByText(da.pactTerms.consent)).toBeTruthy());
+    expect(r.getPathname()).toBe('/pact/terms');
+  });
+
+  it("Today's Sign the terms key opens the terms once the list has loaded", async () => {
+    signIn();
+    mocked.listPacts.mockResolvedValue([pact({ members: twoMembers() })]);
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await userEvent.setup().press(await screen.findByRole('button', { name: da.today.sign }));
+    await waitFor(() => expect(screen.getByText(da.pactTerms.consent)).toBeTruthy());
+    expect(r.getPathname()).toBe('/pact/terms');
+  });
+
+  it('accepting an invite opens the terms', async () => {
+    signIn();
+    const joined = pact({ members: twoMembers() });
+    mocked.acceptInvite.mockResolvedValue(joined);
+    const r = await renderRouter(routes, { initialUrl: `/invite/${code}` });
+    mocked.listPacts.mockResolvedValue([joined]);
+    await userEvent.setup().press(await screen.findByRole('button', { name: da.invite.preview.accept }));
+    await waitFor(() => expect(screen.getByText(da.pactTerms.consent)).toBeTruthy());
+    expect(r.getPathname()).toBe('/pact/terms');
+  });
+});
+
+describe('invite deep links', () => {
+  it('signed out, a held code meets the welcome screen, then opens its preview right after sign-in', async () => {
+    signedOut();
+    usePendingInvite.getState().hold(code);
+    const r = await renderRouter(routes, { initialUrl: `/invite/${code}` });
+    await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
+    expect(r.getPathname()).not.toBe(`/invite/${code}`);
+    expect(usePendingInvite.getState().code).toBe(code);
+    await act(async () => {
+      signIn();
+    });
+    await waitFor(() => expect(screen.getByText('user-synthetic-b')).toBeTruthy());
+    expect(r.getPathname()).toBe(`/invite/${code}`);
+    expect(usePendingInvite.getState().code).toBeNull();
+  });
+
+  it('signed in, a held code opens its preview at once', async () => {
+    signIn();
+    usePendingInvite.getState().hold(code);
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(screen.getByText('user-synthetic-b')).toBeTruthy());
+    expect(r.getPathname()).toBe(`/invite/${code}`);
+    expect(mocked.previewInvite).toHaveBeenCalledWith('http://api.synthetic.test', code);
+  });
+});
+
+describe('sign-out', () => {
+  it('forgets the pacts cache and a held code', async () => {
+    signIn();
+    mocked.listPacts.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    await renderRouter(routes, { initialUrl: '/' });
+    await waitFor(() => expect(screen.getByTestId('cast')).toBeTruthy());
+    expect(queryClient.getQueryData(PACTS_KEY)).toBeDefined();
+    await act(async () => {
+      usePendingInvite.getState().hold(code);
+      signedOut();
+    });
+    await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
+    expect(queryClient.getQueryData(PACTS_KEY)).toBeUndefined();
+    expect(usePendingInvite.getState().code).toBeNull();
+  });
+
+  it('a code held while signed out survives until sign-in', async () => {
+    signedOut();
+    await renderRouter(routes, { initialUrl: '/welcome' });
+    await act(async () => {
+      usePendingInvite.getState().hold(code);
+    });
+    await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
+    expect(usePendingInvite.getState().code).toBe(code);
+  });
+});

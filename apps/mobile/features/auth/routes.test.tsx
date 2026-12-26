@@ -4,12 +4,16 @@ import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import RootLayout from '../../app/_layout';
 import HomeRoute from '../../app/index';
+import InviteCodeRoute from '../../app/invite/[code]';
+import InviteRoute from '../../app/invite/index';
+import PactTermsRoute from '../../app/pact/terms';
 import ProfileRoute from '../../app/profile';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
 import WelcomeRoute from '../../app/welcome/index';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
+import { queryClient } from '../../lib/query-client';
 import { me, opaque } from '../../lib/testing/fixtures';
 
 const mockConstants: { expoConfig: { extra: Record<string, unknown> } } = { expoConfig: { extra: {} } };
@@ -31,6 +35,8 @@ jest.mock('../../lib/auth/token-store', () => ({
 }));
 jest.mock('../../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
 jest.mock('../../lib/api/health', () => ({ getHealth: jest.fn(() => new Promise(() => {})) }));
+// `/` is Today since W5: the synthetic signed-in user has no pact, so Today shows the invite path.
+jest.mock('../../lib/api/pact', () => ({ ...jest.requireActual('../../lib/api/pact'), listPacts: jest.fn(async () => []) }));
 jest.mock('../../lib/auth/providers/apple', () => ({
   appleAvailability: jest.fn(async () => 'not-configured'),
   signInWithApple: jest.fn(),
@@ -40,6 +46,9 @@ const routes = {
   _layout: RootLayout,
   index: HomeRoute,
   profile: ProfileRoute,
+  'invite/index': InviteRoute,
+  'invite/[code]': InviteCodeRoute,
+  'pact/terms': PactTermsRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
   'welcome/dev': DevRoute,
@@ -53,6 +62,7 @@ function setFlag(devSignIn: unknown) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  queryClient.clear();
   mockTokens.current = null;
   useSession.setState({ status: 'loading', me: null, notice: null, pending: null, bootstrap: realBootstrap });
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -99,7 +109,8 @@ describe('the session guards', () => {
     mockTokens.current = { access: opaque('access-1'), refresh: opaque('refresh-1'), expiresAt: Date.now() + 600_000 };
     await renderRouter(routes, { initialUrl: '/' });
     await waitFor(() => expect(screen.getByText(da.account.profile)).toBeTruthy());
-    expect(screen.getByText(da.home.title)).toBeTruthy();
+    // Today loads the pacts list before its heading shows.
+    expect(await screen.findByText(da.today.none.title)).toBeTruthy();
     expect(screen.queryByText(da.auth.welcome.title)).toBeNull();
   });
 
@@ -107,7 +118,7 @@ describe('the session guards', () => {
     setFlag(true);
     mockTokens.current = { access: opaque('access-1'), refresh: opaque('refresh-1'), expiresAt: Date.now() + 600_000 };
     const r = await renderRouter(routes, { initialUrl: '/welcome/dev' });
-    await waitFor(() => expect(screen.getByText(da.home.title)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(da.today.none.title)).toBeTruthy());
     expect(r.getPathname()).not.toBe('/welcome/dev');
   });
 

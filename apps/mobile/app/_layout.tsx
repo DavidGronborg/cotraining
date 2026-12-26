@@ -1,19 +1,85 @@
 import '../lib/i18n';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Stack, useRootNavigationState, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { CameraLivePill } from '../components/CameraLivePill';
 import { LiveAnnouncer } from '../components/LiveAnnouncer';
 import TopChrome from '../features/auth/TopChrome';
+import { useCurrentPact } from '../features/pact/queries';
 import { devSignInEnabled } from '../lib/auth/flags';
-import { useSession } from '../lib/auth/session';
+import { type SessionStatus, useSession } from '../lib/auth/session';
+import { usePendingInvite } from '../lib/pact/pending-invite';
+import { queryClient } from '../lib/query-client';
 import { theme } from '../lib/theme';
 
-const queryClient = new QueryClient();
+/**
+ * The guarded stack. With no pact the pact routes do not exist (AC-8.5): `pact/terms` is guarded by `hasPact`,
+ * which is false while the pacts list loads, on an error with nothing cached, and with no pact that has not
+ * ended. Today (`index`) decides by data and offers only the invite path then; the invite routes and the
+ * profile (sign-out lives there) stay open to any signed-in user (docs/DECISIONS.md W5 decisions 6 and 9).
+ */
+function Routes({ status }: { status: SessionStatus }) {
+  const signedIn = status === 'signed-in';
+  // Signed out, or still reading the Keychain at startup: the same states as the welcome route. Never while
+  // signed in, and never while screen 2 holds a provider credential (age-needed, review F-m6).
+  const signedOut = status === 'signed-out' || status === 'loading';
+  const hasPact = useCurrentPact(signedIn).pact !== null;
+  usePendingInviteRedirect(signedIn);
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="invite/index" />
+        <Stack.Screen name="invite/[code]" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && hasPact}>
+        <Stack.Screen name="pact/terms" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedOut}>
+        <Stack.Screen name="welcome/index" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'age-needed'}>
+        <Stack.Screen name="welcome/age" />
+      </Stack.Protected>
+      <Stack.Protected guard={devSignInEnabled() && signedOut}>
+        <Stack.Screen name="welcome/dev" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+/**
+ * An invite link that arrived while signed out (or at a cold start, while the session loaded) was dropped by
+ * the guards, and its code held by app/+native-intent.ts: once signed in, open its preview. The preview takes
+ * the code, so this runs once per link.
+ */
+function usePendingInviteRedirect(signedIn: boolean) {
+  const router = useRouter();
+  const ready = useRootNavigationState()?.key !== undefined;
+  const code = usePendingInvite((s) => s.code);
+  useEffect(() => {
+    if (signedIn && ready && code !== null) router.replace(`/invite/${encodeURIComponent(code)}`);
+  }, [signedIn, ready, code, router]);
+}
+
+/** Sign-out forgets everything the account read: the query cache and a held invite (W5 decision 13). */
+function useForgetOnSignOut(status: SessionStatus) {
+  const previous = useRef(status);
+  useEffect(() => {
+    // Only the step out of a session: a code held while signed out must survive until sign-in.
+    if (previous.current === 'signed-in' && status === 'signed-out') {
+      queryClient.clear();
+      usePendingInvite.getState().clear();
+    }
+    previous.current = status;
+  }, [status]);
+}
 
 // The session decides which routes exist (Stack.Protected): a route whose guard is false cannot be
 // reached by any link or URL. The D8 test sign-in route exists only while extra.devSignIn is on, the same
@@ -25,32 +91,14 @@ export default function RootLayout() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
-
-  const signedIn = status === 'signed-in';
-  // Signed out, or still reading the Keychain at startup: the same states as the welcome route. Never while
-  // signed in, and never while screen 2 holds a provider credential (age-needed, review F-m6).
-  const signedOut = status === 'signed-out' || status === 'loading';
+  useForgetOnSignOut(status);
 
   return (
     <QueryClientProvider client={queryClient}>
       <StatusBar style="auto" />
       <TopChrome />
       <View style={styles.fill}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={signedIn}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="profile" />
-          </Stack.Protected>
-          <Stack.Protected guard={signedOut}>
-            <Stack.Screen name="welcome/index" />
-          </Stack.Protected>
-          <Stack.Protected guard={status === 'age-needed'}>
-            <Stack.Screen name="welcome/age" />
-          </Stack.Protected>
-          <Stack.Protected guard={devSignInEnabled() && signedOut}>
-            <Stack.Screen name="welcome/dev" />
-          </Stack.Protected>
-        </Stack>
+        <Routes status={status} />
         {status === 'loading' ? (
           <View style={styles.loading}>
             <ActivityIndicator color={theme.color.inkSoft} />

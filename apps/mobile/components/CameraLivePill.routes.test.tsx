@@ -9,15 +9,18 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
+import { PACTS_KEY } from '../features/pact/queries';
 import { getHealth } from '../lib/api/health';
 import { getMe } from '../lib/api/me';
+import { listPacts, previewInvite } from '../lib/api/pact';
 import { devSignInEnabled } from '../lib/auth/flags';
-import { useSession } from '../lib/auth/session';
+import { type SessionState, useSession } from '../lib/auth/session';
 import { da } from '../lib/i18n/da';
 import { en } from '../lib/i18n/en';
 import { useLocaleStore } from '../lib/i18n/locale-store';
 import { useLiveStore } from '../lib/live/live-store';
-import { me, opaque } from '../lib/testing/fixtures';
+import { queryClient } from '../lib/query-client';
+import { invitePreview, me, opaque, pact, twoMembers } from '../lib/testing/fixtures';
 
 // Each case renders the real app/ tree through expo-router. A cold run of this suite measured about
 // 28 s, and one case failed once in 282 under load against jest's default 5 s per test (round-1 review,
@@ -35,6 +38,16 @@ jest.mock('../lib/api/config', () => ({
 }));
 
 jest.mock('../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
+// The pact routes (W5) read the pact api: a synthetic pending pact of two members, so `/pact/terms` exists.
+jest.mock('../lib/api/pact', () => ({
+  ...jest.requireActual('../lib/api/pact'),
+  listPacts: jest.fn(),
+  createPact: jest.fn(),
+  issueInvite: jest.fn(),
+  signPact: jest.fn(),
+  previewInvite: jest.fn(),
+  acceptInvite: jest.fn(),
+}));
 jest.mock('../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => null),
   saveTokens: jest.fn(async () => {}),
@@ -46,6 +59,9 @@ jest.mock('../lib/auth/flags', () => ({
 }));
 
 const realBootstrap = useSession.getState().bootstrap;
+const realAuthed = useSession.getState().authed;
+const mockedListPacts = listPacts as jest.MockedFunction<typeof listPacts>;
+const mockedPreviewInvite = previewInvite as jest.MockedFunction<typeof previewInvite>;
 const mockedDevSignIn = devSignInEnabled as jest.MockedFunction<typeof devSignInEnabled>;
 const mockedGetMe = getMe as jest.MockedFunction<typeof getMe>;
 
@@ -53,12 +69,18 @@ const mockedGetMe = getMe as jest.MockedFunction<typeof getMe>;
  * The root layout's session guards (app/_layout.tsx) decide which routes exist, so each route is rendered
  * in the session state that reaches it. The welcome routes are signed out (the test sign-in with its flag
  * on), screen 2 holds a provider credential, and every other route, also one a later slice adds, is signed
- * in. The guards themselves are tested in features/auth/routes.test.tsx.
+ * in with a pact (seeded in the app's query cache, so the `hasPact` guard holds from the first render). The
+ * guards themselves are tested in features/auth/routes.test.tsx and features/pact/routes.test.tsx.
  */
 function seed(route: string) {
-  const base = { notice: null, bootstrap: async () => {} };
+  const authed: SessionState['authed'] = async (call) => call(opaque('access'));
+  const base = { notice: null, bootstrap: async () => {}, authed };
+  const pacts = [pact({ members: twoMembers() })];
   mockedDevSignIn.mockReturnValue(route === '/welcome/dev');
   mockedGetMe.mockResolvedValue(me());
+  mockedListPacts.mockResolvedValue(pacts);
+  mockedPreviewInvite.mockResolvedValue(invitePreview());
+  queryClient.setQueryData(PACTS_KEY, pacts);
   if (route === '/welcome' || route === '/welcome/dev') {
     useSession.setState({ ...base, status: 'signed-out', me: null, pending: null });
   } else if (route === '/welcome/age') {
@@ -118,12 +140,26 @@ afterEach(async () => {
   });
   jest.restoreAllMocks();
   mockedDevSignIn.mockReturnValue(false);
-  useSession.setState({ status: 'loading', me: null, pending: null, notice: null, bootstrap: realBootstrap });
+  useSession.setState({
+    status: 'loading',
+    me: null,
+    pending: null,
+    notice: null,
+    bootstrap: realBootstrap,
+    authed: realAuthed,
+  });
+  queryClient.clear();
 });
 
 describe('the route enumeration', () => {
   it('finds the home route at least', () => {
     expect(routes).toContain('/');
+  });
+
+  it('finds the invite and pact routes (W5)', () => {
+    expect(routes).toEqual(
+      expect.arrayContaining(['/', '/invite', '/invite/synthetic-1', '/pact/terms', '/profile', '/welcome']),
+    );
   });
 
   it('maps groups, params and index files to URLs, and skips what is not a route', () => {
