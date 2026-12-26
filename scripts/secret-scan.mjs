@@ -75,6 +75,12 @@ export const ALLOWLIST = [
     reason:
       'Literal placeholder for the credential-URL shape, quoted in the wp2-event-store-roles tracking logs (round-1 plan, round-2 research): no host and no credential; docs/DECISIONS.md W2 decision 15',
   },
+  {
+    kind: 'value',
+    match: 'dev-signin-passphrase',
+    reason:
+      'Key Vault secret name, not its value: infra/main.dev.bicepparam devSigninPassphraseSecretName (docs/DEPLOY.md "The dev sign-in"); the param name is fixed by infra/main.bicep',
+  },
 ];
 
 const BINARY_PROBE = 8000;
