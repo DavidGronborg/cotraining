@@ -8,6 +8,13 @@ Expand only: a new table, a trigger function, five roles and their grants. The d
 the table, the function and the schema grants, and drops each role only when nothing in another
 database still depends on it (roles are cluster-wide; W2 decision 7).
 
+Run as a non-superuser CREATEROLE admin (the Azure Flexible Server admin), the revision grants that
+admin SET and INHERIT on the five roles, because PostgreSQL 16 gives a role's creator only ADMIN
+and ``OWNER TO ct_owner`` needs SET ROLE on ``ct_owner``; and it grants ``ct_owner`` CREATE on
+schema ``public`` only for the two ownership changes, revoking it right after. Both need PostgreSQL
+16 (``WITH SET``); the superuser path skips both. Edited in place on 2026-12-26, which was allowed
+because the revision had been applied nowhere hosted (W4 round 2 decision 13).
+
 AC-X2 and ADR-05: UPDATE, DELETE and TRUNCATE on domain_events are refused for every role,
 superuser and owner included, by the trigger; the one exception is an UPDATE by ct_erasure that
 changes only actor_id and only removes payload keys or sets their values to JSON null. Role
@@ -145,6 +152,50 @@ END $$
 """
 
 
+def _grant_roles_to_admin_sql() -> str:
+    """Grant every role to a non-superuser ``current_user`` WITH SET and INHERIT (PostgreSQL 16).
+
+    On PostgreSQL 16 a role created by a CREATEROLE non-superuser gives its creator ADMIN only,
+    and ``ALTER ... OWNER TO ct_owner`` needs SET ROLE on ``ct_owner``; INHERIT lets the admin act
+    as the owner for the triggers and grants that follow. Idempotent, and covers roles that already
+    existed (a creator holds ADMIN on them, which is what the grant needs). A superuser skips it.
+    """
+    grants = "\n".join(
+        f"        EXECUTE format('GRANT %I TO %I WITH SET TRUE, INHERIT TRUE', "
+        f"'{_ident(role)}', current_user);"
+        for role in ROLES
+    )
+    return f"""
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+{grants}
+    END IF;
+END $$
+"""  # noqa: S608 - the names are checked literals of this revision, not input
+
+
+# Temporary: ct_owner needs CREATE on the schema to become an owner when a non-superuser runs the
+# ownership changes. Revoked right after them, so the end-state ACL and the downgrade stay as for
+# the superuser path, which skips both.
+_SCHEMA_CREATE_GRANT = """
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        GRANT CREATE ON SCHEMA public TO ct_owner;
+    END IF;
+END $$
+"""
+_SCHEMA_CREATE_REVOKE = """
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        REVOKE CREATE ON SCHEMA public FROM ct_owner;
+    END IF;
+END $$
+"""
+
+
 def upgrade() -> None:
     passwords = _role_passwords()
 
@@ -157,6 +208,7 @@ def upgrade() -> None:
         )
         op.execute(_set_password_sql(role))
     op.execute("SELECT set_config('cotraining.role_pw', '', true)")
+    op.execute(_grant_roles_to_admin_sql())
 
     op.execute(
         f"""
@@ -172,10 +224,12 @@ def upgrade() -> None:
         """
     )
     op.execute(f"CREATE INDEX ix_domain_events_pact_id_seq ON {TABLE} (pact_id, seq)")
+    op.execute(_SCHEMA_CREATE_GRANT)
     op.execute(f"ALTER TABLE {TABLE} OWNER TO ct_owner")
 
     op.execute(_TRIGGER_FUNCTION)
     op.execute("ALTER FUNCTION domain_events_append_only() OWNER TO ct_owner")
+    op.execute(_SCHEMA_CREATE_REVOKE)
     op.execute(
         f"CREATE TRIGGER domain_events_append_only_row BEFORE UPDATE OR DELETE ON {TABLE} "
         "FOR EACH ROW EXECUTE FUNCTION domain_events_append_only()"

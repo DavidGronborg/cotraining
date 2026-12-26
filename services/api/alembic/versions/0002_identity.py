@@ -8,6 +8,12 @@ Expand only: five new tables, their indexes and their grants; nothing of revisio
 touched. The downgrade drops the five tables (and with them their indexes and grants) in reverse
 dependency order and leaves ``domain_events``, its trigger and the roles as 0001 made them.
 
+Run as a non-superuser CREATEROLE admin, the revision grants ``ct_owner`` CREATE on schema
+``public`` only for the ownership changes and revokes it right after, as 0001 does. It relies on
+0001 having granted SET and INHERIT on ``ct_owner`` to the same admin; a different admin on a later
+revision would lack SET (W4 round 2 decision 15). Edited in place on 2026-12-26: applied nowhere
+hosted (W4 round 2 decision 13).
+
 Tokens are stored only as SHA-256 hashes (``token_hash``). ``ct_readonly`` reads every column
 except the hashes, the email addresses and the push tokens (ARCHITECTURE 5).
 
@@ -123,13 +129,34 @@ _GRANTS: tuple[str, ...] = (
     "ON devices TO ct_readonly",
 )
 
+# Temporary, for a non-superuser admin only: ct_owner needs CREATE on the schema to become an owner.
+# Literals, not imported from 0001 (frozen history).
+_SCHEMA_CREATE_GRANT = """
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        GRANT CREATE ON SCHEMA public TO ct_owner;
+    END IF;
+END $$
+"""
+_SCHEMA_CREATE_REVOKE = """
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        REVOKE CREATE ON SCHEMA public FROM ct_owner;
+    END IF;
+END $$
+"""
+
 
 def upgrade() -> None:
     for statement in _CREATE:
         op.execute(statement)
+    op.execute(_SCHEMA_CREATE_GRANT)
     for table in TABLES:
         op.execute(f"ALTER TABLE {table} OWNER TO ct_owner")
         op.execute(f"REVOKE ALL ON {table} FROM PUBLIC")
+    op.execute(_SCHEMA_CREATE_REVOKE)
     for statement in _GRANTS:
         op.execute(statement)
 

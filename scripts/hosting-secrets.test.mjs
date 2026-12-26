@@ -2,8 +2,8 @@
 // here (no az call from an agent or the chain); this keeps its claims checked instead: every write goes
 // through a temporary file and prints nothing, no output line names a value variable, the subscription
 // guard and the existence check come before the first write, a role grant is only printed, and the script's
-// Key Vault names equal the names infra/main.bicep wires, so the two cannot drift. When pwsh is on PATH the
-// script must also parse.
+// Key Vault names equal the names infra/main.bicep wires, and its server, admin login and database defaults
+// equal the template's, so the two cannot drift. When pwsh is on PATH the script must also parse.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -17,17 +17,62 @@ const text = readFileSync(SCRIPT, 'utf8').replace(/\r\n/g, '\n');
 const lines = text.split('\n');
 const bicep = readFileSync(join(ROOT, 'infra', 'main.bicep'), 'utf8').replace(/\r\n/g, '\n');
 
-// The script's variables that hold a secret value or something built from one.
-const VALUE_VARS = /\$(value|current|back|rolePw|url|raw|chars|all)\b/i;
+// The script's variables that hold a secret value or something built from one, plain ($url) or braced (${url}).
+const VALUE_VARS = /\$\{?(value|current|back|rolePw|url|raw|chars|all)\b/i;
 const OUTPUT = /\b(Write-Host|Write-Output|Write-Warning|Write-Error|Write-Information|Write-Verbose|throw)\b/;
+// A line that is only a value variable, or only a string holding one, writes it to the output stream.
+const BARE = /^\s*(\$\{?(value|current|back|rolePw|url|raw|chars|all)\}?|"[^"]*\$\{?(value|current|back|rolePw|url|raw|chars|all)\b[^"]*")\s*$/i;
+const HERE_OPEN = /@["']\s*$/;
+const HERE_CLOSE = /^["']@/;
 
-/** Output lines that reference a value variable: [{ line, text }]. */
+/**
+ * Lines that can print a value variable: [{ line, text }]. An output line (cmdlet or throw) naming one, a line
+ * that is only one or only a string holding one, and any here-string body line naming one.
+ */
 export function valueLeaks(scriptText) {
-  return scriptText
+  let inHere = false;
+  const out = [];
+  scriptText
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .map((t, i) => ({ line: i + 1, text: t }))
-    .filter(({ text: t }) => !t.trim().startsWith('#') && OUTPUT.test(t) && VALUE_VARS.test(t));
+    .forEach((t, i) => {
+      let leak;
+      if (inHere && HERE_CLOSE.test(t)) {
+        inHere = false;
+        leak = false;
+      } else if (inHere) {
+        leak = VALUE_VARS.test(t);
+      } else {
+        leak = !t.trim().startsWith('#') && ((OUTPUT.test(t) && VALUE_VARS.test(t)) || BARE.test(t));
+        if (HERE_OPEN.test(t)) inHere = true;
+      }
+      if (leak) out.push({ line: i + 1, text: t });
+    });
+  return out;
+}
+
+/** The default of `[string]$<name> = '<value>'` in a script's param block, or null. */
+function scriptDefault(scriptText, name) {
+  const m = new RegExp(`^\\s*\\[string\\]\\$${name} = '([^']+)',?$`, 'm').exec(scriptText);
+  return m ? m[1] : null;
+}
+
+/** The literal `name:` of the bicep resource `resource <symbol> '<type>' = {`, or null. */
+function bicepResourceName(bicepText, symbol) {
+  const m = new RegExp(`^resource ${symbol} '[^']+' = \\{\\n(?:  .*\\n)*?  name: '([^']+)'$`, 'm').exec(bicepText);
+  return m ? m[1] : null;
+}
+
+/** The script's defaults that differ from the template's values (review F-m2): a list of messages. */
+export function defaultDrift(scriptText, bicepText) {
+  const expected = {
+    PgServer: bicepResourceName(bicepText, 'postgres'),
+    PgAdminLogin: /^param pgAdminLogin string = '([^']+)'$/m.exec(bicepText)?.[1] ?? null,
+    Database: bicepResourceName(bicepText, 'postgresDatabase'),
+  };
+  return Object.entries(expected)
+    .filter(([name, value]) => value === null || scriptDefault(scriptText, name) !== value)
+    .map(([name, value]) => `$${name} default ${scriptDefault(scriptText, name)} differs from main.bicep's ${value}`);
 }
 
 test('every keyvault secret set writes from a file, prints nothing, and never takes --value', () => {
@@ -55,6 +100,33 @@ test('the leak check fires on a planted Write-Host of a value (in memory only)',
   assert.equal(valueLeaks(`${text}\nWrite-Host $rolePw\n`).length, 1);
   assert.equal(valueLeaks('throw "bad $url"').length, 1);
   assert.equal(valueLeaks('Write-Host "created $n"').length, 0);
+});
+
+test('the leak check fires on a bare value line, the braced form and a here-string body (in memory only)', () => {
+  assert.equal(valueLeaks(`${text}\n$rolePw\n`).length, 1, 'a bare variable line');
+  assert.equal(valueLeaks(`${text}\n  "pw: $rolePw"\n`).length, 1, 'a bare string holding one');
+  assert.equal(valueLeaks(`${text}\nWrite-Host "created \${url}"\n`).length, 1, 'the braced form');
+  assert.equal(valueLeaks(`${text}\nWrite-Host @"\nthe url is $url\n"@\n`).length, 1, 'a here-string body');
+  assert.equal(valueLeaks(`${text}\n$x = @'\n$value\n'@\n`).length, 1, 'a single-quoted here-string body');
+  assert.equal(valueLeaks('Write-Host @"\nno value here\n"@\n$n\n').length, 0, 'a clean here-string, a neutral line');
+});
+
+test("the script's server, admin login and database defaults equal main.bicep's", () => {
+  assert.deepEqual(defaultDrift(text, bicep), []);
+  assert.equal(scriptDefault(text, 'PgServer'), 'psql-cotraining');
+});
+
+test('the default comparison reports a planted drift in either file (in memory only)', () => {
+  const from = "[string]$PgAdminLogin = '";
+  assert.equal(text.split(from).length - 1, 1);
+  const script = text.replace(from, `${from}x`);
+  assert.notEqual(script, text);
+  assert.equal(defaultDrift(script, bicep).length, 1);
+  const db = "  name: 'cotraining'\n";
+  assert.equal(bicep.split(db).length - 1, 1);
+  const template = bicep.replace(db, "  name: 'cotraining-x'\n");
+  assert.notEqual(template, bicep);
+  assert.equal(defaultDrift(text, template).length, 1);
 });
 
 test('the subscription guard, the access probe and the existence check precede the first write', () => {

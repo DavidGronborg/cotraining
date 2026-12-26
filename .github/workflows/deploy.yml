@@ -116,7 +116,7 @@ jobs:
           for _ in $(seq 1 72); do
             sleep 10
             status="$(az containerapp job execution show --name "$JOB" --resource-group "$RG" \
-              --job-execution-name "$execution" --query properties.status -o tsv)"
+              --job-execution-name "$execution" --query properties.status -o tsv || true)"
             case "$status" in
               Succeeded|Failed|Stopped|Degraded) break ;;
             esac
