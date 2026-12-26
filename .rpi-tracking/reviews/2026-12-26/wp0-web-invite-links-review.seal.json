@@ -1,0 +1,143 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp0-web-invite-links",
+  "run": "wf-wave-wp7-outbox-pushsender",
+  "label": "review:wp0-web-invite-links",
+  "sealedAt": "2026-12-26T19:24:14.179Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-26/wp0-web-invite-links-review.md",
+    "sha256": "87895c5bad278e1b0981bf1712fcb5e6736be9dccdb13c04992b1a0877cfaca5"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "2a8fe8e87147f8764f4bb9d4341419688219e107"
+  },
+  "head": "2a8fe8e87147f8764f4bb9d4341419688219e107",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "d2a9c38d1a95ba36ec071e1f7eecc7409f922e9e4357eda6bf5406f059e03966",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/web/app/(da)/i/[code]/page.tsx",
+      "sha256": "5e4f1de61a48f3f1cf92130d1528dd3d97b3621cd371e5f057b40bc3500ae408",
+      "delta": "747116420208faa9e6db88ddd200c299783b4961c4a2c1ea1d77b02c90957356"
+    },
+    {
+      "status": "A",
+      "path": "apps/web/app/(en)/en/i/[code]/page.tsx",
+      "sha256": "0f15a565022c0322e5348ebfd3fc66982a4fcf3c5a1933acec6ceca1cc78c02c",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/web/app/globals.css",
+      "sha256": "1e85dfe9c4ad71c16c41b2aa91726ad1551818d4761139e0e8c70e167759e84a",
+      "delta": "3804472d5502ce0c92dc826b5f767150315b4f6a82acdd83f847a48acb915447"
+    },
+    {
+      "status": "A",
+      "path": "apps/web/components/InvitePage.tsx",
+      "sha256": "b0fca22052c0608d0a21c20f1f38dd340ac1c5ae996d21ec5d2acf2f106fa430",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/web/lib/copy.ts",
+      "sha256": "12959cecb30708d00bdd17c2a0d81f61853b2322fd3e44d67d8a1019e84b336a",
+      "delta": "877e404ecc8212afdaf536f61f4b8015fa7f2175365b2b6f828dfd22e8a6b2b7"
+    },
+    {
+      "status": "A",
+      "path": "apps/web/lib/invite.mjs",
+      "sha256": "c057f0618d3022600289c80425f90391b9c2bb30bf766dbebb55d69686d338a5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/web/next.config.mjs",
+      "sha256": "e842dc711919b3f3f18fc2766c5a647b29ddbfbe29c8c62b374e63d905a480eb",
+      "delta": "fe14c08cdfed0b6d45d2acd5c9e4b52b70bab0dbb64d41b8793cb4ff7d998da7"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/public/staticwebapp.config.json",
+      "sha256": "78dc2e4789f2237a21e63db178b92278d62f02e39569520a632941d07b572452",
+      "delta": "f47437064f97da76cced2be3fc2ac78d306c499173a562e05179934c0bb3a770"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/scripts/verify-export.mjs",
+      "sha256": "c948ad8d8c1255533158dfd37826b801e435f2b75b883c9d10897130ad8bcbd2",
+      "delta": "7adab4ee342391b4b5152bc1ad53d16116d5ae3a61d13f7354cf6688be274571"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/scripts/verify-export.test.mjs",
+      "sha256": "bf042248d97f3adeb01f4f492b1d6ee04a3ace3e8a66c849c147f10749dfd59d",
+      "delta": "d54c059b42e5894dc13f6d714ca08331d3bad407b5680905997d315f11a2eced"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-26/wp0-web-invite-links-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-26/wp0-web-invite-links.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-26/wp0-web-invite-links-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-26/wp0-web-invite-links-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp0-web-invite-links-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/web/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

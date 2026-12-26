@@ -71,3 +71,16 @@ section {
   padding: 1rem 1.25rem;
   margin-top: 1.5rem;
 }
+
+dl {
+  margin: 0;
+}
+
+dt {
+  color: var(--text-secondary);
+}
+
+dd {
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+}

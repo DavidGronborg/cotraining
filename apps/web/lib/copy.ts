@@ -1,4 +1,4 @@
-// The landing and invite-placeholder copy in Danish and English. One typed catalogue per locale, so a key
+// The landing and invite-page copy in Danish and English. One typed catalogue per locale, so a key
 // missing from either language fails `tsc --noEmit`. Danish is the default, as in the app
 // (apps/mobile/lib/i18n/index.ts). No store link and no personal data: the app is in closed beta.
 
@@ -15,7 +15,20 @@ export type Copy = {
   beta: string;
   switchLabel: string;
   inviteHeading: string;
-  inviteBody: string;
+  inviteLoading: string;
+  inviteFrom: string;
+  inviteNoName: string;
+  inviteReliability: string;
+  inviteLengthWeeks: string;
+  inviteForfeit: string;
+  inviteOpenApp: string;
+  inviteLinkLabel: string;
+  inviteGetApp: string;
+  inviteGetAppNoLink: string;
+  inviteInvalid: string;
+  inviteBusy: string;
+  inviteUnreachable: string;
+  inviteSwitchLabel: string;
 };
 
 export const COPY: Record<Locale, Copy> = {
@@ -32,7 +45,20 @@ export const COPY: Record<Locale, Copy> = {
     beta: 'CoTraining er i lukket beta.',
     switchLabel: 'English',
     inviteHeading: 'Invitation til CoTraining',
-    inviteBody: 'Invitationslinks er ikke åbne endnu. Åbn linket igen, når du har fået appen.',
+    inviteLoading: 'Henter invitationen …',
+    inviteFrom: 'Du er inviteret af',
+    inviteNoName: 'Du er inviteret til en aftale.',
+    inviteReliability: 'Pålidelighed (0 til 100)',
+    inviteLengthWeeks: 'Aftalens længde i uger',
+    inviteForfeit: 'Indsats ved brud',
+    inviteOpenApp: 'Åbn i appen',
+    inviteLinkLabel: 'Linket til denne invitation:',
+    inviteGetApp: 'Hent appen',
+    inviteGetAppNoLink: 'CoTraining er i lukket beta. Åbn linket igen, når du har fået appen.',
+    inviteInvalid: 'Invitationen findes ikke, er udløbet eller er allerede brugt.',
+    inviteBusy: 'Der er travlt lige nu. Prøv igen om lidt.',
+    inviteUnreachable: 'Invitationen kan ikke hentes lige nu. Du kan stadig åbne den i appen.',
+    inviteSwitchLabel: 'English',
   },
   en: {
     metaTitle: 'CoTraining',
@@ -47,6 +73,19 @@ export const COPY: Record<Locale, Copy> = {
     beta: 'CoTraining is in closed beta.',
     switchLabel: 'Dansk',
     inviteHeading: 'An invitation to CoTraining',
-    inviteBody: 'Invite links are not live yet. Open the link again once you have the app.',
+    inviteLoading: 'Loading the invitation …',
+    inviteFrom: 'You are invited by',
+    inviteNoName: 'You are invited to a pact.',
+    inviteReliability: 'Reliability (0 to 100)',
+    inviteLengthWeeks: 'Length of the pact in weeks',
+    inviteForfeit: 'Forfeit if broken',
+    inviteOpenApp: 'Open in the app',
+    inviteLinkLabel: 'The link to this invitation:',
+    inviteGetApp: 'Get the app',
+    inviteGetAppNoLink: 'CoTraining is in closed beta. Open the link again once you have the app.',
+    inviteInvalid: 'This invitation does not exist, has expired or has already been used.',
+    inviteBusy: 'It is busy right now. Try again in a moment.',
+    inviteUnreachable: 'The invitation cannot be loaded right now. You can still open it in the app.',
+    inviteSwitchLabel: 'Dansk',
   },
 };

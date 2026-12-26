@@ -1,8 +1,20 @@
 {
   "routes": [
     {
+      "route": "/en/i/*",
+      "rewrite": "/en/i/placeholder/index.html",
+      "headers": {
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-store"
+      }
+    },
+    {
       "route": "/i/*",
-      "rewrite": "/i/placeholder/index.html"
+      "rewrite": "/i/placeholder/index.html",
+      "headers": {
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-store"
+      }
     },
     {
       "route": "/.well-known/apple-app-site-association",
