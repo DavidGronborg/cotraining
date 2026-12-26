@@ -229,6 +229,41 @@ async def test_the_end_date_crosses_a_dst_change_in_the_pact_zone(world: PactWor
     assert pact.ends_at == datetime(2027, 4, 11, 22, 0, tzinfo=UTC)  # 00:00 CEST
 
 
+@pytest.mark.parametrize(
+    ("at", "starts_on", "ends_at"),
+    [
+        # 2026-12-27 is a Sunday; the plan for 2026-12-28 locks at 20:00 CET (19:00 UTC).
+        pytest.param(
+            datetime(2026, 12, 27, 18, 59, tzinfo=UTC),
+            date(2026, 12, 28),
+            datetime(2027, 1, 24, 23, 0, tzinfo=UTC),
+            id="before-the-lock",
+        ),
+        pytest.param(
+            datetime(2026, 12, 27, 19, 0, tzinfo=UTC),
+            date(2027, 1, 4),
+            datetime(2027, 1, 31, 23, 0, tzinfo=UTC),
+            id="at-the-lock",
+        ),
+        pytest.param(
+            datetime(2026, 12, 27, 19, 1, tzinfo=UTC),
+            date(2027, 1, 4),
+            datetime(2027, 1, 31, 23, 0, tzinfo=UTC),
+            id="after-the-lock",
+        ),
+    ],
+)
+async def test_activation_after_the_sunday_lock_starts_a_week_later(
+    world: PactWorld, at: datetime, starts_on: date, ends_at: datetime
+) -> None:
+    # The first week's plan must still be open: a lock at or after activation moves the start.
+    world.clock.at = at
+    a, b = await world.user("a"), await world.user("b")
+    pact = await world.active(a, b, length_weeks=4)
+    assert pact.starts_on == starts_on
+    assert pact.ends_at == ends_at
+
+
 # --- pause and resume (AC-2.4) -------------------------------------------------------------------
 
 

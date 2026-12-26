@@ -58,6 +58,7 @@ from cotraining.domain.pact import (
     Sign,
     decide,
 )
+from cotraining.domain.planning_rules import plan_lock_at
 from cotraining.domain.reliability import reliability
 from cotraining.domain.state_machine import Refused
 from cotraining.domain.zone_time import local_to_utc, week_start_date
@@ -316,10 +317,13 @@ class PactService:
             await store.update_member(replace(member, signed_at=now, weekly_target=weekly_target))
             updated = _with_state(pact, state)
             if isinstance(domain_event, PactActivated):
-                # The pact starts the first local Monday after today and ends length_weeks later
-                # at local midnight (W4 decision 8); planning (W6) reads both columns.
+                # The pact starts the first local Monday whose plan lock is still ahead and ends
+                # length_weeks later at local midnight (W4 pact-api decisions 8 and 16); planning
+                # (W6) reads both columns.
                 zone = ZoneInfo(pact.timezone)
                 starts_on = week_start_date(now, zone) + timedelta(weeks=1)
+                while plan_lock_at(starts_on, zone, self._settings) <= now:
+                    starts_on += timedelta(weeks=1)
                 ends_at = local_to_utc(
                     starts_on + timedelta(weeks=pact.length_weeks), time.min, zone
                 )

@@ -1,0 +1,309 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp2-pact-api-r2",
+  "run": "wf-wave-wp2-pact-api-r2",
+  "label": "review:wp2-pact-api-r2",
+  "sealedAt": "2026-12-26T15:41:09.622Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-26/wp2-pact-api-r2-review.md",
+    "sha256": "c182abc83fbead9aefd8b1671a068cc600dd46c049389578ac9e25a0c597488a"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "4b9699fa5d36f7584429b8ef129af640e6a6241e"
+  },
+  "head": "4fb8694d11d6e20719e1383a575ce1146f243a01",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "ca615deef70698959fbf670fbfbf684627f53283cf0b4ae77d2006a3904a879c",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "a16c981df4b3fabf25c3a1612b52a1e0872f17cc3ed5fe66eadf2854149cc052",
+      "delta": "1ab59767f4a9beee4d3729353dc6497438bc102adc3286233337c51e1e9843e2"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "524e2f361bd01a0b46638caeeb607c73bb226a6c6d8f2280755a5b894273db20",
+      "delta": "1bea326eaaf3b06f8045441a6ee1c978ecce9788bcddd72f0922e39a0d977bcb"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0003_pacts.py",
+      "sha256": "6dfff787f56627b7f1fc1bb72938117f7eeeb2101bc3e2bdc1adf700747e15b1",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "102164cabbe5d7e66d24e7d1f27274404dfea244e08de53c8910e15c23ec9ba1",
+      "delta": "385ba1f75affe054aa07d9347957b325168e79e573f927746d0fd00977479fec"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/pacts.py",
+      "sha256": "3438bcd9373bded2a1b41cd68bb0bcc6839e9e55b837e3a36e687942aa7933ed",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "b4c0acaae17a8f48b47e0d3360229b1d2fdca56b9ee8b18f854fcee79a8a384d",
+      "delta": "54e2928d9ec25615883113d879946df56727306c09065eacceb356760a9dc201"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "06a620248b1ea6ad08897d563593140df35590060c05082cd40c71dd775ab7da",
+      "delta": "457534c3ef039d25bf7bf9d4cd5fc134d85538f247f727c916b2fd93ae51ef91"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/pact/__init__.py",
+      "sha256": "d9133544804fe08494343f2841d7cacb722ab1f63d4291aef039da44e9d9a6b3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/pact/commands.py",
+      "sha256": "529dd5dcf1734f7af8fbd16b3fb71d9f4aa8e3e2b61c508a85dcfe4de6220448",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/pact/model.py",
+      "sha256": "30c3a62e1fa52a80ed3684217c97caaea8d8a58286165a3c03c5554564b14743",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "fc4affdf5507e124d2f8974d52fb1c474a614557270c1bb051e2b52a159b7258",
+      "delta": "dc78aa1155cb51da0abe4ac8b689925236d9ddf8f91a7e3bb5cf7be1fa6fd7cc"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "3205071458ec8d5da4060c4badd1fe4be126d835635388f7f6b178dfebaa9a3d",
+      "delta": "655bc67facfd30e023f151c983dd0c549c599a460cb66ac1601ac8e7aac2d1f6"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "6f3e543ba173c8134fc13751d2520c0aa2287dfe968db983a4a38d49786cc993",
+      "delta": "8015bca2c14e56277ff741a8cde95c836b52219d3772d75dd1210c3fa3639995"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "032d0aab6c3350f7142fed7bea08e582667dc01f89d2f0b6ef369208d8d8512d",
+      "delta": "59dfdccfe44db728a572bac30facf3be15cb9550b6c699b3ac87272f0df1d0d1"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/invites.py",
+      "sha256": "bfb8f9cadf1929d40d88453309ffc7ff92e95ed579f63c9b8f49c0c997b0cbbc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/pacts.py",
+      "sha256": "67fe7cd68ebf61138b418edac6a4e92457447bc1b599797c633f4943f00a28cd",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "94ea93267cfdd11caf9ef409c0335924d1407b47af1ba81e052b695128a6d6a9",
+      "delta": "0f9b16f51227f7259a0a2d643c94a587b8a9ea999e3d464f2f481edad40f93af"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/pact_support.py",
+      "sha256": "1279cf265a456ea098e9ebda116c02fe14c80878908c3fe511c7b850daa0ba72",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_pact_commands.py",
+      "sha256": "7228b69cb75487b924e403e3f27c1988b7bb88aa0b582223fee313a9258ed6d3",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "536cd2d3fef38db205e2f61977aa12dea519bd8a293cb2b0f694f3a904d3713a",
+      "delta": "0b5cb6b5856646248e7c1ff15261c33f978a96bb90edd0d055284d8c621e235c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "d0d4eb84c7677523dac77a66ddc8210ee6bdb1e14e4290915a31d94775b58009",
+      "delta": "81d1007b4ef4fd1b9cb849ba0f676d20f3354d7f9d28eeb8a4b5004098cfc822"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "f75dad7275add104b8290d9c72e8c34840ea72a49a74c2f8f30fe98929be32b6",
+      "delta": "e8107065eee9f1c46b2dd3627c89c7ce8b139492bca4c8c3f7beb6eece64f306"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_events.py",
+      "sha256": "f8c6d5fe6c5f27d0e1387c4f8432f49be9651891a83fc10420671fb9d94b1281",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "7a3cea7bbee3786eeca712385efc2819a0a1755af9fe4fca2631ed91c0dd3563",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_store.py",
+      "sha256": "213e4531ce36ce05391bf55125d339db4f44b173c0c8c79d0cd0c44940da84b2",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "4465ac052d77541c0ff63e543b6a79be98754341e155f3bf62af7fcf003fc95b",
+      "delta": "51dd9bf9ee422d477400455770e7b2b034436d5b4dbbfd6214aa77b4ffc0a38c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "759b63339f42f7447da44411949f62801ea5e5796497f43b41e52897adc652c9",
+      "delta": "ce3871b50e57cf0ce490225399e3fb1e21f9504ead7c58da9142da5679f7312f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_pact_membership.py",
+      "sha256": "ee7f7af72cc47374de621525ea77cf9d6a49e0b6dd2e69e7422afc48f8df4e1b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_pact_routes.py",
+      "sha256": "5047b2cc933c725786a72f5600ca59df13b814c3ed19071a24442bdca221d009",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_openapi_auth.py",
+      "sha256": "c8a758063fcad7ed60867a76dcabbe9bfe30fd00acda181ce08e8a6bdfdaff42",
+      "delta": "d4599e34f30ed1a315fb61ce56b09cbac082ff2aa0bbb458183c74b8e2032fb1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "90d74c7e5820ca0baf574e2bad3533c3d6f737bcc7badfeb6cd9c620b7cb310d",
+      "delta": "1102c690c9047077200a5e8c703026e0abcb15113530a650852dbb0a0e8740a1"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp2-pact-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-26/wp2-pact-api-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp2-pact-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-26/wp2-pact-api-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp2-pact-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-26/wp2-pact-api-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp2-pact-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-26/wp2-pact-api-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp2-pact-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp2-pact-api-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp2-pact-api-union-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp2-pact-api-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

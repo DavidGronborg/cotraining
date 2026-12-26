@@ -2,10 +2,11 @@
 
 The Azure Flexible Server admin is not a superuser. On PostgreSQL 16 a role it creates gives it
 ADMIN only (no SET, no INHERIT), and ``ALTER ... OWNER TO ct_owner`` needs SET ROLE on
-``ct_owner`` and CREATE on schema ``public`` for ``ct_owner``. Revisions 0001 and 0002 grant both
-when ``current_user`` is not a superuser (W4 round 2 decisions 13 and 14). These tests run every
-revision, ``upgrade head`` and ``downgrade base``, logged in as such an admin that owns the
-database, and show, on stripped copies of the revisions, that each grant is what makes it pass.
+``ct_owner`` and CREATE on schema ``public`` for ``ct_owner``. Revision 0001 grants the first, and
+revisions 0001, 0002 and 0003 grant the second, when ``current_user`` is not a superuser (W4
+hosting round 2 decisions 13 and 14). These tests run every revision, ``upgrade head`` and
+``downgrade base``, logged in as such an admin that owns the database, and show, on stripped
+copies of the revisions, that each grant is what makes it pass.
 
 The admin's password is the repository placeholder; the admin is dropped again afterwards. On a
 server where the ``ct_*`` roles already exist (another test created them) the admin receives what
@@ -41,6 +42,7 @@ from tests.db.support import (
 from tests.db.test_migration import _error_texts, _roles_used_elsewhere, _rows, _superuser
 
 IDENTITY_TABLES = ("users", "auth_identities", "refresh_tokens", "magic_links", "devices")
+PACT_TABLES = ("pacts", "pact_members", "invites")
 TRIGGERS = {"domain_events_append_only_row", "domain_events_append_only_truncate"}
 
 
@@ -106,11 +108,11 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
         cfg = _admin_config(fresh_db.name, admin)
         await asyncio.to_thread(command.upgrade, cfg, "head")
 
-        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0002",)]
+        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0003",)]
         superuser = f"SELECT rolsuper FROM pg_roles WHERE rolname = '{admin}'"  # noqa: S608 - generated letters only
         assert await _rows(fresh_db, superuser) == [(False,)]
         owners = await _rows(fresh_db, "SELECT tablename, tableowner FROM pg_tables")
-        for table in ("domain_events", *IDENTITY_TABLES):
+        for table in ("domain_events", *IDENTITY_TABLES, *PACT_TABLES):
             assert (table, OWNER) in owners, table
         triggers = await _rows(
             fresh_db,
@@ -125,11 +127,11 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
 
         # A rerun at head changes nothing.
         await asyncio.to_thread(command.upgrade, cfg, "head")
-        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0002",)]
+        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0003",)]
 
         kept = await _roles_used_elsewhere(fresh_db)
         await asyncio.to_thread(command.downgrade, cfg, "base")
-        for table in ("domain_events", *IDENTITY_TABLES):
+        for table in ("domain_events", *IDENTITY_TABLES, *PACT_TABLES):
             assert not await _exists(fresh_db, table), table
         remaining = await _rows(
             fresh_db, "SELECT rolname FROM pg_roles WHERE rolname LIKE 'ct\\_%'"
@@ -159,6 +161,12 @@ STRIPPED = [
         "    op.execute(_SCHEMA_CREATE_GRANT)\n",
         "permission denied for schema public",
         id="0002-without-schema-create",
+    ),
+    pytest.param(
+        "0003_pacts.py",
+        "    op.execute(_SCHEMA_CREATE_GRANT)\n",
+        "permission denied for schema public",
+        id="0003-without-schema-create",
     ),
 ]
 
@@ -194,6 +202,6 @@ async def test_upgrade_as_the_admin_fails_without_the_fix(
             await asyncio.to_thread(command.upgrade, cfg, "head")
         assert expected in _error_texts(caught.value)
 
-    # One transaction wraps every revision: nothing of 0001 or 0002 is left behind.
+    # One transaction wraps every revision: nothing of 0001 to 0003 is left behind.
     assert not await _exists(fresh_db, "alembic_version")
     assert not await _exists(fresh_db, "domain_events")

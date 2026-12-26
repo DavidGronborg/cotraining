@@ -14,6 +14,12 @@ column except ``pacts.forfeit_text`` (free text a member wrote) and ``invites.co
 Frozen history: role names and grants are literals, never imported from ``cotraining`` (W2
 decision 8); ``cotraining.adapters.db.grants`` declares the same matrix for the head, and
 ``tests/db/test_grants.py`` compares the two.
+
+When ``current_user`` is not a superuser (the hosted admin), the upgrade grants ``ct_owner``
+CREATE on ``public`` for its ownership changes and revokes it after, as revisions 0001 and 0002
+do (W4 hosting round 2 decision 14); it relies on 0001 having given that admin SET and INHERIT on
+``ct_owner`` (W4 hosting round 2 decision 15). Edited in place on 2026-12-26: applied nowhere
+hosted (W4 hosting round 2 decision 13).
 """
 
 from collections.abc import Sequence
@@ -103,13 +109,34 @@ _GRANTS: tuple[str, ...] = (
     "ON invites TO ct_readonly",
 )
 
+# Temporary, for a non-superuser admin only: ct_owner needs CREATE on the schema to become an owner.
+# Literals, not imported from 0001 or 0002 (frozen history).
+_SCHEMA_CREATE_GRANT = """
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        GRANT CREATE ON SCHEMA public TO ct_owner;
+    END IF;
+END $$
+"""
+_SCHEMA_CREATE_REVOKE = """
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        REVOKE CREATE ON SCHEMA public FROM ct_owner;
+    END IF;
+END $$
+"""
+
 
 def upgrade() -> None:
     for statement in _CREATE:
         op.execute(statement)
+    op.execute(_SCHEMA_CREATE_GRANT)
     for table in TABLES:
         op.execute(f"ALTER TABLE {table} OWNER TO ct_owner")
         op.execute(f"REVOKE ALL ON {table} FROM PUBLIC")
+    op.execute(_SCHEMA_CREATE_REVOKE)
     for statement in _GRANTS:
         op.execute(statement)
 

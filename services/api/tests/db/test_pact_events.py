@@ -5,8 +5,9 @@ projection row.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -14,10 +15,12 @@ import pytest
 from sqlalchemy import text
 
 from cotraining.adapters.auth.ids import Uuid7Ids
+from cotraining.adapters.db.pacts import SqlPactStore
 from cotraining.adapters.db.roles import API
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.app.pact.commands import PactService
 from cotraining.app.pact.model import InviteNotFound, PactConflict, PactNotFound, PactView
+from cotraining.app.ports import PactMemberRecord
 from cotraining.settings import DEFAULTS
 from tests.db.support import TestDb
 from tests.db.test_identity_events import Rig
@@ -219,3 +222,48 @@ async def test_refusals_write_nothing(rig: PactRig) -> None:
     expiring = await rig.pacts.issue_invite(a, other.id)
     rig.clock.advance(timedelta(days=DEFAULTS.invite_days))
     await _refused(rig, lambda: rig.pacts.accept_invite(c, expiring.code), InviteNotFound)
+
+
+# --- two invites raced on one pact (review F-m2) -------------------------------------------------
+
+
+class _SlowMembersStore(SqlPactStore):
+    """Holds its transaction open after reading the members, so a second accept overlaps it."""
+
+    async def members(self, pact_id: uuid.UUID) -> Sequence[PactMemberRecord]:
+        found = await super().members(pact_id)
+        await asyncio.sleep(0.05)  # hold the pact row lock while the other accept tries
+        return found
+
+
+class _SlowMembersUnitOfWork(SqlUnitOfWork):
+    @property
+    def pacts(self) -> SqlPactStore:
+        return _SlowMembersStore(self.connection)
+
+
+async def test_two_invites_raced_never_add_a_third_member(rig: PactRig) -> None:
+    a, b, c = await rig.user(), await rig.user(), await rig.user()
+    pact = await rig.pacts.create(a, 1, None)
+    first = await rig.pacts.issue_invite(a, pact.id)
+    second = await rig.pacts.issue_invite(a, pact.id)
+    slow = PactService(
+        uow_factory=lambda: _SlowMembersUnitOfWork(rig.engine),
+        clock=rig.clock,
+        ids=Uuid7Ids(rig.clock),
+        settings=DEFAULTS,
+        live_sessions=rig.live,
+    )
+    before = await rig.pact_counts()
+
+    results = await asyncio.gather(
+        slow.accept_invite(b, first.code),
+        slow.accept_invite(c, second.code),
+        return_exceptions=True,
+    )
+
+    assert sum(isinstance(r, PactView) for r in results) == 1, results
+    assert sum(isinstance(r, InviteNotFound) for r in results) == 1, results
+    after = await rig.pact_counts()
+    assert after["pact_members"] == before["pact_members"] + 1
+    assert after["domain_events"] == before["domain_events"] + 1
