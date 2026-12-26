@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { CameraLivePill } from '../components/CameraLivePill';
+import { LiveAnnouncer } from '../components/LiveAnnouncer';
 
 const queryClient = new QueryClient();
 
@@ -13,6 +14,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }} />
+      <LiveAnnouncer />
       <CameraLivePill />
     </QueryClientProvider>
   );

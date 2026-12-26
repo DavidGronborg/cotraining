@@ -4,6 +4,7 @@
 // in components/, not app/, because expo-router turns every file under app/ into a route.
 import { readdirSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
@@ -12,6 +13,13 @@ import { da } from '../lib/i18n/da';
 import { en } from '../lib/i18n/en';
 import { useLocaleStore } from '../lib/i18n/locale-store';
 import { useLiveStore } from '../lib/live/live-store';
+
+// Each case renders the real app/ tree through expo-router. A cold run of this suite measured about
+// 28 s, and one case failed once in 282 under load against jest's default 5 s per test (round-1 review,
+// RT27). The limit is set for the whole file, so a route a later slice adds is covered too; it is not
+// global, so a hang in another suite still fails fast.
+const ROUTE_TEST_TIMEOUT_MS = 60_000;
+jest.setTimeout(ROUTE_TEST_TIMEOUT_MS);
 
 jest.mock('../lib/api/health', () => {
   const actual = jest.requireActual('../lib/api/health');
@@ -64,6 +72,7 @@ afterEach(async () => {
     useLiveStore.getState().endLive();
     await useLocaleStore.getState().setLocale('da');
   });
+  jest.restoreAllMocks();
 });
 
 describe('the route enumeration', () => {
@@ -111,5 +120,23 @@ describe.each(routes)('route %s through the real root layout (AC-4.11)', (route)
   it('shows no indicator while no session is live', async () => {
     await renderRouter(APP, { initialUrl: route });
     expect(screen.queryByLabelText(da.camera.name)).toBeNull();
+  });
+});
+
+describe('the root layout announces once on iOS (AC-4.11)', () => {
+  it('announces each state change once through the real root layout', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    useLiveStore.getState().startLive();
+    await renderRouter(APP, { initialUrl: '/' });
+    expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenLastCalledWith(da.camera.state.live);
+    await act(async () => {
+      useLiveStore.getState().setIndicator('capturing');
+    });
+    expect(announce).toHaveBeenCalledTimes(2);
+    expect(announce).toHaveBeenLastCalledWith(da.camera.state.capturing);
   });
 });

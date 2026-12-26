@@ -5,11 +5,12 @@
 // the state is the store's (synthetic until the capture slice, D6). The capturing state is a steady ring
 // around the pill: the still branch UX-SPEC 12 asks for under reduced motion. The pulse, and the
 // useReducedMotion() read that gates it, come with the motion work (AC-8.9).
-// State changes are announced politely: Android through accessibilityLiveRegion, iOS (which has no live
-// region) through AccessibilityInfo.announceForAccessibility whenever the words change while live.
-import { useEffect, type ReactElement } from 'react';
+// State changes are announced politely: Android through this pill's accessibilityLiveRegion; iOS (which
+// has no live region) through LiveAnnouncer, mounted once in app/_layout.tsx, so a LiveAwareModal's
+// second pill never announces a second time. This pill itself never announces.
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLiveStore, type IndicatorState } from '../lib/live/live-store';
@@ -33,11 +34,6 @@ export function CameraLivePill(): ReactElement | null {
   const status = useLiveStore((s) => s.status);
   const indicator = useLiveStore((s) => s.indicator);
   const words = t(`camera.state.${indicator}`);
-
-  useEffect(() => {
-    if (status !== 'live' || Platform.OS !== 'ios') return;
-    AccessibilityInfo.announceForAccessibility(words);
-  }, [status, words]);
 
   if (status !== 'live') return null;
 

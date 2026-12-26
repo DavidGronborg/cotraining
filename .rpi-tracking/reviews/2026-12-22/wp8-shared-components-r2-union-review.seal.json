@@ -1,0 +1,269 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp8-shared-components-r2",
+  "run": "wf-wave-wp1-identity-api-r3",
+  "label": "union-review:wp1-identity-api-r3",
+  "sealedAt": "2026-12-26T14:31:40.140Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-22/wf-wave-wp1-identity-api-r3-union-review.md",
+    "sha256": "057dfd41e9a2e13fce2e94d60cff34ef6393d39d0d2a4a2b13dfbfe5229b9bc9"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "1baa0d8b21be71ae9ebd3aacd753fc001b8486fd"
+  },
+  "head": "98895c4302b1a4c7b58905537637d7ff722f005e",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "bf51a2ece7eddedcde829a6ed520677029fafd1d1a5011ea241beb3eb64ec434",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "1892b88c04128a049172f8ecedca0fb585ad2d827909425b10527f49b127bbe6",
+      "delta": "b54bb5941ba561c8530d77e0be15717f93d780e3cb3da26f558f2b56535b638f"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "8fb06a2561657620e099a73ed2263fa86f05ae85e37f9d5b2b37397d956ada82",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/CameraLivePill.test.tsx",
+      "sha256": "7b67515e2744b6296a7656dad8aa064c7d55cfee04f58fae8583e11934d93ca4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/CameraLivePill.tsx",
+      "sha256": "2ad27b673d9caded706d3b35e580c3c9f18cf4cc1d04ed414aeabf76ed48c531",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/Cast.test.tsx",
+      "sha256": "3b42ba411e4751b1e5fb24209f7e9fb0e5bd51e690316116b37282682651c54e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/Cast.tsx",
+      "sha256": "c8309fa21a01e4cd3b8de3b1f889402d6e25744ad34fb704cc2cd10a62c23bfd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/LensMark.tsx",
+      "sha256": "31ceea18760b9c41fe82571f86fb103d6501c265194b9458e5ba790469b0bf2c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/LiveAnnouncer.test.tsx",
+      "sha256": "7404741204d4097a8ece2e79fd91020f52224b7097707fd44fbfabd949f916b1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/LiveAnnouncer.tsx",
+      "sha256": "d41b4f187f77da9db159a860b9db082de3b3d893862dba4b5faa43baf23b3109",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/LiveAwareModal.test.tsx",
+      "sha256": "f4061bbe6fe1947d4b2f5f96b5e6e11aa1ab3efdb6d7fd5f2a3827f3fedbd360",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/LiveAwareModal.tsx",
+      "sha256": "8436b623728ec4ec138ec3a5df5f899418dca353f767d8ef06c99ca3eff27822",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/MemberAvatar.tsx",
+      "sha256": "46044cc3bce67e15da0c2834c8173eba19b45981d78b1c2c00f36533417e9824",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/PactBand.test.tsx",
+      "sha256": "ac693fd017ad17576c8dc98cb7a2d0bf4386d8392dc9980d6aa5d99908d08cf6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/PactBand.tsx",
+      "sha256": "ebe7cc8524b7d82f6474c3ba280671176474a512f00b07c08317680193f922e7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/ScreenHeader.tsx",
+      "sha256": "a03c6c6c30d266f4c638b6429c66f1ace5dbbeeb6c108c2e42716a37d95dfe9d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/TabBar.tsx",
+      "sha256": "04cc8071c4f771ed248d317209a6dba732c49149aa420d0fe609cb31adfeb0d3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/metrics.ts",
+      "sha256": "8601b471dd2ee73f566dc39236557a47b60cb6169db5b31f80585a2576532306",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/modal-guard.test.ts",
+      "sha256": "6cc8d95815e948fafe687461b49f1cc6d895ddeffd0e71c6d2e3a96434ee1435",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/nav.test.tsx",
+      "sha256": "b21e8f131f0f49f0cb6772abc99e5b688d768c317c7bd6bef16622ebcd6fae1b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/useReducedMotion.test.ts",
+      "sha256": "1dc903945af9eb71741491ce4963ff0d97718dfed49016ff8004bc3a00d6d415",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/useReducedMotion.ts",
+      "sha256": "d629a826a29897b6b8f9ddc69d097e2e5d3df4be83959be780998c91d07163d5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "31891f443d882630d5da801f6c15af9e9f34f2a158672473b96ee7714d6164a0",
+      "delta": "ebc9da4c8f3c0ced2e29b492c7e8288f78f092e2771762b1dcb6857b3f0e2a4d"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "5233a7463e5deed7474f249910d462655588762843a406622a144b066e22e635",
+      "delta": "fe197a61626c310598ebd36d1f2c3b7ffc1399c1058369378ecd60665f260428"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/live/live-store.test.ts",
+      "sha256": "814575aac75b382c8847bd1987e04800885c152070607b158c9ef0a6f137c8ec",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/live/live-store.ts",
+      "sha256": "29619c190bde44f453a4dc4c16d1b9e64a1d563100747ed44828abae3123224f",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/tokens/tokens.contrast.test.ts",
+      "sha256": "1c1207846d0bde33a24eb5b13a7564a28c2fef751bba9a25ad1837b708316962",
+      "delta": "094883b3b8e5836f45951df58e631990eb6f08934ab59b067ad8fb03bcd38656"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp8-shared-components-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp8-shared-components-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp8-shared-components.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp8-shared-components-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp8-shared-components-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp8-shared-components-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp8-shared-components-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp8-shared-components-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp8-shared-components-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp8-shared-components-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp8-shared-components-r2-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -103,28 +103,16 @@ describe('CameraLivePill (AC-4.11)', () => {
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
   });
 
-  it('announces each state on iOS, which has no live region', async () => {
+  it('leaves the iOS announcement to LiveAnnouncer, so a second pill never speaks twice', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
     await render(<CameraLivePill />, { wrapper });
-    expect(announce).not.toHaveBeenCalled();
     await act(async () => {
       useLiveStore.getState().startLive();
     });
-    expect(announce).toHaveBeenLastCalledWith(da.camera.state.live);
     await setIndicator('capturing');
-    expect(announce).toHaveBeenLastCalledWith(da.camera.state.capturing);
-    expect(announce).toHaveBeenCalledTimes(2);
-  });
-
-  it('leaves the announcement to the live region on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
-    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
-    useLiveStore.getState().startLive();
-    await render(<CameraLivePill />, { wrapper });
-    await setIndicator('ready');
+    expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
     expect(announce).not.toHaveBeenCalled();
   });
 });
