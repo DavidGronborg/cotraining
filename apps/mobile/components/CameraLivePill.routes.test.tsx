@@ -156,9 +156,9 @@ describe('the route enumeration', () => {
     expect(routes).toContain('/');
   });
 
-  it('finds the invite and pact routes (W5)', () => {
+  it('finds the invite, pact, profile and settings routes (W5, W6)', () => {
     expect(routes).toEqual(
-      expect.arrayContaining(['/', '/invite', '/invite/synthetic-1', '/pact/terms', '/profile', '/welcome']),
+      expect.arrayContaining(['/', '/invite', '/invite/synthetic-1', '/pact', '/pact/terms', '/profile', '/settings', '/welcome']),
     );
   });
 

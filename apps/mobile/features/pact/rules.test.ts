@@ -56,9 +56,11 @@ describe('the W5 copy takes its numbers from rules.ts (UX-SPEC 11)', () => {
     return tree !== null && typeof tree === 'object' ? Object.values(tree).flatMap(strings) : [];
   }
 
-  it('holds no digit in the invite, pact terms and Today groups', () => {
+  it('holds no digit in the invite, pact terms, Today, pact profile and settings groups', () => {
     const withDigits = catalogues
-      .flatMap((c) => strings({ invite: c.invite, pactTerms: c.pactTerms, today: c.today }))
+      .flatMap((c) =>
+        strings({ invite: c.invite, pactTerms: c.pactTerms, today: c.today, pactProfile: c.pactProfile, settings: c.settings }),
+      )
       .filter((s) => /\d/.test(s));
     expect(withDigits).toEqual([]);
   });

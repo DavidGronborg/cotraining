@@ -1,0 +1,190 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp8-pact-profile-settings-shell",
+  "run": "wf-wave-wp3-planning-api",
+  "label": "union-review:wp3-planning-api",
+  "sealedAt": "2026-12-26T23:15:06.036Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-26/wf-wave-wp3-planning-api-union-review.md",
+    "sha256": "3c2f7a36c9da22b56c9258ba896af69ca8acc884bacacbc32c0e97b33e36d683"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "4f58fa1d8fae41fc7ed193d622f2bbcd90d45a3a"
+  },
+  "head": "4f58fa1d8fae41fc7ed193d622f2bbcd90d45a3a",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "23a75b4b728b86fe842b166730d392d1b80cee7cb2754ac8ba266ce27c098d94",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "ff60c3637bfe2120a157cd969a7112f99617ef49648f8dd2b07ab9c03662d54e",
+      "delta": "19c32eab84ebe2893d3e417a7b4e3523a71a9b530d26a6d95d8b3ba0f89d0f6c"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/pact/index.tsx",
+      "sha256": "feb2dcc26ca1ae9e48fef612559db0ad10dd4ddc3780b1c75afd20019b9b50a8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/settings.tsx",
+      "sha256": "ee16628fbf4d0479391e21c2f1e618a49e18bbea856302474c677250e3417c20",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "2c76e9899532ef7e0b1d8265ee4ad9cfd28da4857ab2df21b8461e71a9e7fac5",
+      "delta": "6f88b98a530725cfe32f38112cc31635ec94daca0db704e12688a9f890a010a3"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/TopChrome.test.tsx",
+      "sha256": "289e03afeff2fdd919ed0d261403944f2cc899776f3a98ed6dc90a1ad70dc421",
+      "delta": "ecd9723484ee285451c4acef299dffdd85b0a55ec019f42f63ddf45bb559189e"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/routes.test.tsx",
+      "sha256": "a7cfd0c75a0a17c522613b36e0e4a6f809019ec1ef542f6f6a07241f854fbacc",
+      "delta": "d51cb1e3dd3f891668a5b52960dd70dc0b115f7adb7eabb24534d9763a4b104e"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/pact/PactProfileScreen.test.tsx",
+      "sha256": "1b0e138b1b80dbfe29081464bb4e848119fe1aca139251b88ecf6958a4c2f30e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/pact/PactProfileScreen.tsx",
+      "sha256": "2a6e5826b3e56cc6a645236186a55c37258c7c1c75597551cdbbf59e5ed55b72",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/routes.test.tsx",
+      "sha256": "89e35b37108745c98ef5d9ba0cd5b5ea17432e72064d389f9a8145b1534618a0",
+      "delta": "0c15a9e529060e9085518f352fe1ce7698471b94448df0334bd2609935ca72bd"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/rules.test.ts",
+      "sha256": "450f4719db4d8e8cb77d19018e469cb440a7457289bbf2a5cd5fa77e467c2d74",
+      "delta": "c30b6fab812349fa0cbc6890bbab5c2d2ec50c34dc1a0228d9bb619670499bc1"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/profile/AccountBar.tsx",
+      "sha256": "2818a237d1ccf5929c163b4444450732e7715cc4062e3c222762b6f66cbd7b64",
+      "delta": "c0a07eb501d5eb52b578d6ab34b56231dd3ffae340ae09b2cc215c48d2936563"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/settings/SettingsScreen.test.tsx",
+      "sha256": "be71acfe906b376f6e003a5bef70294cce331673a6243ed9dbe34dd0e3d89b95",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/settings/SettingsScreen.tsx",
+      "sha256": "777baf6df7fc04ece8ac013902ec36ec4ba1cdbd7a52bca770e1b2c994155b13",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/settings/policy-links.test.ts",
+      "sha256": "7c6e9e1241146c718fb7890e4c4379bbe203b6e0f4336797bdcf0a8921a1798c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/settings/policy-links.ts",
+      "sha256": "e7b2be6b91c7df2d2383441cbc9349c0db8e550c60e9a8138d80108ef16002f0",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "93eb3aa6c03b5335e96689f88012879999822354a01e2897b056a15fb0bcd542",
+      "delta": "9ad56b7de277925f94995d94adf83b84e0b549312da33d426f5f5214a66242df"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "b05fe8a3eac18cf86496c495d9908f4118d4802cad55c447dc2fccefe8eef968",
+      "delta": "525cda0942c8494baaf59421e75fdf23c1fb9948dfafb4bb9fb35a466b36e828"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-26/wp8-pact-profile-settings-shell-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-26/wp8-pact-profile-settings-shell.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-26/wp8-pact-profile-settings-shell-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-26/wp8-pact-profile-settings-shell-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp8-pact-profile-settings-shell-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp8-pact-profile-settings-shell-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

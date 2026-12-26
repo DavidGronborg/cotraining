@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { PILL_CLEARANCE } from '../../components/metrics';
@@ -6,6 +8,7 @@ import { devSignInEnabled } from '../../lib/auth/flags';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { useLiveStore } from '../../lib/live/live-store';
+import { opaque } from '../../lib/testing/fixtures';
 import { theme } from '../../lib/theme';
 import TopChrome from './TopChrome';
 
@@ -21,6 +24,18 @@ jest.mock('expo-router', () => {
   return { Link: ({ children }: { children: string }) => <Text>{children}</Text> };
 });
 jest.mock('../../lib/auth/flags', () => ({ devSignInEnabled: jest.fn(() => false) }));
+// The account bar reads the pacts query for its Pact link (W6): a provider, and a list that stays loading (no
+// pact, and no state update after the frame is measured).
+jest.mock('../../lib/api/pact', () => ({
+  ...jest.requireActual('../../lib/api/pact'),
+  listPacts: jest.fn(() => new Promise(() => {})),
+}));
+
+let client: QueryClient;
+const realAuthed = useSession.getState().authed;
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
 
 const devFlag = devSignInEnabled as jest.Mock;
 
@@ -30,28 +45,35 @@ function frameStyle() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   devFlag.mockReturnValue(false);
-  useSession.setState({ status: 'signed-out' });
+  // A stand-in bearer: with no stored pair the real `authed` would end the session the test sets up.
+  useSession.setState({ status: 'signed-out', authed: async (call) => call(opaque('access')) });
+});
+
+afterEach(() => {
+  client.clear();
+  useSession.setState({ authed: realAuthed });
 });
 
 describe('TopChrome (review F-M2)', () => {
   it('with the test sign-in on, the strip sits below the status bar, its colour filling the inset', async () => {
     devFlag.mockReturnValue(true);
-    await render(<TopChrome />);
+    await render(<TopChrome />, { wrapper });
     expect(screen.getByText(da.devSignIn.banner)).toBeTruthy();
     expect(frameStyle()).toMatchObject({ paddingTop: TOP, backgroundColor: theme.color.ink });
   });
 
   it('signed in with the flag off, the account bar sits below the status bar', async () => {
     useSession.setState({ status: 'signed-in' });
-    await render(<TopChrome />);
+    await render(<TopChrome />, { wrapper });
     expect(screen.getByText(da.account.profile)).toBeTruthy();
     expect(screen.queryByText(da.devSignIn.banner)).toBeNull();
     expect(frameStyle()).toMatchObject({ paddingTop: TOP, backgroundColor: theme.color.ground });
   });
 
   it('signed out with the flag off, the screens below still start under the inset', async () => {
-    await render(<TopChrome />);
+    await render(<TopChrome />, { wrapper });
     expect(screen.queryByText(da.account.profile)).toBeNull();
     expect(frameStyle()).toMatchObject({ paddingTop: TOP });
   });
@@ -64,13 +86,13 @@ describe('TopChrome with the camera-live pill (AC-4.11: never covered)', () => {
     devFlag.mockReturnValue(flag);
     useSession.setState({ status: 'signed-in' });
     useLiveStore.getState().startLive();
-    await render(<TopChrome />);
+    await render(<TopChrome />, { wrapper });
     expect(frameStyle()).toMatchObject({ paddingTop: TOP + PILL_CLEARANCE });
   });
 
   it('idle, takes the inset only', async () => {
     useSession.setState({ status: 'signed-in' });
-    await render(<TopChrome />);
+    await render(<TopChrome />, { wrapper });
     expect(frameStyle()).toMatchObject({ paddingTop: TOP });
   });
 });

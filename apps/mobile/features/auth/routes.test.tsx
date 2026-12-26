@@ -1,13 +1,16 @@
 // Negative control 1 (task): with the D8 flag off, the test sign-in screen cannot be reached, by link or by
 // URL. Renders the real root layout and the real route modules through expo-router's test router.
+import { userEvent } from '@testing-library/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import RootLayout from '../../app/_layout';
 import HomeRoute from '../../app/index';
 import InviteCodeRoute from '../../app/invite/[code]';
 import InviteRoute from '../../app/invite/index';
+import PactIndexRoute from '../../app/pact/index';
 import PactTermsRoute from '../../app/pact/terms';
 import ProfileRoute from '../../app/profile';
+import SettingsRoute from '../../app/settings';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
 import WelcomeRoute from '../../app/welcome/index';
@@ -46,8 +49,10 @@ const routes = {
   _layout: RootLayout,
   index: HomeRoute,
   profile: ProfileRoute,
+  settings: SettingsRoute,
   'invite/index': InviteRoute,
   'invite/[code]': InviteCodeRoute,
+  'pact/index': PactIndexRoute,
   'pact/terms': PactTermsRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
@@ -102,6 +107,23 @@ describe('the session guards', () => {
     await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
     expect(screen.queryByText(da.profile.title)).toBeNull();
     expect(r.getPathname()).not.toBe('/profile');
+  });
+
+  it('signed out, /settings shows the welcome screen and not settings (W6)', async () => {
+    setFlag(false);
+    const r = await renderRouter(routes, { initialUrl: '/settings' });
+    await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
+    expect(screen.queryByText(da.settings.title)).toBeNull();
+    expect(r.getPathname()).not.toBe('/settings');
+  });
+
+  it('signed in, the account bar links to Settings, which opens (W6)', async () => {
+    setFlag(false);
+    mockTokens.current = { access: opaque('access-1'), refresh: opaque('refresh-1'), expiresAt: Date.now() + 600_000 };
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await userEvent.setup().press(await screen.findByText(da.account.settings));
+    await waitFor(() => expect(screen.getByText(da.settings.language)).toBeTruthy());
+    expect(r.getPathname()).toBe('/settings');
   });
 
   it('signed in, the account bar links to the profile', async () => {

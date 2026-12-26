@@ -17,10 +17,11 @@ import { queryClient } from '../lib/query-client';
 import { theme } from '../lib/theme';
 
 /**
- * The guarded stack. With no pact the pact routes do not exist (AC-8.5): `pact/terms` is guarded by `hasPact`,
- * which is false while the pacts list loads, on an error with nothing cached, and with no pact that has not
- * ended. Today (`index`) decides by data and offers only the invite path then; the invite routes and the
- * profile (sign-out lives there) stay open to any signed-in user (docs/DECISIONS.md W5 decisions 6 and 9).
+ * The guarded stack. With no pact the pact routes do not exist (AC-8.5): `pact/index` (the pact profile, screen
+ * 21) and `pact/terms` are guarded by `hasPact`, which is false while the pacts list loads, on an error with
+ * nothing cached, and with no pact that has not ended. Today (`index`) decides by data and offers only the invite
+ * path then; the invite routes, the profile and settings (screen 22; sign-out lives in both) stay open to any
+ * signed-in user (docs/DECISIONS.md W5 decisions 6 and 9, W6 decision 1).
  */
 function Routes({ status }: { status: SessionStatus }) {
   const signedIn = status === 'signed-in';
@@ -35,10 +36,12 @@ function Routes({ status }: { status: SessionStatus }) {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="index" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="settings" />
         <Stack.Screen name="invite/index" />
         <Stack.Screen name="invite/[code]" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && hasPact}>
+        <Stack.Screen name="pact/index" />
         <Stack.Screen name="pact/terms" />
       </Stack.Protected>
       <Stack.Protected guard={signedOut}>

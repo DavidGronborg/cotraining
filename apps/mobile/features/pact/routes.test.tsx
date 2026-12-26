@@ -1,6 +1,6 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
-// layout's guard is reduced to `signedIn`). Also: an invite link opens its preview signed in, and after sign-in
+// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6). Also: an invite link opens its preview signed in, and after sign-in
 // when it arrived signed out; sign-out forgets the pacts cache and a held code.
 import { userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -10,8 +10,10 @@ import RootLayout from '../../app/_layout';
 import HomeRoute from '../../app/index';
 import InviteCodeRoute from '../../app/invite/[code]';
 import InviteRoute from '../../app/invite/index';
+import PactIndexRoute from '../../app/pact/index';
 import PactTermsRoute from '../../app/pact/terms';
 import ProfileRoute from '../../app/profile';
+import SettingsRoute from '../../app/settings';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
 import WelcomeRoute from '../../app/welcome/index';
@@ -56,8 +58,10 @@ const routes = {
   _layout: RootLayout,
   index: HomeRoute,
   profile: ProfileRoute,
+  settings: SettingsRoute,
   'invite/index': InviteRoute,
   'invite/[code]': InviteCodeRoute,
+  'pact/index': PactIndexRoute,
   'pact/terms': PactTermsRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
@@ -142,6 +146,24 @@ describe('signed in with no pact (AC-8.5)', () => {
     expect(screen.queryByText(da.pactTerms.consent)).toBeNull();
   });
 
+  it('/pact does not exist: it lands on the invite path, never the pact profile (W6)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/pact' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/pact');
+    expect(screen.queryByText(da.pactProfile.title)).toBeNull();
+    expect(screen.queryByText(da.account.pact)).toBeNull();
+  });
+
+  it('/pact does not exist while the pacts list is still loading', async () => {
+    signIn();
+    mocked.listPacts.mockReturnValue(new Promise(() => {}));
+    const r = await renderRouter(routes, { initialUrl: '/pact' });
+    await waitFor(() => expect(screen.getByLabelText(da.loading)).toBeTruthy());
+    expect(r.getPathname()).toBe('/');
+    expect(screen.queryByText(da.pactProfile.title)).toBeNull();
+  });
+
   it('the invite routes are reachable', async () => {
     signIn();
     const r = await renderRouter(routes, { initialUrl: '/invite' });
@@ -164,6 +186,16 @@ describe('signed in with a pact', () => {
     const r = await renderRouter(routes, { initialUrl: '/pact/terms' });
     await waitFor(() => expect(screen.getByText(da.pactTerms.consent)).toBeTruthy());
     expect(r.getPathname()).toBe('/pact/terms');
+  });
+
+  it("the account bar's Pact link opens the pact profile (W6)", async () => {
+    signIn();
+    mocked.listPacts.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await userEvent.setup().press(await screen.findByText(da.account.pact));
+    await waitFor(() => expect(screen.getByTestId('pact-profile')).toBeTruthy());
+    expect(r.getPathname()).toBe('/pact');
+    expect(screen.getByText(da.pactProfile.title)).toBeTruthy();
   });
 
   it("Today's Sign the terms key opens the terms once the list has loaded", async () => {

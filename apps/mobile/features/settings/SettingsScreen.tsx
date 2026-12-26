@@ -1,0 +1,185 @@
+// Screen 22, Settings (`/settings`), as a shell: the language (saved to /v1/me through the session's typed
+// `updateProfile`), a link to the profile for name and timezone, the policy pages and sign-out. What it
+// deliberately leaves out: export my data and delete account come with WP9, push and quiet-hours settings with
+// WP7; nothing here reads `me.devices` or calls a push API, and `SettingsScreen.test.tsx` fails if an export,
+// delete or push control renders. States per UX-SPEC 5: loading and an error or offline profile read with Retry,
+// "Couldn't save. Retry." on a failed save, and the saved confirmation as inline text in a polite live region,
+// never a Modal or a sheet (the camera-live pill must stay visible: components/modal-guard.test.ts).
+import { Link } from 'expo-router';
+import { type ReactElement, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ScreenHeader } from '../../components/ScreenHeader';
+import type { Me, MePatch } from '../../lib/api/me';
+import { type Outcome, useSession } from '../../lib/auth/session';
+import { LOCALES, type Locale } from '../../lib/i18n';
+import { theme } from '../../lib/theme';
+import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { type PolicyKind, policyLink } from './policy-links';
+
+const POLICIES: readonly PolicyKind[] = ['privacy', 'terms'];
+
+function isLocale(value: string): value is Locale {
+  return (LOCALES as readonly string[]).includes(value);
+}
+
+/** The profile's language; for a locale the app has no catalogue for, the language the app shows, as
+ * `session.applyMe` keeps it, so the chips never disagree with the screen. */
+export function asLocale(value: string, shown: string): Locale {
+  if (isLocale(value)) return value;
+  return isLocale(shown) ? shown : 'da';
+}
+
+function PolicyRow({ kind, locale }: { kind: PolicyKind; locale: Locale }): ReactElement {
+  const { t } = useTranslation();
+  const url = policyLink(kind, locale);
+  const label = t(`settings.${kind}`);
+  if (url === undefined) {
+    return (
+      <Pressable
+        testID={`settings-policy-${kind}`}
+        accessibilityRole="link"
+        accessibilityLabel={`${label}, ${t('settings.notPublished')}`}
+        accessibilityState={{ disabled: true }}
+        disabled
+        style={ui.block}
+      >
+        <Text style={ui.label}>{label}</Text>
+        <Text style={ui.label}>{t('settings.notPublished')}</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      testID={`settings-policy-${kind}`}
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={() => void Linking.openURL(url)}
+      style={ui.block}
+    >
+      <Text style={ui.link}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function SettingsBody({ me }: { me: Me }): ReactElement {
+  const { t, i18n } = useTranslation();
+  const updateProfile = useSession((s) => s.updateProfile);
+  const signOut = useSession((s) => s.signOut);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<'saved' | 'failed' | null>(null);
+  const [lastPatch, setLastPatch] = useState<MePatch | null>(null);
+  const locale = asLocale(me.locale, i18n.language);
+
+  const save = async (patch: MePatch) => {
+    setBusy(true);
+    setResult(null);
+    setLastPatch(patch);
+    const outcome: Outcome = await updateProfile(patch);
+    setBusy(false);
+    setResult(outcome.ok ? 'saved' : 'failed');
+  };
+
+  return (
+    <>
+      <View style={ui.block}>
+        <Text style={ui.label}>{t('settings.language')}</Text>
+        <View style={ui.row}>
+          {LOCALES.map((l) => (
+            <Pressable
+              key={l}
+              accessibilityRole="button"
+              accessibilityLabel={t(`home.language.${l}`)}
+              accessibilityState={{ selected: l === locale, disabled: busy }}
+              disabled={busy}
+              onPress={() => {
+                if (l !== locale) void save({ locale: l });
+              }}
+              style={[ui.chip, l === locale && ui.chipSelected]}
+            >
+              <Text style={[ui.label, l === locale && ui.chipSelectedText]}>{t(`home.language.${l}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      {result === 'saved' ? (
+        <Text
+          testID="settings-saved"
+          accessibilityLiveRegion="polite"
+          accessibilityRole="text"
+          style={[ui.body, ui.ok]}
+        >
+          {t('settings.saved')}
+        </Text>
+      ) : null}
+      {result === 'failed' && lastPatch !== null ? (
+        <View style={ui.block} testID="settings-save-error">
+          <ErrorText>{t('settings.saveError')}</ErrorText>
+          <ActionButton label={t('retry')} secondary busy={busy} onPress={() => void save(lastPatch)} />
+        </View>
+      ) : null}
+      <Link href="/profile" style={ui.link} accessibilityRole="link">
+        {t('settings.profile')}
+      </Link>
+      <View style={ui.block}>
+        <Text style={ui.label}>{t('settings.policies')}</Text>
+        {POLICIES.map((kind) => (
+          <PolicyRow key={kind} kind={kind} locale={locale} />
+        ))}
+      </View>
+      <ActionButton label={t('profile.signOut')} secondary disabled={busy} onPress={() => void signOut()} />
+    </>
+  );
+}
+
+export default function SettingsScreen(): ReactElement {
+  const { t } = useTranslation();
+  const me = useSession((s) => s.me);
+  const loadMe = useSession((s) => s.loadMe);
+  const [failure, setFailure] = useState<'offline' | 'error' | null>(null);
+
+  const read = () => {
+    setFailure(null);
+    return loadMe().then((o) => {
+      if (!o.ok) setFailure(o.kind === 'network' ? 'offline' : 'error');
+    });
+  };
+
+  useEffect(() => {
+    if (me !== null) return;
+    let live = true;
+    void loadMe().then((o) => {
+      if (live && !o.ok) setFailure(o.kind === 'network' ? 'offline' : 'error');
+    });
+    return () => {
+      live = false;
+    };
+  }, [me, loadMe]);
+
+  return (
+    <View style={styles.fill}>
+      <ScreenHeader title={t('settings.title')} underChrome />
+      <ScrollView contentContainerStyle={styles.content} testID="settings">
+        {me !== null ? (
+          <SettingsBody me={me} />
+        ) : failure !== null ? (
+          <View style={ui.block} testID={failure === 'offline' ? 'settings-offline' : 'settings-error'}>
+            <ErrorText>{t(failure === 'offline' ? 'settings.offline' : 'settings.loadError')}</ErrorText>
+            <ActionButton label={t('retry')} secondary onPress={() => void read()} />
+          </View>
+        ) : (
+          <View style={ui.row}>
+            <ActivityIndicator color={theme.color.inkSoft} />
+            <Text style={ui.body}>{t('settings.loading')}</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: theme.color.ground },
+  content: { padding: theme.space.l, gap: theme.space.l },
+});
