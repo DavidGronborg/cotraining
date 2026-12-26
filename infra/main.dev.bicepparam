@@ -17,7 +17,7 @@ param pgAdminLogin = 'ctadmin'
 param pgAdminPassword = readEnvironmentVariable('PG_ADMIN_PASSWORD', '')
 
 // First deploy (2026-12-21) + 90 days, set when David chose to host now (docs/DEPLOY.md step 5).
-param decommissionDate = '2027-03-21'
+param decommissionDate = '2027-03-26'
 
 // The identity and database secrets are wired by name in main.bicep and created by
 // scripts/hosting-secrets.ps1; this list is for later slices' extra Key Vault secret names (for example pact).
