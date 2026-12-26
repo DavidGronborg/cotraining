@@ -326,6 +326,41 @@ describe('profile and sign-out', () => {
     expect(s.getState()).toMatchObject({ status: 'signed-out', me: null, notice: null });
   });
 
+  it('a refresh started while the logout call is in flight sends nothing and stores nothing (RT32)', async () => {
+    const { deps, stored, order } = fakeDeps(live('1'));
+    let releaseLogout: () => void = () => {};
+    let releaseRefresh: (p: ReturnType<typeof pair>) => void = () => {};
+    deps.api.signOut.mockReturnValue(new Promise<void>((r) => (releaseLogout = r)));
+    deps.api.refreshTokens.mockReturnValue(new Promise((r) => (releaseRefresh = r)));
+    const s = createSessionStore(deps);
+    await s.getState().bootstrap();
+    const leaving = s.getState().signOut();
+    while (deps.api.signOut.mock.calls.length === 0) await new Promise((r) => setTimeout(r, 0));
+    const refreshing = s.getState().refresh().catch((err: unknown) => err);
+    await new Promise((r) => setTimeout(r, 0));
+    releaseLogout();
+    await leaving;
+    releaseRefresh(pair('2'));
+    await refreshing;
+    expect(deps.api.refreshTokens).not.toHaveBeenCalled();
+    expect(order).not.toContain(`save:${opaque('access-2')}`);
+    expect(stored()).toBeNull();
+    expect(s.getState()).toMatchObject({ status: 'signed-out', me: null });
+  });
+
+  it('a finished sign-out leaves refresh open again: it fails on the missing token, not on the sign-out', async () => {
+    const { deps } = fakeDeps(live('1'));
+    const s = createSessionStore(deps);
+    await s.getState().bootstrap();
+    await s.getState().signOut();
+    const err = await s
+      .getState()
+      .refresh()
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ kind: 'unauthorized', message: 'no refresh token stored' });
+  });
+
   it('sign-out clears the device even when the logout call fails', async () => {
     const { deps, stored } = fakeDeps(live('1'));
     deps.api.signOut.mockRejectedValue(new ApiError('network', 'Network request failed'));

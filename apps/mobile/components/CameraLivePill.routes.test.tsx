@@ -1,6 +1,7 @@
 // The route-level test of AC-4.11: every route under app/, rendered through the real root layout,
 // shows the camera-live indicator while a session is live, and none while idle. The routes are read
-// from the file system, so a route a later slice adds is covered without editing this test. It lives
+// from the file system, so a route a later slice adds is covered without editing this test. The session is
+// seeded per route, because the root layout's guards decide which routes exist (see seed below). It lives
 // in components/, not app/, because expo-router turns every file under app/ into a route.
 import { readdirSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
@@ -9,10 +10,14 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { getHealth } from '../lib/api/health';
+import { getMe } from '../lib/api/me';
+import { devSignInEnabled } from '../lib/auth/flags';
+import { useSession } from '../lib/auth/session';
 import { da } from '../lib/i18n/da';
 import { en } from '../lib/i18n/en';
 import { useLocaleStore } from '../lib/i18n/locale-store';
 import { useLiveStore } from '../lib/live/live-store';
+import { me, opaque } from '../lib/testing/fixtures';
 
 // Each case renders the real app/ tree through expo-router. A cold run of this suite measured about
 // 28 s, and one case failed once in 282 under load against jest's default 5 s per test (round-1 review,
@@ -28,6 +33,45 @@ jest.mock('../lib/api/health', () => {
 jest.mock('../lib/api/config', () => ({
   apiBaseUrl: () => 'http://api.synthetic.test',
 }));
+
+jest.mock('../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
+jest.mock('../lib/auth/token-store', () => ({
+  loadTokens: jest.fn(async () => null),
+  saveTokens: jest.fn(async () => {}),
+  clearTokens: jest.fn(async () => {}),
+}));
+jest.mock('../lib/auth/flags', () => ({
+  ...jest.requireActual('../lib/auth/flags'),
+  devSignInEnabled: jest.fn(() => false),
+}));
+
+const realBootstrap = useSession.getState().bootstrap;
+const mockedDevSignIn = devSignInEnabled as jest.MockedFunction<typeof devSignInEnabled>;
+const mockedGetMe = getMe as jest.MockedFunction<typeof getMe>;
+
+/**
+ * The root layout's session guards (app/_layout.tsx) decide which routes exist, so each route is rendered
+ * in the session state that reaches it. The welcome routes are signed out (the test sign-in with its flag
+ * on), screen 2 holds a provider credential, and every other route, also one a later slice adds, is signed
+ * in. The guards themselves are tested in features/auth/routes.test.tsx.
+ */
+function seed(route: string) {
+  const base = { notice: null, bootstrap: async () => {} };
+  mockedDevSignIn.mockReturnValue(route === '/welcome/dev');
+  mockedGetMe.mockResolvedValue(me());
+  if (route === '/welcome' || route === '/welcome/dev') {
+    useSession.setState({ ...base, status: 'signed-out', me: null, pending: null });
+  } else if (route === '/welcome/age') {
+    useSession.setState({
+      ...base,
+      status: 'age-needed',
+      me: null,
+      pending: { provider: 'apple', idToken: opaque('id'), nonce: opaque('nonce') },
+    });
+  } else {
+    useSession.setState({ ...base, status: 'signed-in', me: me(), pending: null });
+  }
+}
 
 const APP = join(__dirname, '..', 'app');
 
@@ -73,6 +117,8 @@ afterEach(async () => {
     await useLocaleStore.getState().setLocale('da');
   });
   jest.restoreAllMocks();
+  mockedDevSignIn.mockReturnValue(false);
+  useSession.setState({ status: 'loading', me: null, pending: null, notice: null, bootstrap: realBootstrap });
 });
 
 describe('the route enumeration', () => {
@@ -97,6 +143,8 @@ describe('the route enumeration', () => {
 });
 
 describe.each(routes)('route %s through the real root layout (AC-4.11)', (route) => {
+  beforeEach(() => seed(route));
+
   it('shows the indicator, named in da and en, while a session is live', async () => {
     useLiveStore.getState().startLive();
     await renderRouter(APP, { initialUrl: route });
@@ -128,6 +176,7 @@ describe('the root layout announces once on iOS (AC-4.11)', () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    seed('/');
     useLiveStore.getState().startLive();
     await renderRouter(APP, { initialUrl: '/' });
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();

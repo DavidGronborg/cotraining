@@ -1,0 +1,826 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp1-mobile-signin-profile-r2",
+  "run": "wf-wave-wp1-mobile-signin-profile-r2",
+  "label": "union-review:wp1-mobile-signin-profile-r2",
+  "sealedAt": "2026-12-26T15:51:05.262Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-26/wf-wave-wp1-mobile-signin-profile-r2-union-review.md",
+    "sha256": "949423d3b08651100b74fcd2d376d1dfda4c3985b8efa9d561fc3c6597cfd469"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "d0b3bd5ae0e7cf7c0586e980801c0200edb8aed0"
+  },
+  "head": "37ee59e0a386a3a6802240798312c39518b2333a",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "868aa3e6e2b95ca787c2069eb2dcfc9a6cf95d72ddba20e93d1192b6672d9dd6",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.test.ts",
+      "sha256": "818f789e1574e60af8871b696c20adf4760b84d4c83aaadcd9fcb35b16473504",
+      "delta": "4123ac8721862990c49fe7a6cc387d9dcf930ef8e5cf61b31b03f909aec7e65d"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.ts",
+      "sha256": "d89ecc704c713e6f5faf3c2a599c071b3a7fc7db0066a81e93f90817ad5e82f0",
+      "delta": "1c423957ab7afdd87f78d2ef0e9bf06736bfd89ec29b02ea3fd53c93c1ba974d"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "8a374be1758bc33566ebefceea3612fb6e7638badb93f7e28dcd62c6d04bbbe2",
+      "delta": "5ba1472f443f6dac29ad8b8a627545b0c3d8da680925e81c5a22b6af7cdd6394"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/profile.tsx",
+      "sha256": "69d1c9925a49062295ff2c472c8591a9df0122f82d0bbee48cc9b42c63b40426",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/welcome/age.tsx",
+      "sha256": "8048696331ea08288e4aace688ca4395a5398a3a62fd37d9d2f6a0b18eed2237",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/welcome/dev.tsx",
+      "sha256": "f94315e5950c962c9a530f3b48112b1c775b7232948e2d15aa4dc5d2c13371eb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/welcome/index.tsx",
+      "sha256": "3a4060ebd3635456cfe755cbd2fdfb7301f37a4875055664ff50748c13875d54",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "6ded05885e90f389eef7f52a1db26d8e57d97d36c36f779983d901cdfd4e837b",
+      "delta": "eaf3ed09050a74ca53468a70dc60d5cda9539001096b39adfcb35e98d1deec34"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/eas.json",
+      "sha256": "3dd2f941328c7368d4069fa5c5a45bb2981f0895ba3a30258a64b26694d81eee",
+      "delta": "457ed99a3fa4603997217376fed7883f17444577008d587273c5897a0dbfd99f"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/AgeScreen.test.tsx",
+      "sha256": "09364186e095fb94e6546bcd4774185977873c9e755919bb2a04005bf50e0675",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/AgeScreen.tsx",
+      "sha256": "da5360867c68a180c7c102c963af52bbdecff9765280aba13b641d625f700a5d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/DevSignInBanner.tsx",
+      "sha256": "bab1c2172ce9f9c9f3fee86ef4eff101408da86433c7bd73db63e2b2f8d8ce21",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/DevSignInScreen.test.tsx",
+      "sha256": "7b99b9b1a6e1c284f9153aa49fb9d574dca0cb721677199596da5e9077e74afc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/DevSignInScreen.tsx",
+      "sha256": "322687ab2a370d819bd9ce7886f4f4ee42fd46d36c377c50569296cec1ae5b82",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/TopChrome.test.tsx",
+      "sha256": "5ec12f12f66c1a76a866b9ec4291074e4464a421c99745acacf78396709d8c55",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/TopChrome.tsx",
+      "sha256": "6dfadb5cb9a397e28a732aeeadc23e3ea655d91d331ee376868a8b53b18cf34b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/WelcomeScreen.test.tsx",
+      "sha256": "e2c8aeb3bf9e59544dc9345729d4231e54592d4d98624b593ebf78283a75223d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/WelcomeScreen.tsx",
+      "sha256": "14a64765bc2dbe3401b654a1878fcf7e914132504baee173696dce67d2e264d5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/routes.test.tsx",
+      "sha256": "791560e16f55510dfeae632a5b96257f3b25fb46d0fc1b9f4a8fc3164e8c6a0c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/ui.tsx",
+      "sha256": "ae76b8eab9d89fb8f3d6f120b9c2e5ccf056458e0b095c59fe28d29dca262c88",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/profile/AccountBar.tsx",
+      "sha256": "7fbf4037c6dfda4a8296a416830d68cc6f4e1c298086c21ed4cc4015b099af9c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/profile/ProfileScreen.test.tsx",
+      "sha256": "82440365fa96ee58a8bd6fab028a0c7c78587c454fefc371e253792876989604",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/profile/ProfileScreen.tsx",
+      "sha256": "9925fbaf7be3ecf8891a2f838ecf565e7597ffd31171a36c2618883704c4c9d7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/auth.test.ts",
+      "sha256": "5390fbcf6b1d8a295a117e0c61ad80c71c4477fac857a299e21c47044e762611",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/auth.ts",
+      "sha256": "50ef36551b68af625b194f784adc52b589a1245449aee78e17e4113d0175c394",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/http.test.ts",
+      "sha256": "b2d8765b508669b4ded69c7b7bf822652c52ab13937ec74c859db7cf569d33ef",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/http.ts",
+      "sha256": "6966c9357d016209522e232a6a3af67449e2e3dcba1df490800a90e431c0e641",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/me.test.ts",
+      "sha256": "322c0fcaec4c889b6c94ea68ac10bec6ef021d0684e82e87036df572f0df0f62",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/me.ts",
+      "sha256": "6f979d8b4371fcc8295729d7f12992c2b081a3c8eabe848d60a8c6aef3217ab1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/capability.test.ts",
+      "sha256": "490ed644863faf0244727074d4ccb1c805217e28390ccf96cab29b9318cf8605",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/capability.ts",
+      "sha256": "f1213b5fdedb1ef4c99ba5f5d3f6fae03a0b6733f2d7645ad63e5cb529f72514",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/device-zone.test.ts",
+      "sha256": "171e192b312d207f8bd5a7f7515b647b6a2de63ab960fb6286bdd1237ef641a3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/device-zone.ts",
+      "sha256": "2a4db1692576b3769dd6f3afeffa688fefb2e39846ae4ab3ac4b8d8d68ddeb4e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/flags.test.ts",
+      "sha256": "f84be056e88d0e1c9e1b2d0bf99275023a96cd20fdd15dc4563fabab4dc9c8c1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/flags.ts",
+      "sha256": "d2d3181ec2c59b7151f76667844f407d3442fee365807ee7d58526be2c535d6f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/no-async-storage.test.ts",
+      "sha256": "77fb0a80459039f0fe771fa96422070e62aab131ae2eb6f27907ead0b9b66413",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/nonce.test.ts",
+      "sha256": "8097a03019f2160e60b02a430c9f2f765e5ddd49541d18c86ac83bbcaab199e0",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/nonce.ts",
+      "sha256": "c6bd824b1128ac1221f7a50086bf5436679e5bd528e596446114a739d8f7c765",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/providers/apple.test.ts",
+      "sha256": "897af1a69bbac44c9ce1c88a32b193fb076eb2d81eaa59992e72bd7f8a4bd979",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/providers/apple.ts",
+      "sha256": "56f624f78bb61c2c041decd3b56bb29b3838ac5eb4820a4b059691bfa235ecc3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/providers/google-library.test.ts",
+      "sha256": "676c9c9975153dc22a517e3619d429c4ceddddd545669fe62ca1856d397820a1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/providers/google.test.ts",
+      "sha256": "71e86915f1e9327d85332a3a51c7d49fcdadc8d7cd335c306babcccef2e3f84d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/providers/google.ts",
+      "sha256": "94dce128f050273452cb8f67f6c44d63a856860cc4aad7b3698e9727f8ffcc43",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/session.test.ts",
+      "sha256": "b314519bf525019849d7e95ebe8c82eecffc7b2d9441783fd40ad81e6b9038af",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/session.ts",
+      "sha256": "1e8d705bb3258d58d658e07d31be04e3f7703e05951226ace8a4a5add83a93c6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/token-store.test.ts",
+      "sha256": "309854e020e057ad67725e7f2990844e707c7ed087750e316e65ee9ee95963df",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/token-store.ts",
+      "sha256": "438e6bf79957cf16e9a9e13329b9a1469da43dc524ee6733e2d68cd1be9e8721",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "3ada95d6d86659cbe94a6a2ff0bcca09cd4883913454e431095b0136f75a580b",
+      "delta": "b433230437e3b0820d241cfbf8b68904a3f3db9a505c59275df328309f102db3"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "8346b845ebf1f261c32e2fc18d6d8e28d210ee49abc93a5354a0e3abcdb68dd3",
+      "delta": "05d99b0a9a7be76e810211b596812234be552d6542473b9a2fb6dac8ce166af4"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/testing/fixtures.ts",
+      "sha256": "9278899191e8e5efe40d408ad38af87d078472f5d845c4ff55c4b7e8642a0495",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/package.json",
+      "sha256": "b722e0a3af55629f5511f396058961d57233778d0523a840cd643462c59ff904",
+      "delta": "3d44ab8d98ebf97113ef9258f4d931ac2becb263770c15040f66b4038b14cd05"
+    },
+    {
+      "status": "M",
+      "path": "package-lock.json",
+      "sha256": "0af73d2485c17a6d2b8cb90d7bced0c572947df78d6ecd3e4fca7a7fc271d911",
+      "delta": "f645cb0c22c124a5043a34f70092cce20e8b40212a38e999d899373fc8bef40d"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "257e681f1117780e05466ceec3c23068964652e03dd9b41dd15fb2040ae184ab",
+      "delta": "5addf3f1b02f0f44e93a466dcfb98245b724cc5e27a65ace01cb22b27e13a5bc"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "6de60e58e80d31d096599a82e05c639f1ab69545290d265912ac6f001dcaf7e5",
+      "delta": "eeb4ebc5e17c496706d604c745146d22f7d9df0d593e7ae21ceef7493278fbb7"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0002_identity.py",
+      "sha256": "3fa84186e1abe03d66d2d87dd07ddbdd92e25f15d00a16ed63898681ef287bb9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/__init__.py",
+      "sha256": "c978eb52caccf3d1042f2c3220cd10259cd4d98639c94a269d5d3ec9606472fa",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/config.py",
+      "sha256": "05beacf4397681a4c9b629c556fa0b73bcd72994b2c596fe612618de2ccfed35",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/dev_signin.py",
+      "sha256": "678ab37ecf5d44f9b080b129d5f385549cfa848366a1e553a40e61a3a8fdafc3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/email_logging.py",
+      "sha256": "df6ea4a844325934b758066bc1c1e87018640b14d48922417ad5568487d5e660",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/ids.py",
+      "sha256": "22204dd6c88ab5cf34be38811a79d6e19776e358253cfcaa2684a32efb171d0e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/jwt_tokens.py",
+      "sha256": "052aefbc7b31319c0e2a6cd5f972721a6ca37ca3bd631a7022166c20e6227250",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/providers.py",
+      "sha256": "d55e09f7b49fc2221810a5be7bc8ea06d3c41dc57cd70b975d1c630ea19a1000",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "2ea1bc52638b3af98949cea09b36e1412bffc896d203fcd4dd0df08340c74a68",
+      "delta": "1630840100f9f156c672b20848b7593eaee2ff1ac1f59cbcc29baf71ea2ceca3"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/identity.py",
+      "sha256": "991bc1f81799fa929cf999a168c9b3feb144e38a39859e919fba92e2fe105002",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "00f92c5e5540e668ae28957fcc647ddd013a338bfbc3c2fddbf4b6eafc08e44e",
+      "delta": "81a73a425d636462001379deb6005511746887baa419a138f0bdde142b694d38"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "4ae0e80dc06dea3b731446bebee1777351b7be5595d375442ecceb909743f831",
+      "delta": "79be6577c0b3c70e97c9cb8d577d535bb25e5bc5040c94f426ce8b68df3b18ec"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/__init__.py",
+      "sha256": "93e21369a00b5b64e75eaeee439272365d4cfe5742c56191f8bd199e64bfa610",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/commands.py",
+      "sha256": "008630cf7a47ffcb3a0dc8bc1c9973742287260faebda081d1448e84f2b7c6fc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/model.py",
+      "sha256": "6dd308e7ae314a35b85b00bdaf2d139e5c3ceaa9c3f552c73d10e4462fdc20bf",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/rate_limit.py",
+      "sha256": "5a6ad4daceb3b982baf772c06b76cc63de4d6250532c27e3459c07f24b510238",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/identity/secrets_util.py",
+      "sha256": "39cbc98527cb4634564f6f0c5ec1a9fb61fd23ebcd65045fe753af684ebcbb12",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "e9dde3a5ab8a6f0055308c39600d622cc26d47e56a04fe96a54dc73f052b3c9b",
+      "delta": "2d60f260aff1b398821e081060f40f21e81a9369b244ad71799a4168b7257775"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "e134ec1dbf7ab996f334522e69c1ffa55338bc50b0f0e30b51a3769d83904b2c",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/entrypoints.py",
+      "sha256": "a34627d3c9ea92b60561ae83a80b1ee538c3fd3bb514609378f36eb17733dc24",
+      "delta": "6117977420c382765e4654eafa9acf3d4bc065fd4702ab09f1b0cd2f81be59fe"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "9e5dd0644532f4238c5cf4de00859e30b00a2662d69995a18e7b5d4105d21027",
+      "delta": "798f757533cbf0bb032a62f28c7ebbff56751f04157d9ca99c68501d230662e3"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/auth.py",
+      "sha256": "e9f4b63d6e93ae50c748a5922e9bb91ca2874986b52ed52c1fc3e45f99af383b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "1e949f7cf1d31a639ba61f5aa5ab088708b63f90e5d6f52020a0b12069041167",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/fields.py",
+      "sha256": "94166bcbc8b2acb4d60cf02711034476e8a1bfadb4b5cdc500e4b2917012b002",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/me.py",
+      "sha256": "1eb1f1f00e7af18f72be97d96a986157e5d213e992b6365c76255b2bf6425370",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "0604792dfe4e970c4422f12d42f9618e8769d3bc46b0b565db9c7963a507c58f",
+      "delta": "942a37ce97ccd8812c222dd6464ec2890c63cd3bb28f5f11aad49f51ff9416f0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/pyproject.toml",
+      "sha256": "9a695b2b2ced8202bdee1b6f097be32a5f55fb13ba1728d1c1fc1ec8713b3eaf",
+      "delta": "053d4f2bc3a9ca23f8633caaf8ad539a00d8dedb403359a6e29516131df6a85f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/identity_support.py",
+      "sha256": "5501c127abbffb1dce0a7c4c48dac68fbbd0901f45243e6cfff5c8b7465b747e",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_events.py",
+      "sha256": "0e3abd1d1226cc476ee68f56843a8b1b94cc98d44418b8d1eac730bff6cb5eff",
+      "delta": "c0a123d5640ce92c162f9926856f4399d0e2e777a74ce9156b82b010096ea284"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_identity_commands.py",
+      "sha256": "070beac3475eedf8f0f20524170e15e1e78e62731ed8cabb2baafef136866286",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_rate_limit.py",
+      "sha256": "926bca073cfdb87f1a7c43b2cf1e87f0722361ac0c51cec15367557b5e27402f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/keys.py",
+      "sha256": "84e1e2b703f214e1d5dd74b883b3b1ef9073921b9803b01cab91871ff52fa1f5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_config.py",
+      "sha256": "ed09d33ebb6fd36023dc4e89b941fc9968c08bf948f506a2b66276f6a3b4235f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_dev_signin.py",
+      "sha256": "03e6335c035623407799563e964627ffc9c5a4ab80d05cc5005cc8fbe6d9eefb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_email_logging.py",
+      "sha256": "863d61e8a2b4fe6b3fa71b6c0b93229f064d5d6d377725a12a559f6c109a7242",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_ids.py",
+      "sha256": "8bd9ef90c68724e301ddf9cfcb931226bd0019aaee83b4d3da1bfdd553f79b65",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_jwt_tokens.py",
+      "sha256": "0dd1223e18745e55eadbd501a972d8cf1388886ae939957636348350f159b09a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_providers.py",
+      "sha256": "208143ce4f9b3123bc4757e4fb78f595f9deb74ecffcb2158f879de0c8854ac2",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_identity_events.py",
+      "sha256": "9c35a5c6ed3728f372aad0f510088a9ade355a227e0a18f96ee3ade959fc8763",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "5e7d9f574bb80bd94e262011850fff320411d9bcc5f6fd7fb455b5b8ee8a1533",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_identity_store.py",
+      "sha256": "8d7f02b909042b84442b5bcf8425c846fe098c8c9c20a0458bb7b77a727e7f3d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "5f1de1ff83405e0921a6354429cbaf01d5c3710362a95929979baaba636a61f8",
+      "delta": "2f061776cb2dd13687bcc0df91cfac548073cb45b35d4f8c1d7e26454b2444f3"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "44a2f4bd455837300899cd6cd93a3f123a5b7f95967b1db37651b30f5e0d5175",
+      "delta": "17aad73a3bb53eb6110a6373e5401d2eda2c7d31a5161af3c7b591bf81239667"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "da495b3a12a19dad2d4ba7797826823cca812eb6d979676e5eafd615f0774acc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_auth_routes.py",
+      "sha256": "9bfac4928290c93395d6bb5d7ac88263b116a5d2c9348ab29cd04faacecd629b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_fields.py",
+      "sha256": "0e8d58741e0235c36c8a78d71c682ae5de52a4fdd688728af1a5e58047de36b6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_me_routes.py",
+      "sha256": "5175dd941f23859b5c5ae076f8660c325e094d955cac35cbbf7c65e84b5e010c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "e421a9154a8a7fa6af67892d9129baa99992d00ed575c4aa80f42852ced1af01",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_entrypoints.py",
+      "sha256": "6b8c512afa4e3d17c7e6edead6535ed7e4776d0b63a1fa01f84ce44351b2e339",
+      "delta": "0b5fafef407656dcd4c7fcfd3e03b9908ed819955549f225b74468e053d5468f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_openapi_auth.py",
+      "sha256": "657cb02461a10330f98ea524fac56be5145689aa703540c02ebf5f4778f83a9d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "57a86fcf1419b71ae49679a2041ad4f5c658883774d625df661110e9b93f8e1b",
+      "delta": "c3508ee8bd7730bba9c472a72f46ae3c2b56fcac262cc5f71e8b722597577a61"
+    },
+    {
+      "status": "M",
+      "path": "services/api/uv.lock",
+      "sha256": "f4b813dbaace824174f5ef390aaf1ea9c23ba397ba0195de470c620d85f19d43",
+      "delta": "fd7b99ac0d913e56f23a6906d2938b8fa09d256cbf7d5b24788119ed0ef5b9d0"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-21/wp1-identity-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp1-identity-api-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-22/wp1-mobile-signin-profile-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-26/wp1-mobile-signin-profile-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-21/wp1-identity-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp1-identity-api-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-22/wp1-mobile-signin-profile.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-26/wp1-mobile-signin-profile-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-21/wp1-identity-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp1-identity-api-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-22/wp1-mobile-signin-profile-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-26/wp1-mobile-signin-profile-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-21/wp1-identity-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp1-identity-api-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-22/wp1-mobile-signin-profile-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-26/wp1-mobile-signin-profile-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-21/wp1-identity-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp1-identity-api-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-22/wp1-mobile-signin-profile-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp1-mobile-signin-profile-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-26/wp1-mobile-signin-profile-r2-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/RELEASE-IOS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

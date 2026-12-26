@@ -120,6 +120,8 @@ export function createSessionStore(deps: SessionDeps = defaultDeps) {
     let inflight: Promise<string> | null = null;
     /** Bumped when a sign-out starts; a refresh started in an older generation stores nothing. */
     let generation = 0;
+    /** Set while a sign-out runs: a refresh asked for meanwhile is refused before any request leaves (RT32). */
+    let signingOut = false;
 
     const stored = (p: TokenPair): StoredTokens => ({
       access: p.access_token,
@@ -257,6 +259,7 @@ export function createSessionStore(deps: SessionDeps = defaultDeps) {
       },
 
       refresh: () => {
+        if (signingOut) return Promise.reject(new SignedOutDuringRefresh());
         if (inflight === null) {
           const started = generation;
           inflight = (async () => {
@@ -296,15 +299,21 @@ export function createSessionStore(deps: SessionDeps = defaultDeps) {
 
       signOut: async () => {
         generation += 1;
-        // Let every refresh in flight settle before the clear, so none can write a pair after it.
-        while (inflight !== null) await inflight.catch(() => undefined);
+        signingOut = true;
         try {
-          const t = await deps.tokens.load();
-          if (t !== null) await deps.api.signOut(deps.baseUrl(), t.refresh);
-        } catch {
-          // Best effort: the server revokes nothing it cannot reach, and the device forgets the pair anyway.
+          // Let every refresh in flight settle before the clear, so none can write a pair after it.
+          while (inflight !== null) await inflight.catch(() => undefined);
+          try {
+            const t = await deps.tokens.load();
+            if (t !== null) await deps.api.signOut(deps.baseUrl(), t.refresh);
+          } catch {
+            // Best effort: the server revokes nothing it cannot reach, and the device forgets the pair anyway.
+          }
+          await signedOut(null);
+        } finally {
+          // Cleared however the sign-out ends, so a later sign-in can refresh again.
+          signingOut = false;
         }
-        await signedOut(null);
       },
 
       clearNotice: () => set({ notice: null }),

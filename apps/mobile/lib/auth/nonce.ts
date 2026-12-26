@@ -1,4 +1,5 @@
-// The sign-in nonce (services/api/AGENTS.md "Nonce contract", F-m24): a random raw nonce per attempt.
+// The sign-in nonce (services/api/AGENTS.md "Nonce contract", F-m24): a random raw nonce.
+// Apple gets one per attempt, Google one per mounted sign-in hook (W4 decision 6).
 // Apple receives its SHA-256 hex and puts that in the ID token; Google receives the raw nonce. The API
 // always receives the raw nonce with the ID token and checks it.
 import * as Crypto from 'expo-crypto';

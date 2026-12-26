@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { PILL_CLEARANCE } from '../../components/metrics';
 import { devSignInEnabled } from '../../lib/auth/flags';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
+import { useLiveStore } from '../../lib/live/live-store';
 import { theme } from '../../lib/theme';
 import TopChrome from './TopChrome';
 
@@ -51,6 +53,24 @@ describe('TopChrome (review F-M2)', () => {
   it('signed out with the flag off, the screens below still start under the inset', async () => {
     await render(<TopChrome />);
     expect(screen.queryByText(da.account.profile)).toBeNull();
+    expect(frameStyle()).toMatchObject({ paddingTop: TOP });
+  });
+});
+
+describe('TopChrome with the camera-live pill (AC-4.11: never covered)', () => {
+  afterEach(() => useLiveStore.getState().endLive());
+
+  it.each([true, false])('while a session is live, starts the strip and the bar below the pill (flag %p)', async (flag) => {
+    devFlag.mockReturnValue(flag);
+    useSession.setState({ status: 'signed-in' });
+    useLiveStore.getState().startLive();
+    await render(<TopChrome />);
+    expect(frameStyle()).toMatchObject({ paddingTop: TOP + PILL_CLEARANCE });
+  });
+
+  it('idle, takes the inset only', async () => {
+    useSession.setState({ status: 'signed-in' });
+    await render(<TopChrome />);
     expect(frameStyle()).toMatchObject({ paddingTop: TOP });
   });
 });
