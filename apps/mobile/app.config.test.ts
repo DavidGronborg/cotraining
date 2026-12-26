@@ -1,4 +1,4 @@
-import { buildConfig } from './app.config';
+import { buildConfig, withoutAppleSignIn } from './app.config';
 
 // Synthetic identifiers only: never a real bundle id or EAS project id.
 const BUNDLE = 'dk.example.synthetic.cotraining';
@@ -150,5 +150,103 @@ describe('D6: the shell declares no camera, microphone, photo or push capability
 
   it('has no push entitlement', () => {
     expect(Object.keys(cfg.ios?.entitlements ?? {})).not.toContain('aps-environment');
+  });
+});
+
+describe('the D8 dev sign-in flag (EXPO_PUBLIC_DEV_SIGNIN)', () => {
+  it('is off when the variable is unset', () => {
+    expect(buildConfig({}, base).extra?.devSignIn).toBe(false);
+  });
+
+  it.each(['off', 'ON ', 'On', 'true', '1', 'yes', ''])('is off for %j', (raw) => {
+    expect(buildConfig({ EXPO_PUBLIC_DEV_SIGNIN: raw }, base).extra?.devSignIn).toBe(false);
+  });
+
+  it.each(['on', ' on '])('is on only for exactly "on" (trimmed): %j', (raw) => {
+    expect(buildConfig({ EXPO_PUBLIC_DEV_SIGNIN: raw }, base).extra?.devSignIn).toBe(true);
+  });
+
+  it('is off in the development profile as eas.json sets it', () => {
+    const eas = require('./eas.json') as { build: Record<string, { env?: Record<string, string> }> };
+    const env = eas.build.development.env ?? {};
+    expect(env.EXPO_PUBLIC_DEV_SIGNIN).toBe('off');
+    expect(buildConfig(env, base).extra?.devSignIn).toBe(false);
+  });
+
+  it('is set by no eas.json profile other than development, which sets it off', () => {
+    const eas = require('./eas.json') as { build: Record<string, { env?: Record<string, string> }> };
+    const set = Object.entries(eas.build)
+      .filter(([, p]) => p.env?.EXPO_PUBLIC_DEV_SIGNIN !== undefined)
+      .map(([name, p]) => [name, p.env?.EXPO_PUBLIC_DEV_SIGNIN]);
+    expect(set).toEqual([['development', 'off']]);
+  });
+});
+
+// The strip is an entitlements mod registered on the config; ExpoConfig's type does not declare `mods`.
+type WithMods = { mods?: { ios?: { entitlements?: unknown } } };
+
+describe('Sign in with Apple (COTRAINING_APPLE_SIGNIN)', () => {
+  const pluginNames = (cfg: ReturnType<typeof buildConfig>) =>
+    (cfg.plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
+
+  it('is not configured by default, and the build strips the entitlement', () => {
+    const cfg = buildConfig({}, base);
+    expect(cfg.extra?.appleSignIn).toBe(false);
+    expect(pluginNames(cfg)).not.toContain('expo-apple-authentication');
+    expect((cfg as WithMods).mods?.ios?.entitlements).toBeDefined();
+  });
+
+  it.each(['off', 'yes', 'ON'])('stays off for %j', (raw) => {
+    expect(buildConfig({ COTRAINING_APPLE_SIGNIN: raw }, base).extra?.appleSignIn).toBe(false);
+  });
+
+  it('is configured for exactly "on", with the plugin and without the strip', () => {
+    const cfg = buildConfig({ COTRAINING_APPLE_SIGNIN: 'on' }, base);
+    expect(cfg.extra?.appleSignIn).toBe(true);
+    expect(pluginNames(cfg)).toContain('expo-apple-authentication');
+    expect((cfg as WithMods).mods?.ios?.entitlements).toBeUndefined();
+  });
+
+  it('the strip deletes only the Sign in with Apple entitlement', () => {
+    const entitlements: Record<string, unknown> = {
+      'com.apple.developer.applesignin': ['Default'],
+      'keychain-access-groups': ['synthetic'],
+    };
+    expect(withoutAppleSignIn(entitlements)).toEqual({ 'keychain-access-groups': ['synthetic'] });
+  });
+});
+
+describe('Google sign-in (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID)', () => {
+  // A synthetic client id in Google's shape; never a real one.
+  const GOOGLE = '000000000000-synthetic.apps.googleusercontent.com';
+  const ids = { COTRAINING_IOS_BUNDLE_ID: BUNDLE, COTRAINING_EAS_PROJECT_ID: PROJECT };
+
+  it('is unset by default, and the scheme is cotraining alone', () => {
+    const cfg = buildConfig({}, base);
+    expect(cfg.extra?.googleIosClientId).toBeUndefined();
+    expect(cfg.scheme).toBe('cotraining');
+  });
+
+  it('takes the client id and adds its reversed redirect scheme', () => {
+    const cfg = buildConfig({ EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: GOOGLE }, base);
+    expect(cfg.extra?.googleIosClientId).toBe(GOOGLE);
+    expect(cfg.scheme).toEqual(['cotraining', 'com.googleusercontent.apps.000000000000-synthetic']);
+  });
+
+  it('refuses a malformed client id in an EAS build', () => {
+    expect(() =>
+      buildConfig(
+        { ...ids, COTRAINING_BUILD_PROFILE: 'development', EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 'not-a-client-id' },
+        base,
+      ),
+    ).toThrow(/EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID/);
+  });
+
+  it('accepts a well-formed client id in an EAS build', () => {
+    const cfg = buildConfig(
+      { ...ids, COTRAINING_BUILD_PROFILE: 'development', EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: GOOGLE },
+      base,
+    );
+    expect(cfg.extra?.googleIosClientId).toBe(GOOGLE);
   });
 });

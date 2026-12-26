@@ -10,7 +10,8 @@
       "env": {
         "COTRAINING_IOS_BUNDLE_ID": "dk.dsgit.cotraining",
         "COTRAINING_EAS_PROJECT_ID": "427d868c-8c2a-404e-8268-90caca56f70d",
-        "COTRAINING_BUILD_PROFILE": "development"
+        "COTRAINING_BUILD_PROFILE": "development",
+        "EXPO_PUBLIC_DEV_SIGNIN": "off"
       }
     },
     "preview": {

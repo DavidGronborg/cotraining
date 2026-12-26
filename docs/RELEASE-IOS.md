@@ -75,6 +75,15 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 
     Install it from the link EAS prints, then run `npx expo start` in `apps/mobile` on the same network. This is a development build with `expo-dev-client`, never Expo Go (AC-0.4).
 
+11. **Test sign-in for a TestFlight build (D8)** (optional; for a tester who must sign in before Sign in with Apple is set up). Since slice `wp1-mobile-signin-profile` the app opens on the sign-in screen, and while neither Apple nor Google is configured it says so in plain words: "Log ind med Apple er ikke sat op i denne version endnu." The test sign-in is off in every build unless David turns it on:
+
+    1. Turn on the API side first: `docs/DEPLOY.md`, "The identity API's variables and the dev sign-in" (the passphrase as a Key Vault secret, `COTRAINING_DEV_SIGNIN=on`, the synthetic `@example.test` addresses, `COTRAINING_DEV_SIGNIN_ALLOW_HOSTED=yes`). Without it the screen answers "Test-login er slået fra på serveren." (the API's 404).
+    2. Turn the app side on outside the repository: on expo.dev, the project's *Environment variables*, add `EXPO_PUBLIC_DEV_SIGNIN` with the value `on` to the environment of the profile he builds, usually `production` (steps 6 and 7). Only the exact value `on` turns it on. The EAS builder evaluates `app.config.ts` with it, as it does with the step 5 identifiers. Do not put the line in `apps/mobile/eas.json`: `app.config.test.ts` fails on purpose when any profile but `development` sets the variable, so `node scripts/check.mjs`, and the pre-commit run with it, turns red on that edit. That test is the guard that no committed profile ships the test sign-in. The `development` profile sets it to `off` and keeps it there.
+    3. Build and submit as in steps 6 to 8. The build shows the strip "Test-login er slået til" on every screen, and the sign-in screen links to *Test-login*: a synthetic `@example.test` address, the passphrase and the 16+ toggle. A build without the strip did not get the variable: check its environment on expo.dev.
+    4. When the testing ends, delete the variable on expo.dev and build again, then turn the API side off (`docs/DEPLOY.md`).
+
+    **The test sign-in must be off before any external release or store submission beyond internal testing (W18).** A build whose sign-in screen shows the strip is a test build.
+
 ## Configuration
 
 | Variable | Used for | Default |
@@ -83,6 +92,9 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 | `COTRAINING_EAS_PROJECT_ID` | `extra.eas.projectId` | none; omitted outside a build |
 | `EXPO_PUBLIC_API_BASE_URL` | the API the app calls (`extra.apiBaseUrl`); set in `eas.json` for preview and production | `http://localhost:4710` (the local compose api) outside a build and in development; none in preview and production |
 | `COTRAINING_BUILD_PROFILE` | strict mode; set by every `eas.json` profile | unset outside a build |
+| `EXPO_PUBLIC_DEV_SIGNIN` | the D8 test sign-in screen (`extra.devSignIn`); exactly `on` turns it on, set as an expo.dev environment variable, never in `eas.json` (step 11). Must be off before any external release (W18) | off; `development` sets `off` explicitly |
+| `COTRAINING_APPLE_SIGNIN` | Sign in with Apple (`extra.appleSignIn`). With `on` the build carries the `com.apple.developer.applesignin` entitlement, so the App ID needs the Sign in with Apple capability first; without it the entitlement is stripped and the screen says Apple sign-in is not set up | off |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | the public Google iOS client id (`extra.googleIosClientId`) and its reversed redirect scheme; strict mode refuses a malformed one | unset: the screen says Google sign-in is not set up |
 
 ## Troubleshooting
 
@@ -90,6 +102,8 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 - `cotraining app.config: COTRAINING_IOS_BUNDLE_ID "…" is not a usable bundle identifier.` The id is not reverse-DNS (letters, digits and hyphens, at least two dot-separated parts, each starting with a letter) or still contains `placeholder`.
 - `cotraining app.config: COTRAINING_EAS_PROJECT_ID is not set …` or `… is not an EAS project id (a UUID).` Run step 4 and copy the UUID it prints.
 - `cotraining app.config: EXPO_PUBLIC_API_BASE_URL is not set …`, `… is not https …` or `… is a local address the phone cannot reach …` The preview or production profile in `eas.json` lost its hosted address or holds an unusable one. Use the deploy run's `apiFqdn` with `https://` (step 9).
+- `cotraining app.config: EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "…" is not a Google iOS client id.` The value is not the iOS client id from the Google Cloud console (`<digits>-<id>.apps.googleusercontent.com`). Leave the variable unset until that client exists.
+- A signed build fails on the Sign in with Apple entitlement: `COTRAINING_APPLE_SIGNIN=on` is set while the App ID lacks the capability. Enable it on the App ID first, or leave the variable unset.
 - App Store Connect rejects the upload for a missing icon or encryption answer: see steps 6 and 3; the placeholder icon is 1024x1024 without alpha, as Apple requires.
 
 ## What never goes into the repository

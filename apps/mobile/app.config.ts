@@ -4,6 +4,11 @@
 //   COTRAINING_EAS_PROJECT_ID  the EAS project id `eas init` prints. No default.
 //   EXPO_PUBLIC_API_BASE_URL   the API the app calls; defaults to the local compose api (CLAUDE.md Ports).
 //   COTRAINING_BUILD_PROFILE   set by every eas.json build profile; EAS_BUILD_PROFILE is set by EAS itself.
+//   EXPO_PUBLIC_DEV_SIGNIN     exactly `on` shows the D8 test sign-in (extra.devSignIn). Off by default and
+//                              in the development profile; it must be off before any external release (W18).
+//   COTRAINING_APPLE_SIGNIN    exactly `on` adds Sign in with Apple and its entitlement (extra.appleSignIn).
+//                              Otherwise the entitlement is stripped, so the build works without the capability.
+//   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID  the public Google iOS client id (extra.googleIosClientId). No default.
 //
 // When either profile variable is set this is an EAS build and the config is strict: a missing or
 // malformed id throws, so no build is ever signed with a placeholder. Outside a build (tests,
@@ -15,8 +20,26 @@
 // No camera, microphone, photo library or push permission is declared (D6). This file imports no
 // other repository file, so Expo's config loader only has to evaluate this one.
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { type ConfigPlugin, withEntitlementsPlist } from 'expo/config-plugins';
 
 type Env = Record<string, string | undefined>;
+
+const APPLE_SIGNIN_ENTITLEMENT = 'com.apple.developer.applesignin';
+const GOOGLE_IOS_CLIENT_ID_PATTERN = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+
+// The entitlements without Sign in with Apple. Expo's prebuild applies expo-apple-authentication's plugin
+// whenever the package is installed, whether or not it is listed in `plugins`, and that plugin writes the
+// entitlement; an App ID without the capability then fails signing. The strip below runs after it.
+export function withoutAppleSignIn(entitlements: Record<string, unknown>): Record<string, unknown> {
+  const { [APPLE_SIGNIN_ENTITLEMENT]: _dropped, ...rest } = entitlements;
+  return rest;
+}
+
+export const stripAppleSignInEntitlement: ConfigPlugin = (config) =>
+  withEntitlementsPlist(config, (mod) => {
+    mod.modResults = withoutAppleSignIn(mod.modResults) as typeof mod.modResults;
+    return mod;
+  });
 
 const PLACEHOLDER_BUNDLE_ID = 'invalid.cotraining.placeholder';
 const DEFAULT_API_BASE_URL = 'http://localhost:4710';
@@ -56,6 +79,9 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
   const projectId = value(env, 'COTRAINING_EAS_PROJECT_ID');
   const apiBaseUrlSet = value(env, 'EXPO_PUBLIC_API_BASE_URL');
   const apiBaseUrl = apiBaseUrlSet ?? DEFAULT_API_BASE_URL;
+  const devSignIn = value(env, 'EXPO_PUBLIC_DEV_SIGNIN') === 'on';
+  const appleSignIn = value(env, 'COTRAINING_APPLE_SIGNIN') === 'on';
+  const googleIosClientId = value(env, 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
 
   if (strict) {
     if (bundleId === undefined) {
@@ -74,13 +100,22 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
     if (apiProblem !== undefined) {
       refuse(`EXPO_PUBLIC_API_BASE_URL ${apiProblem} for build profile "${profile}".`);
     }
+    if (googleIosClientId !== undefined && !GOOGLE_IOS_CLIENT_ID_PATTERN.test(googleIosClientId)) {
+      refuse(`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "${googleIosClientId}" is not a Google iOS client id.`);
+    }
   }
 
-  return {
+  // Google's iOS redirect comes back on the reversed client id, so it is a URL scheme of the app.
+  const googleScheme =
+    googleIosClientId !== undefined
+      ? `com.googleusercontent.apps.${googleIosClientId.replace(/\.apps\.googleusercontent\.com$/, '')}`
+      : undefined;
+
+  const config: ExpoConfig = {
     ...base,
     name: 'CoTraining',
     slug: 'cotraining',
-    scheme: 'cotraining',
+    scheme: googleScheme !== undefined ? ['cotraining', googleScheme] : 'cotraining',
     version: '0.1.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
@@ -90,12 +125,24 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
     },
-    plugins: ['expo-router'],
+    plugins: [
+      'expo-router',
+      // Tokens live in the Keychain only; no Face ID prompt is used, so no Face ID usage string.
+      ['expo-secure-store', { faceIDPermission: false }],
+      'expo-web-browser',
+      ...(appleSignIn ? ['expo-apple-authentication'] : []),
+    ],
     extra: {
       apiBaseUrl,
+      devSignIn,
+      appleSignIn,
+      ...(googleIosClientId !== undefined ? { googleIosClientId } : {}),
       ...(projectId !== undefined ? { eas: { projectId } } : {}),
     },
   };
+  // Without the flag, strip the entitlement that the auto-applied Apple plugin writes. Registered on the
+  // config itself, before any plugin, this entitlements mod runs after every plugin's (mods chain in reverse).
+  return appleSignIn ? config : stripAppleSignInEntitlement(config);
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => buildConfig(process.env, config);
