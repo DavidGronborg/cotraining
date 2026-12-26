@@ -13,23 +13,28 @@
 # tag, an image path that is not lower case, and (mode deploy) the decommission placeholder. The password
 # reaches only the What-if and Deploy steps; the check sees just whether it is set.
 #
-# Migrations before traffic arrive with W2 (wp2-event-store-roles); W1a deploys infrastructure only.
+# Mode migrate runs the migrations before traffic: it starts the manually triggered job
+# caj-cotraining-migrate (alembic upgrade head in the deployed image, created by the last deploy) and
+# waits for it, failing on any status but Succeeded. It needs no image tag and no password: the job reads
+# its own Key Vault references. Order (docs/DEPLOY.md): scripts/hosting-secrets.ps1, deploy, migrate.
 name: deploy
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: what-if previews the change; deploy applies it
+        description: what-if previews the change; deploy applies it; migrate runs caj-cotraining-migrate and waits
         type: choice
         options:
           - what-if
           - deploy
+          - migrate
         default: what-if
       image_tag:
-        description: Pinned image tag of ghcr.io/<owner>/cotraining-api (never latest)
+        description: Pinned image tag of ghcr.io/<owner>/cotraining-api (never latest); what-if and deploy only, migrate ignores it
         type: string
-        required: true
+        required: false
+        default: ''
 
 permissions:
   id-token: write
@@ -95,6 +100,37 @@ jobs:
           --parameters infra/main.dev.bicepparam
           --output none
 
+      # Mode migrate: no secret reaches this step (the job reads its own Key Vault references). It prints only
+      # the execution name and its final status; the job's logs are in the portal (Container Apps job >
+      # Execution history). The poll is bounded: 72 x 10 s, over the job's 600 s replicaTimeout.
+      - name: Migrate (start the job and wait)
+        if: ${{ inputs.mode == 'migrate' }}
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          JOB: caj-cotraining-migrate
+        run: |
+          az extension add --name containerapp --upgrade --yes --only-show-errors
+          execution="$(az containerapp job start --name "$JOB" --resource-group "$RG" --query name -o tsv)"
+          echo "started $JOB execution $execution"
+          status=""
+          for _ in $(seq 1 72); do
+            sleep 10
+            status="$(az containerapp job execution show --name "$JOB" --resource-group "$RG" \
+              --job-execution-name "$execution" --query properties.status -o tsv)"
+            case "$status" in
+              Succeeded|Failed|Stopped|Degraded) break ;;
+            esac
+          done
+          {
+            echo "## Migration"
+            echo
+            echo "Job $JOB, execution $execution: ${status:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" != "Succeeded" ]; then
+            echo "migration did not succeed (status ${status:-unknown}, or timed out); read execution $execution in the portal" >&2
+            exit 1
+          fi
+
       # The outputs are names and addresses, never a secret: apiFqdn is what eas.json's
       # EXPO_PUBLIC_API_BASE_URL points at (docs/RELEASE-IOS.md step 9).
       - name: Deployment outputs
@@ -106,6 +142,6 @@ jobs:
             az deployment group show \
               --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
               --name "cotraining-${{ github.run_number }}" \
-              --query "properties.outputs.{apiFqdn: apiFqdn.value, keyVaultName: keyVaultName.value, storageAccountName: storageAccountName.value}" \
+              --query "properties.outputs.{apiFqdn: apiFqdn.value, keyVaultName: keyVaultName.value, storageAccountName: storageAccountName.value, migrateJobName: migrateJobName.value}" \
               --output yaml | sed 's/^/    /'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Offline verification of the hosted-environment Bicep. Makes no cloud call.
 //
-//   node infra/verify.mjs              build main.bicep, build-params main.dev.bicepparam, secret-literal scan
+//   node infra/verify.mjs              build main.bicep, build-params main.dev.bicepparam, secret-literal scan,
+//                                      template env scan, secret wiring, dev sign-in default, migrate job
 //   node infra/verify.mjs --self-test  run the scans and the input guard on in-memory texts only (they must still fire)
 //   node infra/verify.mjs --inputs     check the deploy inputs deploy.yml passes in the environment, before sign-in
 //
@@ -14,7 +15,20 @@
 //     (password, secret, key, token, connection), other than '' or readEnvironmentVariable('X'[, ''])
 //     or az.getSecret(...);
 //   - a GUID-shaped literal anywhere in the parameter file (a subscription or tenant id belongs in a
-//     repository variable, never in a file).
+//     repository variable, never in a file);
+//   - a name-only parameter (NAME_ONLY_PARAMS: it names a Key Vault secret) whose value is not a
+//     lower-case Key Vault secret name.
+//
+// The template scans (slice wp1-identity-hosting) read main.bicep's container env entries, written as
+// `name: '<X>'` with `value:` or `secretRef:` on the next line, and fail on:
+//   - SECRET-LITERAL: a secret-named env entry (pass, secret, key, token, connection, database_url) that
+//     is not a secretRef, or any env value that is a quoted secret-shaped literal (16+ characters, no
+//     whitespace, upper and lower case and a digit);
+//   - WIRING: a required secretRef missing (REQUIRED_SECRET_ENV: the api's database URL and signing key,
+//     the migrate job's admin URL and five role passwords);
+//   - DEV-SIGNIN: the dev sign-in not off by default in main.bicep, or turned on in the parameter file
+//     without every guard's input (synthetic @example.test emails, allow-hosted yes, a passphrase name);
+//   - MIGRATE-JOB: no manually triggered caj-cotraining-migrate job running alembic.
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument list
 // is a constant and the Bicep CLI is spawned directly, never through a shell. Compiled output goes to a
@@ -31,6 +45,23 @@ const PARAMS = join(ROOT, 'infra', 'main.dev.bicepparam');
 
 const SECRET_NAME = /pass(word)?|secret|key|token|connection/i;
 const NOT_SECRET_NAMES = new Set(['keyVaultSecretNames']);
+// Parameters that hold the name of a Key Vault secret, never a value: checked against the Key Vault name
+// shape (lower case here) instead of the secret rule, so a passphrase pasted there is still refused.
+const NAME_ONLY_PARAMS = new Set(['devSigninPassphraseSecretName', 'jwtPreviousKeySecretName']);
+const KEY_VAULT_NAME_VALUE = /^'([a-z][a-z0-9-]{0,62})?'$/;
+// Template env entries: a secret-looking name must be a secretRef. CT_KEY_VAULT_URI is the vault's address.
+const SECRET_ENV = /PASS|SECRET|KEY|TOKEN|CONNECTION|DATABASE_URL/i;
+const NOT_SECRET_ENV = new Set(['CT_KEY_VAULT_URI']);
+// The secretRef env entries main.bicep must carry, and how often (the api and the migrate job both read the URL).
+const REQUIRED_SECRET_ENV = new Map([
+  ['COTRAINING_DATABASE_URL', 2],
+  ['COTRAINING_JWT_SIGNING_KEY', 1],
+  ['COTRAINING_DB_PASSWORD_CT_OWNER', 1],
+  ['COTRAINING_DB_PASSWORD_CT_API', 1],
+  ['COTRAINING_DB_PASSWORD_CT_JOBS', 1],
+  ['COTRAINING_DB_PASSWORD_CT_ERASURE', 1],
+  ['COTRAINING_DB_PASSWORD_CT_READONLY', 1],
+]);
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 // Allowed right-hand sides for a secret parameter: empty, an environment read with no default or an
 // empty default, or a Key Vault reference.
@@ -90,6 +121,10 @@ export function scanParams(paramText, secure) {
     const m = /^param\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(code);
     if (!m) return;
     const [, name, value] = m;
+    if (NAME_ONLY_PARAMS.has(name)) {
+      if (!KEY_VAULT_NAME_VALUE.test(value.trim())) findings.push({ line, param: name, reason: 'not a Key Vault secret name' });
+      return;
+    }
     const secretLike = secure.has(name) || (SECRET_NAME.test(name) && !NOT_SECRET_NAMES.has(name));
     if (!secretLike) return;
     if (!SAFE_SECRET_VALUE.some((re) => re.test(value.trim()))) {
@@ -97,6 +132,88 @@ export function scanParams(paramText, secure) {
     }
   });
   return findings;
+}
+
+/** Env entries of a template text: [{ line, env, kind: 'value' | 'secretRef', rhs }]. */
+function envEntries(templateText) {
+  const lines = templateText.replace(/\r\n/g, '\n').split('\n');
+  const entries = [];
+  lines.forEach((raw, i) => {
+    const m = /^\s*name:\s*'([^']*)'\s*$/.exec(raw);
+    if (!m) return;
+    let j = i + 1;
+    while (j < lines.length && lines[j].trim() === '') j += 1;
+    const next = /^\s*(value|secretRef):\s*(.*?)\s*$/.exec(lines[j] ?? '');
+    if (next) entries.push({ line: i + 1, env: m[1], kind: next[1], rhs: next[2] });
+  });
+  return entries;
+}
+
+/** Findings for main.bicep's env entries: [{ line, env, reason }]. */
+export function scanTemplateEnv(templateText) {
+  const findings = [];
+  for (const e of envEntries(templateText)) {
+    if (SECRET_ENV.test(e.env) && !NOT_SECRET_ENV.has(e.env) && e.kind !== 'secretRef') {
+      findings.push({ line: e.line, env: e.env, reason: 'secret env without secretRef' });
+    }
+    const lit = /^'([^']*)'$/.exec(e.rhs);
+    if (e.kind === 'value' && lit) {
+      const v = lit[1];
+      if (v.length >= 16 && !/\s/.test(v) && /[A-Z]/.test(v) && /[a-z]/.test(v) && /\d/.test(v)) {
+        findings.push({ line: e.line, env: e.env, reason: 'secret-shaped literal' });
+      }
+    }
+  }
+  return findings;
+}
+
+/** REQUIRED_SECRET_ENV names that appear fewer times than required as a secretRef env entry. */
+export function missingSecretWiring(templateText) {
+  const counts = new Map();
+  for (const e of envEntries(templateText)) {
+    if (e.kind === 'secretRef') counts.set(e.env, (counts.get(e.env) ?? 0) + 1);
+  }
+  return [...REQUIRED_SECRET_ENV].filter(([name, n]) => (counts.get(name) ?? 0) < n).map(([name]) => name);
+}
+
+/** The quoted literal assigned to `param <name>` in a parameter-file text, or null when unset or not a literal. */
+function paramLiteral(paramText, name) {
+  const re = new RegExp(`^\\s*param\\s+${name}\\s*=\\s*'([^']*)'`, 'm');
+  const m = re.exec(paramText.replace(/\r\n/g, '\n'));
+  return m ? m[1] : null;
+}
+
+/**
+ * The dev sign-in (D8) stays off unless the parameter file turns it on with every guard's input. Mirrors
+ * the API's guard (services/api/AGENTS.md); it reads names and flags only, never a passphrase.
+ */
+export function devSigninProblems(templateText, paramText) {
+  const problems = [];
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  if (!/^\s*param\s+devSignin\s+string\s*=\s*'off'\s*$/m.test(tpl)) problems.push("main.bicep: param devSignin must default to 'off'");
+  if (!/^\s*param\s+devSigninAllowHosted\s+string\s*=\s*'no'\s*$/m.test(tpl)) {
+    problems.push("main.bicep: param devSigninAllowHosted must default to 'no'");
+  }
+  if (paramLiteral(paramText, 'devSignin') === 'on') {
+    const emails = (paramLiteral(paramText, 'devSigninEmails') ?? '').split(',').map((e) => e.trim()).filter(Boolean);
+    if (emails.length === 0) problems.push('devSignin is on but devSigninEmails is empty');
+    for (const e of emails) {
+      if (!e.toLowerCase().endsWith('@example.test')) problems.push(`devSigninEmails holds an address not ending @example.test: ${e}`);
+    }
+    if (paramLiteral(paramText, 'devSigninAllowHosted') !== 'yes') problems.push("devSignin is on but devSigninAllowHosted is not 'yes'");
+    if (!paramLiteral(paramText, 'devSigninPassphraseSecretName')) problems.push('devSignin is on but devSigninPassphraseSecretName is empty');
+  }
+  return problems;
+}
+
+/** The manually triggered migration job: present, Manual, running alembic. */
+export function migrateJobProblems(templateText) {
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  const problems = [];
+  if (!tpl.includes("name: 'caj-cotraining-migrate'")) problems.push('no job caj-cotraining-migrate');
+  if (!tpl.includes("triggerType: 'Manual'")) problems.push("no job with triggerType 'Manual'");
+  if (!tpl.includes("command: ['alembic']")) problems.push("no container with command ['alembic']");
+  return problems;
 }
 
 /** Warning diagnostics in Bicep CLI output whose rule is not allowed: [{ code, text }]. Errors fail by exit code. */
@@ -121,7 +238,11 @@ export function decommissionDateOf(paramText) {
  */
 export function checkDeployInputs({ mode, image, tag, passwordSet, decommissionDate }) {
   const problems = [];
-  if (mode !== 'what-if' && mode !== 'deploy') problems.push(`mode must be what-if or deploy, not '${mode ?? ''}'`);
+  if (mode !== 'what-if' && mode !== 'deploy' && mode !== 'migrate') {
+    problems.push(`mode must be what-if, deploy or migrate, not '${mode ?? ''}'`);
+  }
+  // migrate only starts the job the last deploy created: no image, tag, password or date reaches it.
+  if (mode === 'migrate') return problems;
   if (!IMAGE_REF.test(image ?? '') || /owner-not-set/.test(image ?? '')) {
     problems.push(`image '${image ?? ''}' is not ghcr.io/<lower-case owner>/cotraining-api`);
   }
@@ -163,6 +284,21 @@ function selfTest() {
     decommissionDate: DECOMMISSION_PLACEHOLDER,
   };
   const inputs = (change) => checkDeployInputs({ ...goodInputs, ...change }).length;
+  // Template env entries in main.bicep's shape. Q builds quoted parameter values, so this source holds no
+  // `<secret-named> = '<literal>'` line for the repository's secret scan to flag.
+  const Q = "'";
+  const env = (name, rhs) => `        {\n          name: '${name}'\n          ${rhs}\n        }`;
+  const wired = [...REQUIRED_SECRET_ENV]
+    .flatMap(([name, n]) => Array.from({ length: n }, () => env(name, 'secretRef: kvSomeName')))
+    .join('\n');
+  const devTemplate = "@allowed(['off', 'on'])\nparam devSignin string = 'off'\n@allowed(['no', 'yes'])\nparam devSigninAllowHosted string = 'no'\n";
+  const devOn = [
+    `param devSignin = ${Q}on${Q}`,
+    `param devSigninEmails = ${Q}tester-a@example.test, tester-b@example.test${Q}`,
+    `param devSigninAllowHosted = ${Q}yes${Q}`,
+    `param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`,
+  ].join('\n');
+  const job = "name: 'caj-cotraining-migrate'\ntriggerType: 'Manual'\ncommand: ['alembic']\n";
   const cases = [
     ['secure param detected', secure.has('pgAdminPassword') && !secure.has('image') ? 0 : -1, 0],
     ['clean parameter text', scanParams(clean, secure).length, 0],
@@ -182,6 +318,27 @@ function selfTest() {
     ['upper-case owner', inputs({ image: 'ghcr.io/Synthetic-Owner/cotraining-api' }), 1],
     ['image fallback owner-not-set', inputs({ image: 'ghcr.io/owner-not-set/cotraining-api' }), 1],
     ['deploy with the placeholder date', inputs({ mode: 'deploy' }), 1],
+    ['good migrate inputs (no image, tag or password)', inputs({ mode: 'migrate', image: '', tag: '', passwordSet: 'false' }), 0],
+    ['unknown mode', inputs({ mode: 'drop' }), 1],
+    // Both reasons fire on a planted signing-key literal: not a secretRef, and secret-shaped.
+    ['planted literal on COTRAINING_JWT_SIGNING_KEY', scanTemplateEnv(env('COTRAINING_JWT_SIGNING_KEY', "value: 'Planted-not-a-real-1x'")).length, 2],
+    ['planted secret-shaped literal on a neutral env name', scanTemplateEnv(env('CT_NEUTRAL', "value: 'Planted-not-a-real-1z'")).length, 1],
+    ['secretRef env entry', scanTemplateEnv(env('COTRAINING_JWT_SIGNING_KEY', 'secretRef: kvJwtSigningKey')).length, 0],
+    ['CT_KEY_VAULT_URI is an address', scanTemplateEnv(env('CT_KEY_VAULT_URI', 'value: vault.properties.vaultUri')).length, 0],
+    ['short plain env value', scanTemplateEnv(env('COTRAINING_ENVIRONMENT', "value: 'hosted'")).length, 0],
+    ['every required secretRef wired', missingSecretWiring(wired).length, 0],
+    ['no secretRef wired', missingSecretWiring('').length, REQUIRED_SECRET_ENV.size],
+    ['database URL wired once only', missingSecretWiring(wired.replace("name: 'COTRAINING_DATABASE_URL'", "name: 'CT_OTHER'")).length, 1],
+    ['dev sign-in default off, parameter file silent', devSigninProblems(devTemplate, '').length, 0],
+    ['dev sign-in template default on', devSigninProblems(devTemplate.replace("string = 'off'", "string = 'on'"), '').length, 1],
+    ['dev sign-in on with a non-synthetic address', devSigninProblems(devTemplate, devOn.replace('tester-b@example.test', 'tester-b@example.com')).length, 1],
+    ['dev sign-in on, every input consistent', devSigninProblems(devTemplate, devOn).length, 0],
+    ['dev sign-in on without allow-hosted', devSigninProblems(devTemplate, devOn.replace(`${Q}yes${Q}`, `${Q}no${Q}`)).length, 1],
+    ['name-only parameter holds a vault name', scanParams(`param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`, secure).length, 0],
+    ['name-only parameter holds a secret-shaped value', scanParams(`param devSigninPassphraseSecretName = ${Q}Planted-not-a-real-1${Q}`, secure).length, 1],
+    ['migrate job present', migrateJobProblems(job).length, 0],
+    ['migrate job schedule-triggered', migrateJobProblems(job.replace("'Manual'", "'Schedule'")).length, 1],
+    ['no migrate job', migrateJobProblems('').length, 3],
   ];
   let failed = 0;
   for (const [name, got, want] of cases) {
@@ -269,12 +426,36 @@ if (!bicep) {
   if (!step('build-params main.dev.bicepparam', bicep.buildParams(PARAMS))) failed += 1;
 }
 
-const findings = scanParams(readFileSync(PARAMS, 'utf8'), secureParams(readFileSync(TEMPLATE, 'utf8')));
+const templateText = readFileSync(TEMPLATE, 'utf8');
+const paramText = readFileSync(PARAMS, 'utf8');
+const findings = scanParams(paramText, secureParams(templateText));
 for (const f of findings) {
   console.log(`verify: SECRET-LITERAL ${relative(ROOT, PARAMS).replace(/\\/g, '/')}:${f.line} ${f.param} (${f.reason})`);
 }
 console.log(`verify: secret-literal scan ${findings.length ? 'FAIL' : 'ok'} (${findings.length} finding(s))`);
 if (findings.length) failed += 1;
+
+const envFindings = scanTemplateEnv(templateText);
+for (const f of envFindings) {
+  console.log(`verify: SECRET-LITERAL ${relative(ROOT, TEMPLATE).replace(/\\/g, '/')}:${f.line} ${f.env} (${f.reason})`);
+}
+console.log(`verify: template env scan ${envFindings.length ? 'FAIL' : 'ok'} (${envFindings.length} finding(s))`);
+if (envFindings.length) failed += 1;
+
+const missing = missingSecretWiring(templateText);
+for (const name of missing) console.log(`verify: WIRING missing secretRef for ${name}`);
+console.log(`verify: secret wiring ${missing.length ? 'FAIL' : 'ok'} (${missing.length} missing)`);
+if (missing.length) failed += 1;
+
+const devProblems = devSigninProblems(templateText, paramText);
+for (const p of devProblems) console.log(`verify: DEV-SIGNIN ${p}`);
+console.log(`verify: dev sign-in ${devProblems.length ? 'FAIL' : 'ok'} (${devProblems.length} problem(s))`);
+if (devProblems.length) failed += 1;
+
+const jobProblems = migrateJobProblems(templateText);
+for (const p of jobProblems) console.log(`verify: MIGRATE-JOB ${p}`);
+console.log(`verify: migrate job ${jobProblems.length ? 'FAIL' : 'ok'} (${jobProblems.length} problem(s))`);
+if (jobProblems.length) failed += 1;
 
 if (failed) {
   console.log(`verify: ${failed} check(s) failed`);

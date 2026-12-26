@@ -19,8 +19,27 @@ param pgAdminPassword = readEnvironmentVariable('PG_ADMIN_PASSWORD', '')
 // First deploy (2026-12-21) + 90 days, set when David chose to host now (docs/DEPLOY.md step 5).
 param decommissionDate = '2027-03-21'
 
-// W2 (wp2-event-store-roles) adds the Key Vault secret names here once David has created them in the vault.
+// The identity and database secrets are wired by name in main.bicep and created by
+// scripts/hosting-secrets.ps1; this list is for later slices' extra Key Vault secret names (for example pact).
 param keyVaultSecretNames = []
 
 // 0 per ARCHITECTURE 2.3; spike S-2 decides whether WebSockets need 1 (a cost change).
 param apiMinReplicas = 0
+
+// Identity settings (services/api/AGENTS.md). Empty: the code default (Google sign-in answers 503 until
+// googleAudiences is set). forwardedAllowIps stays empty until the ingress hop's address is known.
+param appleAudiences = ''
+param googleAudiences = ''
+param magicLinkBaseUrl = ''
+param jwtIssuer = ''
+param forwardedAllowIps = ''
+param jwtPreviousKeySecretName = ''
+
+// The D8 dev sign-in: off. To turn it on (David only, docs/DEPLOY.md "The dev sign-in"): run
+// scripts/hosting-secrets.ps1 -DevPassphrase, then set devSignin to on, devSigninEmails to synthetic
+// @example.test addresses, devSigninAllowHosted to yes and devSigninPassphraseSecretName to the vault
+// name dev-signin-passphrase, and deploy. infra/verify.mjs refuses an "on" missing any of the four.
+param devSignin = 'off'
+param devSigninEmails = ''
+param devSigninAllowHosted = 'no'
+param devSigninPassphraseSecretName = ''

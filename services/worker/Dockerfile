@@ -2,6 +2,7 @@
 # Build context: the repository root.
 #   docker build -f services/worker/Dockerfile -t cotraining:dev .
 #   docker run --rm cotraining:dev api|tick|moment|media
+#   docker run --rm --entrypoint alembic cotraining:dev upgrade head   (the migrate job; needs the database variables)
 # Base images are pinned by digest (read 2026-12-20 with `docker buildx imagetools inspect`).
 # No ffmpeg (video dropped by D4) and no Pillow yet (no W0 code uses it).
 
@@ -24,6 +25,10 @@ COPY services/api/pyproject.toml services/api/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY services/api/cotraining ./cotraining
+# The hosted migrate job (caj-cotraining-migrate) runs `alembic upgrade head` from /app;
+# alembic.ini's script_location is %(here)s/alembic.
+COPY services/api/alembic.ini ./alembic.ini
+COPY services/api/alembic ./alembic
 RUN uv sync --frozen --no-dev
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app

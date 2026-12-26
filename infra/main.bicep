@@ -3,9 +3,16 @@
 // Resource-group scope. Deployed only by .github/workflows/deploy.yml, which David runs by hand
 // (workflow_dispatch) after the hand steps in docs/DEPLOY.md. No secret value lives in this file or in
 // main.dev.bicepparam: the PostgreSQL admin password arrives as a @secure() parameter and is stored in
-// Key Vault; every other secret is a Key Vault reference (keyVaultSecretNames).
+// Key Vault as pg-admin-password; every other secret is a Key Vault reference by name. The identity and
+// database secrets (the two database URLs, the five role passwords, the JWT signing key and the optional
+// dev sign-in passphrase) are created in the vault by scripts/hosting-secrets.ps1, which David runs
+// before the deploy; keyVaultSecretNames adds further names for later slices.
 //
-// Verify offline with `node infra/verify.mjs` (build, build-params, secret-literal check).
+// The manually triggered job caj-cotraining-migrate runs `alembic upgrade head` (deploy.yml mode migrate)
+// after a deploy and before traffic needs the schema.
+//
+// Verify offline with `node infra/verify.mjs` (build, build-params, secret-literal scans, secret wiring,
+// dev sign-in default, migrate job).
 
 targetScope = 'resourceGroup'
 
@@ -28,13 +35,57 @@ param pgAdminPassword string
 @description('Value of the af-decommission tag: first deploy + 90 days (HOSTING.md).')
 param decommissionDate string
 
-@description('Names of Key Vault secrets the app and jobs receive as Container Apps secret references. David creates each secret in the vault first (W2: database role passwords, JWT key).')
+@description('Further Key Vault secret names the app and the event jobs receive as Container Apps secret references, for later slices (for example pact). The identity and database secrets are wired by name below and need no entry here. David creates each secret in the vault first.')
 param keyVaultSecretNames array = []
 
 @description('Minimum replicas of the api app. 0 per ARCHITECTURE 2.3; spike S-2 may raise it to 1 for WebSockets (a cost change).')
 @minValue(0)
 @maxValue(2)
 param apiMinReplicas int = 0
+
+// Identity settings of the api (services/api/AGENTS.md). Empty means "not set": the code default applies.
+
+@description('COTRAINING_APPLE_AUDIENCES: comma-separated Apple client ids. Empty: the code default, the bundle id.')
+param appleAudiences string = ''
+
+@description('COTRAINING_GOOGLE_AUDIENCES: comma-separated Google client ids. Empty: Google sign-in answers 503.')
+param googleAudiences string = ''
+
+@description('COTRAINING_MAGIC_LINK_BASE_URL. Empty: the code default.')
+param magicLinkBaseUrl string = ''
+
+@description('COTRAINING_JWT_ISSUER. Empty: the code default.')
+param jwtIssuer string = ''
+
+@description('COTRAINING_FORWARDED_ALLOW_IPS: the ingress hop addresses uvicorn trusts. Empty: loopback only (W4 decision 7). Never *.')
+param forwardedAllowIps string = ''
+
+@description('Name (not value) of the Key Vault secret holding the previous JWT signing key during a rotation (COTRAINING_JWT_SIGNING_KEY_PREVIOUS). Empty: none.')
+param jwtPreviousKeySecretName string = ''
+
+// The D8 dev sign-in, off by default (services/api/AGENTS.md "the guard"). Turning it on is David's act:
+// all four values in main.dev.bicepparam, then a deploy (docs/DEPLOY.md). infra/verify.mjs checks both
+// the defaults here and that an "on" in the parameter file carries every guard's input.
+
+@description('COTRAINING_DEV_SIGNIN. off: none of the dev sign-in variables is set and the route answers 404.')
+@allowed([
+  'off'
+  'on'
+])
+param devSignin string = 'off'
+
+@description('COTRAINING_DEV_SIGNIN_EMAILS: comma-separated synthetic addresses, each ending @example.test.')
+param devSigninEmails string = ''
+
+@description('COTRAINING_DEV_SIGNIN_ALLOW_HOSTED: yes allows the dev sign-in outside local.')
+@allowed([
+  'no'
+  'yes'
+])
+param devSigninAllowHosted string = 'no'
+
+@description('Name (not value) of the Key Vault secret holding the dev sign-in passphrase (COTRAINING_DEV_SIGNIN_PASSPHRASE); scripts/hosting-secrets.ps1 -DevPassphrase creates dev-signin-passphrase.')
+param devSigninPassphraseSecretName string = ''
 
 var tags = {
   'af-project': 'cotraining'
@@ -48,6 +99,17 @@ var storageName = 'stcotraining${take(suffix, 12)}'
 var keyVaultName = 'kv-cotraining-${take(suffix, 8)}'
 var momentQueue = 'moment-fires'
 var mediaQueue = 'media-jobs'
+
+// Key Vault secret names (letters, digits and hyphens; the env names are the services' own). Names only:
+// no value lives here. scripts/hosting-secrets.ps1 creates each one; its test checks the two lists match.
+var kvDbUrlApi = 'database-url-api'
+var kvDbUrlAdmin = 'database-url-admin'
+var kvJwtSigningKey = 'jwt-signing-key'
+var kvRoleOwner = 'db-password-ct-owner'
+var kvRoleApi = 'db-password-ct-api'
+var kvRoleJobs = 'db-password-ct-jobs'
+var kvRoleErasure = 'db-password-ct-erasure'
+var kvRoleReadonly = 'db-password-ct-readonly'
 
 // Built-in role definition ids. From knowledge, not looked up (no cloud call in W1a): David confirms
 // them in the what-if output before the first deploy (docs/DEPLOY.md step 6).
@@ -345,7 +407,8 @@ var sharedEnv = [
   }
 ]
 
-// Key Vault references read with id-cotraining; never a secret value.
+// Key Vault references read with id-cotraining; never a secret value. The event jobs (tick, moment, media)
+// receive only keyVaultSecretNames: they use no database yet (W4 decision 5).
 var vaultSecretRefs = [
   for secretName in keyVaultSecretNames: {
     name: secretName
@@ -353,6 +416,125 @@ var vaultSecretRefs = [
     identity: identity.id
   }
 ]
+
+// The api's references: its database URL (as ct_api) and signing key, the optional previous key and dev
+// sign-in passphrase, and the extra names.
+var apiSecretNames = union(
+  [kvDbUrlApi, kvJwtSigningKey],
+  empty(jwtPreviousKeySecretName) ? [] : [jwtPreviousKeySecretName],
+  devSignin == 'on' && !empty(devSigninPassphraseSecretName) ? [devSigninPassphraseSecretName] : [],
+  keyVaultSecretNames
+)
+var apiSecretRefs = [
+  for secretName in apiSecretNames: {
+    name: secretName
+    keyVaultUrl: 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/${secretName}'
+    identity: identity.id
+  }
+]
+
+// The migrate job's references: the admin URL and the five role passwords revision 0001 binds.
+var migrateSecretNames = [kvDbUrlAdmin, kvRoleOwner, kvRoleApi, kvRoleJobs, kvRoleErasure, kvRoleReadonly]
+var migrateSecretRefs = [
+  for secretName in migrateSecretNames: {
+    name: secretName
+    keyVaultUrl: 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/${secretName}'
+    identity: identity.id
+  }
+]
+
+// The api's env: shared names and hosts, then secrets by secretRef only (infra/verify.mjs refuses a
+// secret-named env entry with a value). An optional setting is emitted only when its parameter is set,
+// so the code default applies otherwise. With devSignin off no dev sign-in variable is set (route 404).
+var apiEnv = concat(
+  sharedEnv,
+  [
+    {
+      name: 'COTRAINING_DATABASE_URL'
+      secretRef: kvDbUrlApi
+    }
+    {
+      name: 'COTRAINING_JWT_SIGNING_KEY'
+      secretRef: kvJwtSigningKey
+    }
+    {
+      name: 'COTRAINING_ENVIRONMENT'
+      value: 'hosted'
+    }
+  ],
+  empty(jwtPreviousKeySecretName)
+    ? []
+    : [
+        {
+          name: 'COTRAINING_JWT_SIGNING_KEY_PREVIOUS'
+          secretRef: jwtPreviousKeySecretName
+        }
+      ],
+  empty(appleAudiences)
+    ? []
+    : [
+        {
+          name: 'COTRAINING_APPLE_AUDIENCES'
+          value: appleAudiences
+        }
+      ],
+  empty(googleAudiences)
+    ? []
+    : [
+        {
+          name: 'COTRAINING_GOOGLE_AUDIENCES'
+          value: googleAudiences
+        }
+      ],
+  empty(magicLinkBaseUrl)
+    ? []
+    : [
+        {
+          name: 'COTRAINING_MAGIC_LINK_BASE_URL'
+          value: magicLinkBaseUrl
+        }
+      ],
+  empty(jwtIssuer)
+    ? []
+    : [
+        {
+          name: 'COTRAINING_JWT_ISSUER'
+          value: jwtIssuer
+        }
+      ],
+  empty(forwardedAllowIps)
+    ? []
+    : [
+        {
+          name: 'COTRAINING_FORWARDED_ALLOW_IPS'
+          value: forwardedAllowIps
+        }
+      ],
+  devSignin == 'on'
+    ? [
+        {
+          name: 'COTRAINING_DEV_SIGNIN'
+          value: devSignin
+        }
+        {
+          name: 'COTRAINING_DEV_SIGNIN_EMAILS'
+          value: devSigninEmails
+        }
+        {
+          name: 'COTRAINING_DEV_SIGNIN_ALLOW_HOSTED'
+          value: devSigninAllowHosted
+        }
+      ]
+    : [],
+  devSignin == 'on' && !empty(devSigninPassphraseSecretName)
+    ? [
+        {
+          name: 'COTRAINING_DEV_SIGNIN_PASSPHRASE'
+          secretRef: devSigninPassphraseSecretName
+        }
+      ]
+    : []
+)
 
 var userAssigned = {
   type: 'UserAssigned'
@@ -391,7 +573,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
         transport: 'auto'
         allowInsecure: false
       }
-      secrets: vaultSecretRefs
+      secrets: apiSecretRefs
     }
     template: {
       containers: [
@@ -403,7 +585,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: sharedEnv
+          env: apiEnv
         }
       ]
       scale: {
@@ -420,6 +602,74 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
           }
         ]
       }
+    }
+  }
+  dependsOn: [
+    vaultSecretsRole
+  ]
+}
+
+// Migrations before traffic: started by hand (deploy.yml mode migrate) after a deploy, never on a schedule.
+// The image's command is replaced by alembic, run from /app where the Dockerfile puts alembic.ini.
+// It signs in as the PostgreSQL admin login (database-url-admin), because ct_owner cannot create roles:
+// a test-environment choice approved by David on 2026-12-22, to tighten before real users (W4 decision 3).
+// Revision 0001 creates the five roles and sets their passwords from the COTRAINING_DB_PASSWORD_* variables.
+resource migrateJob 'Microsoft.App/jobs@2025-01-01' = {
+  name: 'caj-cotraining-migrate'
+  location: location
+  tags: tags
+  identity: userAssigned
+  properties: {
+    environmentId: containerEnv.id
+    configuration: {
+      triggerType: 'Manual'
+      replicaTimeout: 600
+      replicaRetryLimit: 0
+      manualTriggerConfig: {
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      secrets: migrateSecretRefs
+    }
+    template: {
+      containers: [
+        {
+          name: 'migrate'
+          image: containerImage
+          command: ['alembic']
+          args: ['upgrade', 'head']
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+          env: [
+            {
+              name: 'COTRAINING_DATABASE_URL'
+              secretRef: kvDbUrlAdmin
+            }
+            {
+              name: 'COTRAINING_DB_PASSWORD_CT_OWNER'
+              secretRef: kvRoleOwner
+            }
+            {
+              name: 'COTRAINING_DB_PASSWORD_CT_API'
+              secretRef: kvRoleApi
+            }
+            {
+              name: 'COTRAINING_DB_PASSWORD_CT_JOBS'
+              secretRef: kvRoleJobs
+            }
+            {
+              name: 'COTRAINING_DB_PASSWORD_CT_ERASURE'
+              secretRef: kvRoleErasure
+            }
+            {
+              name: 'COTRAINING_DB_PASSWORD_CT_READONLY'
+              secretRef: kvRoleReadonly
+            }
+          ]
+        }
+      ]
     }
   }
   dependsOn: [
@@ -585,3 +835,4 @@ output apiFqdn string = api.properties.configuration.ingress.fqdn
 output keyVaultName string = vault.name
 output storageAccountName string = storage.name
 output identityClientId string = identity.properties.clientId
+output migrateJobName string = migrateJob.name
