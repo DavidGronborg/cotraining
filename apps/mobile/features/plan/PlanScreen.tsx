@@ -10,6 +10,9 @@
 // reschedule state (SessionRow), and plain words for a partner placed short of the target (W6 decision 8). Since
 // wp5-manual-checkin-mobile a locked week also shows each member's progress against the target (WeekProgress), each
 // session's verdict, my check-in (Start, running, End) and Verify on my partner's submitted session (SessionRow).
+// Since wp5-rescue-mobile a locked week also says each missed session's rescue state on its row (a Rescue key on my
+// partner's open miss) and lists the week's rescue rows (`week.rescues`, never in `plan.sessions`) under Rescues:
+// my own with its check-in, my partner's with Verify once it waits for my verdict (RescueRowItem).
 //
 // States per UX-SPEC 5: a skeleton while loading; my profile unread says so with Retry; offline (a network error)
 // and an error with nothing cached each say so with Retry; a pact that is not active says when it can be planned;
@@ -28,6 +31,8 @@ import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
 import { WeekProgress } from '../checkin/WeekProgress';
 import { sides, useCurrentPact } from '../pact/queries';
+import { rescueOf, rescueOfferFor } from '../rescue/rescue';
+import { RescueRowItem } from '../rescue/RescueRowItem';
 import { RESCHEDULES_PER_USER_PER_WEEK } from '../pact/rules';
 import { Skeleton } from '../pact/Skeleton';
 import { useCurrentWeek, usePutPlan, useWeek } from './queries';
@@ -164,8 +169,11 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
       partnerName={partnerName}
       now={now}
       used={used}
+      rescue={rescueOfferFor(s, week, myId)}
+      rescueRow={rescueOf(week, s.id)}
     />
   );
+  const rescues = week.rescues ?? [];
   const theirTarget = theirs?.weekly_target;
   const theirPlaced = theirs ? (theirs.placed ?? theirs.sessions.length) : 0;
 
@@ -173,7 +181,7 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
     <View style={ui.block} testID="plan-locked">
       <Text style={ui.label}>{t('plan.lockedNote')}</Text>
       <Text style={ui.body}>{t('plan.yours')}</Text>
-      {mine !== undefined && <WeekProgress plan={mine} />}
+      {mine !== undefined && <WeekProgress plan={mine} rescues={rescues} />}
       {own.length === 0 ? <Text style={ui.label}>{t('plan.noSessions')}</Text> : own.map(row)}
       {used >= RESCHEDULES_PER_USER_PER_WEEK && (
         <Text style={ui.label} testID="plan-quota-used">
@@ -183,13 +191,29 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
       {theirs !== undefined && (
         <View style={ui.block} testID="plan-partner">
           <Text style={ui.body}>{t('plan.partners', { name: partnerName })}</Text>
-          <WeekProgress plan={theirs} />
+          <WeekProgress plan={theirs} rescues={rescues} />
           {theirs.sessions.length === 0 ? <Text style={ui.label}>{t('plan.noSessions')}</Text> : theirs.sessions.map(row)}
           {typeof theirTarget === 'number' && theirPlaced < theirTarget && (
             <Text style={ui.label} testID="plan-partner-shortfall">
               {t('plan.partnerShortfall', { name: partnerName, placed: theirPlaced, target: theirTarget })}
             </Text>
           )}
+        </View>
+      )}
+      {rescues.length > 0 && (
+        <View style={ui.block} testID="plan-rescues">
+          <Text style={ui.body}>{t('rescue.rescuesTitle')}</Text>
+          {rescues.map((r) => (
+            <RescueRowItem
+              key={r.id}
+              session={r}
+              weekStatus={week.status}
+              tz={pact.timezone}
+              myId={myId}
+              partnerName={partnerName}
+              now={now}
+            />
+          ))}
         </View>
       )}
     </View>

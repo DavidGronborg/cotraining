@@ -172,6 +172,49 @@ describe('weekProgress', () => {
     });
     expect(weekProgress(plan)).toEqual({ verified: 2, waiting: 1, target: 3 });
   });
+
+  // W7d union review F-m1 (negative control): week close counts own verified plus own rescued, and so does progress.
+  it('counts a rescued session as week close does: verified plus rescued', () => {
+    const plan = memberPlan({
+      weekly_target: 3,
+      sessions: [
+        session({ status: 'verified', verdict_source: 'partner' }),
+        session({ status: 'rescued', missed_reason: 'day_ended' }),
+        session({ status: 'submitted' }),
+      ],
+    });
+    expect(weekProgress(plan)).toEqual({ verified: 2, waiting: 1, target: 3 });
+  });
+
+  // Rework round 2, F-m4: a submitted rescue row of my miss waits for my verdict, and the waiting count says so.
+  it('counts a submitted rescue of a missed session as waiting, only for the member whose miss it rescues', () => {
+    const mine = memberPlan({ weekly_target: 3, sessions: [session({ id: 'synthetic-missed-1', status: 'missed' })] });
+    const theirs = memberPlan({ user_id: USER_B, weekly_target: 3, sessions: [] });
+    const rescues = [session({ id: 'synthetic-rescue-1', user_id: USER_B, status: 'submitted', rescue_of: 'synthetic-missed-1' })];
+    expect(weekProgress(mine, rescues)).toEqual({ verified: 0, waiting: 1, target: 3 });
+    expect(weekProgress(theirs, rescues)).toEqual({ verified: 0, waiting: 0, target: 3 });
+    expect(weekProgress(mine)).toEqual({ verified: 0, waiting: 0, target: 3 });
+  });
+
+  it.each(['due', 'live', 'verified', 'missed', 'disputed'] as const)('a %s rescue row does not wait', (status) => {
+    const mine = memberPlan({ weekly_target: 3, sessions: [session({ id: 'synthetic-missed-1', status: 'missed' })] });
+    const rescues = [session({ id: 'synthetic-rescue-1', user_id: USER_B, status, rescue_of: 'synthetic-missed-1' })];
+    expect(weekProgress(mine, rescues).waiting).toBe(0);
+  });
+
+  it('never counts the rescue row: it is the rescuer’s and lives in week.rescues, not in plan.sessions', () => {
+    const mine = memberPlan({ weekly_target: 3, sessions: [session({ id: 'synthetic-missed-1', status: 'missed' })] });
+    const theirs = memberPlan({ user_id: USER_B, weekly_target: 3, sessions: [] });
+    const w = week({
+      status: 'locked',
+      plans: [mine, theirs],
+      rescues: [session({ id: 'synthetic-rescue-1', user_id: USER_B, status: 'verified', rescue_of: 'synthetic-missed-1' })],
+    });
+    expect(w.plans.map((p) => weekProgress(p, w.rescues))).toEqual([
+      { verified: 0, waiting: 0, target: 3 },
+      { verified: 0, waiting: 0, target: 3 },
+    ]);
+  });
 });
 
 describe('pendingForMe', () => {
@@ -197,6 +240,16 @@ describe('pendingForMe', () => {
     const current = week({ plans: [memberPlan({ user_id: USER_B, sessions: [sub('s-late', USER_B, endedAt)] })] });
     expect(pendingForMe([current], USER_A, closes - 1).map((s) => s.id)).toEqual(['s-late']);
     expect(pendingForMe([current], USER_A, closes)).toEqual([]);
+  });
+
+  // wp5-rescue-mobile: a rescue row lives in week.rescues; the missed member verifies the partner's, never their own.
+  it("lists my partner's submitted rescue row from week.rescues, never my own", () => {
+    const theirs = { ...sub('s-rescue-b', USER_B, '2027-03-23T10:00:00Z'), rescue_of: 'synthetic-missed-a' };
+    const mine = { ...sub('s-rescue-a', USER_A, '2027-03-23T10:00:00Z'), rescue_of: 'synthetic-missed-b' };
+    const current = week({ status: 'locked', rescues: [theirs, mine] });
+    const now = Date.parse('2027-03-23T12:00:00Z');
+    expect(pendingForMe([current], USER_A, now).map((s) => s.id)).toEqual(['s-rescue-b']);
+    expect(pendingForMe([current], USER_B, now).map((s) => s.id)).toEqual(['s-rescue-a']);
   });
 
   it('lists nothing without my profile', () => {

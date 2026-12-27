@@ -132,11 +132,22 @@ export function canSendDispute(reason: string): boolean {
 
 export type Progress = { verified: number; waiting: number; target: number | null };
 
-/** A member's week against the target: only verified sessions count; submitted ones wait for the verdict. */
-export function weekProgress(plan: Pick<MemberPlan, 'sessions' | 'weekly_target'>): Progress {
+/**
+ * A member's week against the target, counted as week close counts it: verified sessions plus rescued ones (a missed
+ * session whose rescue row was verified; docs/DECISIONS.md W7 wp5-rescue-api decision 8, W8 wp5-rescue-mobile). The
+ * rescue row itself is the rescuer's and never in `plan.sessions`, so nothing counts twice. Submitted sessions wait,
+ * and so does a submitted rescue row (from the week's `rescues`) of one of this member's missed sessions: its verdict
+ * would make the miss rescued (rework round 2, F-m4).
+ */
+export function weekProgress(
+  plan: Pick<MemberPlan, 'sessions' | 'weekly_target'>,
+  rescues: readonly PlannedSession[] = [],
+): Progress {
+  const missed = new Set(plan.sessions.filter((s) => s.status === 'missed').map((s) => s.id));
+  const rescueWaiting = rescues.filter((r) => r.status === 'submitted' && r.rescue_of != null && missed.has(r.rescue_of));
   return {
-    verified: plan.sessions.filter((s) => s.status === 'verified').length,
-    waiting: plan.sessions.filter((s) => s.status === 'submitted').length,
+    verified: plan.sessions.filter((s) => s.status === 'verified' || s.status === 'rescued').length,
+    waiting: plan.sessions.filter((s) => s.status === 'submitted').length + rescueWaiting.length,
     target: plan.weekly_target,
   };
 }
@@ -145,6 +156,8 @@ export function weekProgress(plan: Pick<MemberPlan, 'sessions' | 'weekly_target'
  * My partner's sessions across the given weeks that I may still verify (`canVerify`: submitted and the verdict window
  * open at `now`), the oldest end first, each once. A session past its window is not listed, even while it still reads
  * `submitted` because no tick has run (round-2 review, RT2): Today never offers a Verify key that opens no action.
+ * My partner's rescue rows count too: they live in `week.rescues`, never in `plan.sessions` (wp5-rescue-mobile), and
+ * the missed member approves or disputes them like any other session.
  */
 export function pendingForMe(weeks: readonly (Week | undefined)[], myId: string | undefined, now: number): PlannedSession[] {
   if (myId === undefined) return [];
@@ -155,6 +168,9 @@ export function pendingForMe(weeks: readonly (Week | undefined)[], myId: string 
       for (const s of plan.sessions) {
         if (canVerify(s, myId, now)) byId.set(s.id, s);
       }
+    }
+    for (const s of w?.rescues ?? []) {
+      if (s.user_id !== myId && canVerify(s, myId, now)) byId.set(s.id, s);
     }
   }
   const at = (s: PlannedSession) => Date.parse(s.ended_at ?? s.slot_start_at);

@@ -7,6 +7,10 @@
 // sessions' states, a running session and my partner's sessions waiting for my verdict, each with a secondary key.
 // A session of mine still live in the week before (started late on Sunday, still running after midnight) ends here,
 // inline and with a secondary key, because Plan week shows only this week and the next (round-2 review, RT1).
+// Since wp5-rescue-mobile it also lists my partner's misses open to my rescue (RescueOffers, a secondary key to
+// `/rescue/<id>`), and my own open rescue rows with their check-in (secondary keys), from this week and the week
+// before, since a rescue of a Sunday miss lives in the missed week. My partner's submitted rescue row waits for my
+// verdict in the pending list (`pendingForMe` reads `week.rescues`).
 // With the profile unread (the
 // session is signed in but `me` is null) and a partner in a pending pact, nobody can tell whose signature is
 // owed, so Today says so with Retry and offers no primary key (never Share invite to a pair). States per UX-SPEC 5: a
@@ -34,6 +38,9 @@ import { Skeleton } from '../pact/Skeleton';
 import { useCurrentWeek, useWeek } from '../plan/queries';
 import { useNow } from '../plan/useNow';
 import { slotText } from '../plan/week';
+import { isOpenRescue, myRescueRows, openOffersForMe } from '../rescue/rescue';
+import { RescueOffers } from '../rescue/RescueOffers';
+import { RescueRowItem } from '../rescue/RescueRowItem';
 import { PendingVerify } from '../verify/PendingVerify';
 
 function NoPact(): ReactElement {
@@ -90,13 +97,15 @@ function ThisWeek({ pact, myId, partnerName }: { pact: Pact; myId: string; partn
   const running = shown.find((s) => s.status === 'live');
   const runningBefore = myLiveSession(previous.data, myId);
   const prevFailed = previous.isError && planningErrorKind(previous.error) !== 'not-found';
+  const weeks = [current.data, previous.data];
+  const myRescues = myRescueRows(weeks, myId).filter((r) => isOpenRescue(r.session));
 
   return (
     <View style={ui.block} testID="today-week">
       <Text style={ui.body} accessibilityRole="header">
         {t('checkin.weekTitle')}
       </Text>
-      {mine !== undefined && <WeekProgress plan={mine} />}
+      {mine !== undefined && <WeekProgress plan={mine} rescues={current.data.rescues} />}
       {shown.map((s) => (
         <VerdictLine key={s.id} session={s} prefix={at(s.slot_start_at)} />
       ))}
@@ -122,7 +131,21 @@ function ThisWeek({ pact, myId, partnerName }: { pact: Pact; myId: string; partn
           />
         </View>
       )}
-      <PendingVerify sessions={pendingForMe([current.data, previous.data], myId, now)} partnerName={partnerName} tz={tz} />
+      {myRescues.map((r) => (
+        <View key={r.session.id} style={ui.block} testID={`today-rescue-row-${r.session.id}`}>
+          <RescueRowItem
+            session={r.session}
+            weekStatus={r.week.status}
+            tz={tz}
+            myId={myId}
+            partnerName={partnerName}
+            now={now}
+            secondary
+          />
+        </View>
+      ))}
+      <RescueOffers sessions={openOffersForMe(weeks, myId)} partnerName={partnerName} tz={tz} />
+      <PendingVerify sessions={pendingForMe(weeks, myId, now)} partnerName={partnerName} tz={tz} />
       {prevFailed && (
         <View style={ui.block} testID="today-previous-error">
           <ErrorText>{t('checkin.weekError')}</ErrorText>

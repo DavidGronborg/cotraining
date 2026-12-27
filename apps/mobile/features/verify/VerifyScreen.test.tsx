@@ -147,6 +147,16 @@ describe('verify: my partner’s manual session', () => {
     expect(screen.getByTestId('verify-dispute')).toBeTruthy();
   });
 
+  // wp5-rescue-mobile: a rescue row has no label by contract; it reads as a rescue, never a blank line.
+  it.each(LOCALES)('my partner’s submitted rescue of my miss reads as a rescue, with Approve (%s)', async (locale, c) => {
+    await setLocale(locale);
+    mocked.getSession.mockResolvedValue(submitted(USER_B, { label: '', rescue_of: 'synthetic-missed-1' }));
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify')).toBeTruthy());
+    expect(screen.getByText(c.rescue.verifyBody)).toBeTruthy();
+    expect(screen.getByTestId('verify-approve')).toBeTruthy();
+  });
+
   it('Approve approves it, says so and offers no more keys', async () => {
     const approved = submitted(USER_B, { status: 'verified', verdict_source: 'partner' });
     mocked.approveSession.mockResolvedValue(approved);

@@ -73,6 +73,9 @@ jest.mock('../lib/api/checkin', () => {
     disputeSession: jest.fn(),
   };
 });
+// The rescue view (wp5-rescue-mobile) reads the same mocked session (a submitted one, not open to rescue) and claims
+// through the rescue api: mocked, so `/rescue/synthetic-1` renders without a network and nothing is claimed.
+jest.mock('../lib/api/rescue', () => ({ ...jest.requireActual('../lib/api/rescue'), rescueSession: jest.fn() }));
 jest.mock('../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => null),
   saveTokens: jest.fn(async () => {}),
@@ -183,7 +186,7 @@ describe('the route enumeration', () => {
     expect(routes).toContain('/');
   });
 
-  it('finds the invite, pact, plan, verify, profile and settings routes (W5, W6, W7)', () => {
+  it('finds the invite, pact, plan, verify, rescue, profile and settings routes (W5, W6, W7, W8)', () => {
     expect(routes).toEqual(
       expect.arrayContaining([
         '/',
@@ -193,6 +196,7 @@ describe('the route enumeration', () => {
         '/pact/terms',
         '/plan',
         '/profile',
+        '/rescue/synthetic-1',
         '/settings',
         '/verify/synthetic-1',
         '/welcome',
@@ -227,6 +231,8 @@ describe.each(routes)('route %s through the real root layout (AC-4.11)', (route)
     if (route === '/plan') expect(await screen.findByTestId(/^plan-planning-/)).toBeTruthy();
     // `/verify/<id>` renders the verify view under the pill, not a loading state.
     if (route === '/verify/synthetic-1') expect(await screen.findByTestId('verify')).toBeTruthy();
+    // `/rescue/<id>` renders the rescue view under the pill, not a loading state (wp5-rescue-mobile).
+    if (route === '/rescue/synthetic-1') expect(await screen.findByTestId('rescue')).toBeTruthy();
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
     await act(async () => {
       await useLocaleStore.getState().setLocale('en');

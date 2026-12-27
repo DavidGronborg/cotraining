@@ -682,3 +682,117 @@ describe('Plan week: verdicts, progress and Verify (wp5-manual-checkin-mobile)',
     expect(screen.queryByTestId(/^progress-/)).toBeNull();
   });
 });
+
+describe('Plan week: rescue (wp5-rescue-mobile)', () => {
+  const MISS = 'their-missed';
+  const MY_MISS = 'my-missed';
+  const RESCUE = 'a-rescue';
+  const missed = (id: string, user: string) =>
+    session({ id, user_id: user, slot_start_at: '2027-03-22T07:00:00Z', status: 'missed', missed_reason: 'day_ended' });
+  const rescueRow = (user: string, of: string, over: Partial<ReturnType<typeof session>> = {}) =>
+    session({ id: RESCUE, user_id: user, status: 'due', label: '', slot_start_at: '2027-03-23T08:00:00Z', rescue_of: of, ...over });
+
+  function rescueWeek(mine: ReturnType<typeof session>[], theirs: ReturnType<typeof session>[], rescues: ReturnType<typeof session>[]) {
+    return {
+      ...lockedWeek(mine, memberPlan({ user_id: USER_B, planned: true, placed: null, weekly_target: 3, sessions: theirs })),
+      rescues,
+    };
+  }
+
+  beforeEach(() => mockedNow.mockReturnValue(Date.parse('2027-03-23T09:00:00Z')));
+
+  it.each(LOCALES)("my partner's open miss offers a secondary Rescue key that opens screen 19 (%s)", async (locale, c) => {
+    await setLocale(locale);
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([], [missed(MISS, USER_B)], []));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-rescue-${MISS}`)).toBeTruthy());
+    expect(within(screen.getByTestId(`plan-session-${MISS}`)).getByText(c.rescue.open)).toBeTruthy();
+    expect(within(screen.getByTestId(`verdict-${MISS}`)).getByText(c.checkin.state.missed)).toBeTruthy();
+    await press(`plan-rescue-${MISS}`);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/rescue/${MISS}`);
+  });
+
+  it('my own miss says my partner can rescue it, and offers me no Rescue key', async () => {
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([missed(MY_MISS, USER_A)], [], []));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-rescue-own-${MY_MISS}`)).toBeTruthy());
+    expect(screen.getByText(da.rescue.own.replace('{{name}}', 'user-synthetic-b'))).toBeTruthy();
+    expect(screen.queryByTestId(`plan-rescue-${MY_MISS}`)).toBeNull();
+  });
+
+  it('a claimed miss reads as being rescued, and my rescue row starts under Rescues', async () => {
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([], [missed(MISS, USER_B)], [rescueRow(USER_A, MISS)]));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan-rescues')).toBeTruthy());
+    expect(screen.queryByTestId(`plan-rescue-${MISS}`)).toBeNull();
+    expect(within(screen.getByTestId(`plan-session-${MISS}`)).getByText(da.rescue.beingRescued)).toBeTruthy();
+    expect(within(screen.getByTestId('plan-rescues')).getByText(da.rescue.yourRescue)).toBeTruthy();
+    expect(screen.getByTestId(`checkin-start-${RESCUE}`)).toBeTruthy();
+  });
+
+  it("my partner's submitted rescue of my miss offers Verify under Rescues, never a Start", async () => {
+    const submitted = rescueRow(USER_B, MY_MISS, {
+      status: 'submitted',
+      started_at: '2027-03-23T08:00:00Z',
+      ended_at: '2027-03-23T08:45:00Z',
+    });
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([missed(MY_MISS, USER_A)], [], [submitted]));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`rescue-row-verify-${RESCUE}`)).toBeTruthy());
+    expect(screen.getByText(da.rescue.partnerRescue.replace('{{name}}', 'user-synthetic-b'))).toBeTruthy();
+    expect(screen.queryByTestId(`checkin-start-${RESCUE}`)).toBeNull();
+    await press(`rescue-row-verify-${RESCUE}`);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/verify/${RESCUE}`);
+  });
+
+  it('with the week’s allowance used, an open miss says none is left and offers no Rescue key', async () => {
+    const used = rescueRow(USER_A, 'another-miss', { status: 'missed' });
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([], [missed(MISS, USER_B)], [used]));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-session-${MISS}`)).toBeTruthy());
+    expect(within(screen.getByTestId(`plan-session-${MISS}`)).getByText(da.rescue.noneLeft)).toBeTruthy();
+    expect(screen.queryByTestId(`plan-rescue-${MISS}`)).toBeNull();
+  });
+
+  // Rework round 2, F-M1 (negative control): a closed week has waited out every rescue window, so nothing is offered.
+  it.each(['succeeded', 'failed'] as const)('a %s week offers no Rescue key on an unrescued miss', async (status) => {
+    api.getCurrentWeek.mockResolvedValue({ ...rescueWeek([], [missed(MISS, USER_B)], []), status, closed_at: '2027-03-29T09:00:00Z' });
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-session-${MISS}`)).toBeTruthy());
+    expect(screen.queryByTestId(`plan-rescue-${MISS}`)).toBeNull();
+    expect(within(screen.getByTestId(`plan-session-${MISS}`)).queryByText(da.rescue.open)).toBeNull();
+  });
+
+  // Rework round 2, F-m2: the claim uses the allowance whatever becomes of the row; a rescue row itself missed leaves
+  // the original missed, and it no longer says it is being rescued.
+  it('a miss whose rescue row was itself missed no longer reads as being rescued', async () => {
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([], [missed(MISS, USER_B)], [rescueRow(USER_A, MISS, { status: 'missed' })]));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-session-${MISS}`)).toBeTruthy());
+    expect(screen.queryByTestId(`plan-rescue-under-way-${MISS}`)).toBeNull();
+    expect(within(screen.getByTestId(`plan-session-${MISS}`)).queryByText(da.rescue.beingRescued)).toBeNull();
+    expect(screen.queryByTestId(`plan-rescue-${MISS}`)).toBeNull();
+  });
+
+  // Rework round 2, F-m4: a submitted rescue of my miss waits for my verdict, and my progress says so.
+  it('a submitted rescue of my miss counts as waiting in my progress', async () => {
+    const submitted = rescueRow(USER_B, MY_MISS, {
+      status: 'submitted',
+      started_at: '2027-03-23T08:00:00Z',
+      ended_at: '2027-03-23T08:45:00Z',
+    });
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([missed(MY_MISS, USER_A)], [], [submitted]));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`progress-${USER_A}`)).toBeTruthy());
+    expect(within(screen.getByTestId(`progress-${USER_A}`)).getByText(da.checkin.waiting_one.replace('{{count}}', '1'))).toBeTruthy();
+  });
+
+  it('a rescued original counts in its owner’s progress', async () => {
+    const rescued = { ...missed(MISS, USER_B), status: 'rescued' as const };
+    api.getCurrentWeek.mockResolvedValue(rescueWeek([], [rescued], [rescueRow(USER_A, MISS, { status: 'verified', verdict_source: 'partner' })]));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`progress-${USER_B}`)).toBeTruthy());
+    const progress = da.checkin.progress.replace('{{verified}}', '1').replace('{{target}}', '3');
+    expect(within(screen.getByTestId(`progress-${USER_B}`)).getByText(progress)).toBeTruthy();
+  });
+});

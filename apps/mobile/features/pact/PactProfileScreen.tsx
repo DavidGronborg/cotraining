@@ -153,7 +153,7 @@ function ThisWeek({ pact, myId, myName, partnerName }: { pact: Pact; myId: strin
       <Text style={ui.label}>{t('checkin.weekTitle')}</Text>
       {plans.map((plan) => (
         <View key={plan.user_id} style={ui.block}>
-          <WeekProgress plan={plan} name={plan.user_id === myId ? myName : partnerName} />
+          <WeekProgress plan={plan} name={plan.user_id === myId ? myName : partnerName} rescues={current.data.rescues} />
           {plan.sessions
             .filter((s) => verdictOf(s) !== 'planned')
             .map((s) => (

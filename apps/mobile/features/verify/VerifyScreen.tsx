@@ -3,7 +3,8 @@
 // pending item and from my partner's submitted row on Plan week.
 //
 // It shows what the API returns: the label, the planned time, the actual start and end, the minutes, "no snaps" (in the lead),
-// the state, a dispute reason when there is one, and while the session waits, when it approves itself. Approve and
+// the state, a dispute reason when there is one, and while the session waits, when it approves itself. A rescue row
+// (`rescue_of` set, wp5-rescue-mobile) has no label by contract, so it reads as a rescue of a missed session. Approve and
 // Dispute are offered only through `canVerify` (features/checkin/verdict.ts): never on my own session, which reads
 // as my own and offers nothing (AC-5.1; W7 check-in-mobile decision 5), never without my profile. Dispute opens a
 // reason field inline (no sheet, no Modal: the camera-live pill stays visible; W7 check-in-mobile decision 2), and
@@ -216,7 +217,7 @@ export default function VerifyScreen(): ReactElement {
           <Text style={ui.body}>{t('verify.lead', { name: ownerName })}</Text>
         )}
         <View style={ui.block}>
-          <Text style={ui.body}>{session.label}</Text>
+          <Text style={ui.body}>{session.rescue_of != null ? t('rescue.verifyBody') : session.label}</Text>
           <Text style={ui.label}>{t('verify.planned', { time: at(session.slot_start_at) })}</Text>
           <Text style={ui.label}>
             {session.started_at != null ? t('verify.started', { time: at(session.started_at) }) : t('verify.notStarted')}

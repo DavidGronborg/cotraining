@@ -5,7 +5,12 @@
 // what they ask and, while it can still be answered and until my answer is accepted, Approve and Decline. A refusal
 // shows its plain words. My own session of a locked week mounts the manual check-in (CheckInEntry: Start, running,
 // End). Past the planning week every row says its verdict (VerdictLine), and my partner's submitted session offers
-// Verify, which opens `/verify/<id>`, only while `canVerify` holds: never on my own session (AC-5.1).
+// Verify, which opens `/verify/<id>`, only while `canVerify` holds: never on my own session (AC-5.1). A missed row
+// carries its rescue state (`rescue`, from features/rescue/rescue.ts `rescueOfferFor`, computed by the caller): on my
+// partner's open miss a secondary Rescue key to `/rescue/<id>`; on my own, that my partner can rescue it (the API
+// refuses the owner); once claimed, that it is being rescued while its rescue row is still open (`rescueRow`, rework
+// round 2, F-m2: a rescue row itself missed leaves the original missed and says nothing more); with the week's
+// allowance used, that none is left.
 import { useRouter } from 'expo-router';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +21,7 @@ import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
 import { canVerify } from '../checkin/verdict';
 import { VerdictLine } from '../checkin/VerdictLine';
+import { isOpenRescue, type RescueOffer } from '../rescue/rescue';
 import { CheckInEntry } from './CheckInEntry';
 import { useRequestReschedule, useRespondReschedule } from './queries';
 import { refusalKey } from './refusal';
@@ -33,6 +39,10 @@ type Props = {
   partnerName: string;
   now: number;
   used: number;
+  /** The row's rescue state once the week is past planning; omitted, nothing about a rescue shows. */
+  rescue?: RescueOffer;
+  /** The rescue row of this session, when one was claimed (features/rescue/rescue.ts `rescueOf`). */
+  rescueRow?: PlannedSession;
 };
 
 function MovePicker({
@@ -101,7 +111,7 @@ function MovePicker({
 }
 
 export function SessionRow(props: Props): ReactElement {
-  const { session, weekStatus, pactId, tz, myId, partnerName, now, used } = props;
+  const { session, weekStatus, pactId, tz, myId, partnerName, now, used, rescue, rescueRow } = props;
   const { t, i18n } = useTranslation();
   const [moving, setMoving] = useState(false);
   const [sent, setSent] = useState<'requested' | 'answered' | null>(null);
@@ -132,6 +142,25 @@ export function SessionRow(props: Props): ReactElement {
       <Text style={ui.label}>{session.label}</Text>
       {weekStatus !== 'planning' && <VerdictLine session={session} />}
       {state !== null && <Text style={ui.label}>{state}</Text>}
+      {rescue === 'offered' && (
+        <ActionButton
+          label={t('rescue.open')}
+          onPress={() => router.push(`/rescue/${encodeURIComponent(session.id)}`)}
+          secondary
+          testID={`plan-rescue-${session.id}`}
+        />
+      )}
+      {rescue === 'own' && (
+        <Text style={ui.label} testID={`plan-rescue-own-${session.id}`}>
+          {t('rescue.own', { name: partnerName })}
+        </Text>
+      )}
+      {rescue === 'accepted' && session.status === 'missed' && rescueRow !== undefined && isOpenRescue(rescueRow) && (
+        <Text style={ui.label} testID={`plan-rescue-under-way-${session.id}`}>
+          {t('rescue.beingRescued')}
+        </Text>
+      )}
+      {rescue === 'no-rescues-left' && <Text style={ui.label}>{t('rescue.noneLeft')}</Text>}
       {sent !== null && (
         <Text style={ui.label} accessibilityLiveRegion="polite" testID={`plan-sent-${session.id}`}>
           {t(sent === 'requested' ? 'plan.rescheduleSent' : 'plan.answered')}

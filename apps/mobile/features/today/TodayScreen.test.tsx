@@ -422,3 +422,119 @@ describe('Today: this week (wp5-manual-checkin-mobile)', () => {
     expect(screen.queryByTestId('today-verify-their-1')).toBeNull();
   });
 });
+
+describe('Today: rescue (wp5-rescue-mobile)', () => {
+  const active = () => pact({ status: 'active', members: twoMembers({ signed_at: 'x', weekly_target: 3 }, { signed_at: 'x', weekly_target: 3 }) });
+  const missed = (id: string, user: string) => session({ id, user_id: user, status: 'missed', missed_reason: 'day_ended' });
+  const rescueRow = (id: string, user: string, of: string, over: Partial<ReturnType<typeof session>> = {}) =>
+    session({ id, user_id: user, status: 'due', label: '', slot_start_at: '2027-03-23T08:00:00Z', rescue_of: of, ...over });
+  const locked = (
+    mine: ReturnType<typeof session>[],
+    theirs: ReturnType<typeof session>[],
+    rescues: ReturnType<typeof session>[] = [],
+    weekStart = '2027-03-22',
+  ) =>
+    week({
+      week_start: weekStart,
+      status: 'locked',
+      plans: [memberPlan({ planned: true, sessions: mine }), memberPlan({ user_id: USER_B, planned: true, sessions: theirs })],
+      rescues,
+    });
+
+  beforeEach(() => mockedList.mockResolvedValue([active()]));
+
+  it.each([
+    ['da', da],
+    ['en', en],
+  ] as const)("my partner's miss is offered to me with a secondary Rescue key that opens it (%s)", async (locale, c) => {
+    await act(async () => {
+      await useLocaleStore.getState().setLocale(locale);
+    });
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], [missed('their-miss', USER_B)]));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-rescue-their-miss')).toBeTruthy());
+    expect(screen.getByText(c.rescue.offersTitle)).toBeTruthy();
+    await userEvent.setup().press(screen.getByTestId('today-rescue-their-miss'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/rescue/their-miss');
+    // Plan your week stays the one primary key; Rescue is secondary and after it.
+    expect(screen.getAllByRole('button')[0].props.accessibilityLabel).toBe(c.today.plan);
+  });
+
+  it('my own miss still reads as missed, and is never offered to me', async () => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([missed('my-miss', USER_A)], []));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verdict-my-miss')).toBeTruthy());
+    expect(screen.getByText(da.checkin.state.missed, { exact: false })).toBeTruthy();
+    expect(screen.queryByTestId('today-rescue-offers')).toBeNull();
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([da.today.plan]);
+  });
+
+  it('a miss whose rescue is claimed, or whose week has none left, is not offered', async () => {
+    const used = rescueRow('rescue-x', USER_A, 'their-other', { status: 'missed' });
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], [missed('their-miss', USER_B)], [used]));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-week')).toBeTruthy());
+    expect(screen.queryByTestId('today-rescue-offers')).toBeNull();
+  });
+
+  // Rework round 2, F-M1 (negative control): Today reads the week before too; once it has closed, every unrescued miss
+  // of it is past its window, and Today offers none of them.
+  it.each(['succeeded', 'failed'] as const)("a miss of the week before is not offered once that week reads %s", async (status) => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], []));
+    mockedPlanning.getWeek.mockResolvedValue({
+      ...locked([], [missed('their-sunday', USER_B)], [], '2027-03-15'),
+      status,
+      closed_at: '2027-03-22T09:00:00Z',
+    });
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(mockedPlanning.getWeek).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('today-week')).toBeTruthy());
+    expect(screen.queryByTestId('today-rescue-offers')).toBeNull();
+    expect(screen.queryByTestId('today-rescue-their-sunday')).toBeNull();
+  });
+
+  it('a miss of the week before is offered while that week is locked', async () => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], []));
+    mockedPlanning.getWeek.mockResolvedValue(locked([], [missed('their-sunday', USER_B)], [], '2027-03-15'));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-rescue-their-sunday')).toBeTruthy());
+  });
+
+  it('my rescue row offers its Start here as a secondary key', async () => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(
+      locked([], [missed('their-miss', USER_B)], [rescueRow('my-rescue', USER_A, 'their-miss')]),
+    );
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-rescue-row-my-rescue')).toBeTruthy());
+    expect(screen.getByText(da.rescue.yourRescue)).toBeTruthy();
+    expect(screen.getByTestId('checkin-start-my-rescue')).toBeTruthy();
+    expect(screen.queryByTestId('today-rescue-offers')).toBeNull();
+    expect(screen.getAllByRole('button')[0].props.accessibilityLabel).toBe(da.today.plan);
+  });
+
+  it('my rescue of a Sunday miss lives in the week before, and starts from Today', async () => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], []));
+    mockedPlanning.getWeek.mockResolvedValue(
+      locked([], [missed('their-sunday', USER_B)], [rescueRow('my-rescue-old', USER_A, 'their-sunday')], '2027-03-15'),
+    );
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('checkin-start-my-rescue-old')).toBeTruthy());
+  });
+
+  it("my partner's submitted rescue row waits for my verdict, in rescue words", async () => {
+    const theirs = rescueRow('their-rescue', USER_B, 'my-miss', {
+      status: 'submitted',
+      started_at: '2027-03-23T08:00:00Z',
+      ended_at: '2027-03-23T08:45:00Z',
+    });
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([missed('my-miss', USER_A)], [], [theirs]));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-verify-their-rescue')).toBeTruthy());
+    const lead = da.rescue.pending.replace('{{name}}', 'user-synthetic-b').split('{{time}}')[0];
+    expect(screen.getByText(new RegExp(`^${lead}`))).toBeTruthy();
+    expect(screen.queryByTestId('today-rescue-row-their-rescue')).toBeNull();
+    expect(screen.queryByTestId('checkin-start-their-rescue')).toBeNull();
+    await userEvent.setup().press(screen.getByTestId('today-verify-their-rescue'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/verify/their-rescue');
+  });
+});

@@ -18,7 +18,7 @@ import { theme } from '../lib/theme';
 
 /**
  * The guarded stack. With no pact the pact routes do not exist (AC-8.5): `pact/index` (the pact profile, screen
- * 21), `pact/terms`, `plan` (screen 6, Plan week) and `verify/[session]` (screen 17, a manual session) are guarded by `hasPact`, which is false while the pacts list loads, on an error with
+ * 21), `pact/terms`, `plan` (screen 6, Plan week) `verify/[session]` (screen 17, a manual session) and `rescue/[session]` (screen 19, a missed session's rescue) are guarded by `hasPact`, which is false while the pacts list loads, on an error with
  * nothing cached, and with no pact that has not ended. Today (`index`) decides by data and offers only the invite
  * path then; the invite routes, the profile and settings (screen 22; sign-out lives in both) stay open to any
  * signed-in user (docs/DECISIONS.md W5 decisions 6 and 9, W6 decision 1).
@@ -45,6 +45,7 @@ function Routes({ status }: { status: SessionStatus }) {
         <Stack.Screen name="pact/terms" />
         <Stack.Screen name="plan" />
         <Stack.Screen name="verify/[session]" />
+        <Stack.Screen name="rescue/[session]" />
       </Stack.Protected>
       <Stack.Protected guard={signedOut}>
         <Stack.Screen name="welcome/index" />
