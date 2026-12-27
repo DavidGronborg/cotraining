@@ -163,9 +163,15 @@ describe('InviteEntryScreen', () => {
   });
 
   it('shows a skeleton while the pact is loading, and an error with Retry when it cannot load', async () => {
-    mocked.listPacts.mockRejectedValueOnce(new ApiError('network', 'offline')).mockResolvedValue([]);
+    // The first load stays pending until the skeleton is seen; a promise rejected up front can settle
+    // inside render's act under load, so the skeleton would be gone before the assertion.
+    let fail: (e: unknown) => void = () => undefined;
+    mocked.listPacts
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
+      .mockResolvedValue([]);
     await render(<InviteEntryScreen />, { wrapper });
     expect(screen.getByLabelText(da.loading)).toBeTruthy();
+    await act(async () => fail(new ApiError('network', 'offline')));
     await waitFor(() => expect(screen.getByText(da.invite.error.load)).toBeTruthy());
     await act(async () => {
       await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
