@@ -4,15 +4,15 @@
 // (workflow_dispatch) after the hand steps in docs/DEPLOY.md. No secret value lives in this file or in
 // main.dev.bicepparam: the PostgreSQL admin password arrives as a @secure() parameter and is stored in
 // Key Vault as pg-admin-password; every other secret is a Key Vault reference by name. The identity and
-// database secrets (the two database URLs, the five role passwords, the JWT signing key and the optional
-// dev sign-in passphrase) are created in the vault by scripts/hosting-secrets.ps1, which David runs
+// database secrets (the three database URLs: the api's as ct_api, the tick job's as ct_jobs and the migrate
+// job's as admin; the five role passwords, the JWT signing key and the optional dev sign-in passphrase) are created in the vault by scripts/hosting-secrets.ps1, which David runs
 // before the deploy; keyVaultSecretNames adds further names for later slices.
 //
 // The manually triggered job caj-cotraining-migrate runs `alembic upgrade head` (deploy.yml mode migrate)
 // after a deploy and before traffic needs the schema.
 //
 // Verify offline with `node infra/verify.mjs` (build, build-params, secret-literal scans, secret wiring,
-// dev sign-in default, migrate job).
+// dev sign-in default, migrate job, tick job database wiring).
 
 targetScope = 'resourceGroup'
 
@@ -104,6 +104,7 @@ var mediaQueue = 'media-jobs'
 // no value lives here. scripts/hosting-secrets.ps1 creates each one; its test checks the two lists match.
 var kvDbUrlApi = 'database-url-api'
 var kvDbUrlAdmin = 'database-url-admin'
+var kvDbUrlJobs = 'database-url-jobs'
 var kvJwtSigningKey = 'jwt-signing-key'
 var kvRoleOwner = 'db-password-ct-owner'
 var kvRoleApi = 'db-password-ct-api'
@@ -407,8 +408,9 @@ var sharedEnv = [
   }
 ]
 
-// Key Vault references read with id-cotraining; never a secret value. The event jobs (tick, moment, media)
-// receive only keyVaultSecretNames: they use no database yet (W4 decision 5).
+// Key Vault references read with id-cotraining; never a secret value. The moment and media jobs receive
+// only keyVaultSecretNames: they have no database code (least privilege). The tick job has its own
+// references below (W7 wp0-hosted-jobs-db decision 1, superseding W4 decision 5 for the tick).
 var vaultSecretRefs = [
   for secretName in keyVaultSecretNames: {
     name: secretName
@@ -442,6 +444,28 @@ var migrateSecretRefs = [
     identity: identity.id
   }
 ]
+
+// The tick job's references: its database URL as ct_jobs (W7 wp0-hosted-jobs-db decision 1) and the extra
+// names. Its plan-lock, auto-plan and check-in steps connect with it; moment and media keep vaultSecretRefs.
+var tickSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)
+var tickSecretRefs = [
+  for secretName in tickSecretNames: {
+    name: secretName
+    keyVaultUrl: 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/${secretName}'
+    identity: identity.id
+  }
+]
+
+// The tick job's env: shared names and hosts, then its database URL by secretRef only.
+var tickEnv = concat(
+  sharedEnv,
+  [
+    {
+      name: 'COTRAINING_DATABASE_URL'
+      secretRef: kvDbUrlJobs
+    }
+  ]
+)
 
 // The api's env: shared names and hosts, then secrets by secretRef only (infra/verify.mjs refuses a
 // secret-named env entry with a value). An optional setting is emitted only when its parameter is set,
@@ -693,7 +717,7 @@ resource tickJob 'Microsoft.App/jobs@2025-01-01' = {
         parallelism: 1
         replicaCompletionCount: 1
       }
-      secrets: vaultSecretRefs
+      secrets: tickSecretRefs
     }
     template: {
       containers: [
@@ -705,7 +729,7 @@ resource tickJob 'Microsoft.App/jobs@2025-01-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: sharedEnv
+          env: tickEnv
         }
       ]
     }

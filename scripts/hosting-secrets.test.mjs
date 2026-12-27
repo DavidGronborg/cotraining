@@ -3,7 +3,8 @@
 // through a temporary file and prints nothing, no output line names a value variable, the subscription
 // guard and the existence check come before the first write, a role grant is only printed, and the script's
 // Key Vault names equal the names infra/main.bicep wires, and its server, admin login and database defaults
-// equal the template's, so the two cannot drift. When pwsh is on PATH the script must also parse.
+// equal the template's, so the two cannot drift; each database URL is composed as its own role from its own
+// password and is in the soft-deleted guard list. When pwsh is on PATH the script must also parse.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -155,11 +156,84 @@ test("the script's Key Vault names equal main.bicep's, plus the optional dev pas
   const fromBicep = new Set(
     [...bicep.matchAll(/^var kv[A-Za-z]+ = '([^']+)'$/gm)].map((m) => m[1]).filter((n) => kvName.test(n)),
   );
-  assert.equal(fromBicep.size, 8, 'main.bicep declares eight kv* names');
+  assert.equal(fromBicep.size, 9, 'main.bicep declares nine kv* names');
   const fromScript = new Set(
     [...text.matchAll(/'((?:db-password-ct-|database-url-|jwt-|dev-signin-)[a-z-]+)'/g)].map((m) => m[1]),
   );
   assert.deepEqual([...fromScript].sort(), [...fromBicep, 'dev-signin-passphrase'].sort());
+});
+
+/** The script's `$<Name> = '<value>'` top-level assignments: { Name: value }. */
+function scriptVars(scriptText) {
+  const vars = {};
+  for (const m of scriptText.matchAll(/^\$([A-Za-z]+) = '([^']+)'$/gm)) vars[m[1]] = m[2];
+  return vars;
+}
+
+/**
+ * The database URLs the script composes (review F-M1): { '<secret name>': { user, from } }, from the
+ * `$urls = [ordered]@{ ... }` block, the key and the From resolved through the script's name variables. A
+ * value that is a variable (`$PgAdminLogin`) stays as written.
+ */
+export function urlEntries(scriptText) {
+  const t = scriptText.replace(/\r\n/g, '\n');
+  const vars = scriptVars(t);
+  const block = /^\$urls = \[ordered\]@\{\n([\s\S]*?)\n\}$/m.exec(t);
+  if (!block) return {};
+  const resolve = (s) => (s.startsWith('$') ? (vars[s.slice(1)] ?? s) : s.replace(/^'|'$/g, ''));
+  const out = {};
+  for (const line of block[1].split('\n')) {
+    const m = /^\s*(\$[A-Za-z]+)\s*= @\{ User = ('[^']+'|\$[A-Za-z]+); From = ('[^']+'|\$[A-Za-z]+) \}$/.exec(line);
+    if (m) out[resolve(m[1])] = { user: resolve(m[2]), from: resolve(m[3]) };
+  }
+  return out;
+}
+
+/** The URL names the `$urls` block composes that the soft-deleted guard's `$wanted` list lacks (review F-m1). */
+export function unguardedUrls(scriptText) {
+  const t = scriptText.replace(/\r\n/g, '\n');
+  const wanted = /^\$wanted = .*$/m.exec(t)?.[0] ?? '';
+  const block = /^\$urls = \[ordered\]@\{\n([\s\S]*?)\n\}$/m.exec(t)?.[1] ?? '';
+  const keys = [...block.matchAll(/^\s*(\$[A-Za-z]+)\s*= @\{/gm)].map((m) => m[1]);
+  return keys.filter((k) => !new RegExp(`\\${k}\\b`).test(wanted));
+}
+
+test('each database URL is composed as its own role from its own password (review F-M1)', () => {
+  assert.deepEqual(urlEntries(text), {
+    'database-url-api': { user: 'ct_api', from: 'db-password-ct-api' },
+    'database-url-jobs': { user: 'ct_jobs', from: 'db-password-ct-jobs' },
+    'database-url-admin': { user: '$PgAdminLogin', from: 'pg-admin-password' },
+  });
+});
+
+test('the role check fails on a planted swap to the api role or password (in memory only)', () => {
+  const jobsUser = "$JobsUrlName  = @{ User = 'ct_jobs';";
+  assert.equal(text.split(jobsUser).length - 1, 1);
+  const asApi = text.replace(jobsUser, "$JobsUrlName  = @{ User = 'ct_api';");
+  assert.notEqual(asApi, text);
+  assert.equal(urlEntries(asApi)['database-url-jobs'].user, 'ct_api');
+  assert.notDeepEqual(urlEntries(asApi), urlEntries(text));
+  const jobsFrom = "From = 'db-password-ct-jobs' }";
+  assert.equal(text.split(jobsFrom).length - 1, 1);
+  const apiPw = text.replace(jobsFrom, "From = 'db-password-ct-api' }");
+  assert.notEqual(apiPw, text);
+  assert.equal(urlEntries(apiPw)['database-url-jobs'].from, 'db-password-ct-api');
+  const apiUser = "$ApiUrlName   = @{ User = 'ct_api';";
+  assert.equal(text.split(apiUser).length - 1, 1);
+  assert.equal(urlEntries(text.replace(apiUser, "$ApiUrlName   = @{ User = 'ct_jobs';"))['database-url-api'].user, 'ct_jobs');
+});
+
+test('every composed URL is in the soft-deleted guard list (review F-m1)', () => {
+  assert.deepEqual(unguardedUrls(text), []);
+  assert.equal(Object.keys(urlEntries(text)).length, 3);
+});
+
+test('the guard-list check fails when a URL is dropped from $wanted (in memory only)', () => {
+  const from = '@($ApiUrlName, $JobsUrlName, $AdminUrlName)';
+  assert.equal(text.split(from).length - 1, 1);
+  const dropped = text.replace(from, '@($ApiUrlName, $AdminUrlName)');
+  assert.notEqual(dropped, text);
+  assert.deepEqual(unguardedUrls(dropped), ['$JobsUrlName']);
 });
 
 test('no line has the credential-URL shape', () => {

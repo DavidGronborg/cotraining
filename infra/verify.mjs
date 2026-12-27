@@ -24,11 +24,14 @@
 //   - SECRET-LITERAL: a secret-named env entry (pass, secret, key, token, connection, database_url) that
 //     is not a secretRef, or any env value that is a quoted secret-shaped literal (16+ characters, no
 //     whitespace, upper and lower case and a digit);
-//   - WIRING: a required secretRef missing (REQUIRED_SECRET_ENV: the api's database URL and signing key,
-//     the migrate job's admin URL and five role passwords);
+//   - WIRING: a required secretRef missing (REQUIRED_SECRET_ENV: the api's, the tick job's and the migrate
+//     job's database URL, the api's signing key and the migrate job's five role passwords);
 //   - DEV-SIGNIN: the dev sign-in not off by default in main.bicep, or turned on in the parameter file
 //     without every guard's input (synthetic @example.test emails, allow-hosted yes, a passphrase name);
-//   - MIGRATE-JOB: no manually triggered caj-cotraining-migrate job running alembic.
+//   - MIGRATE-JOB: no manually triggered caj-cotraining-migrate job running alembic;
+//   - TICK-JOB: the tick job without its own database URL secretRef (database-url-jobs, as ct_jobs, through
+//     tickSecretRefs and tickEnv), or the moment or media job with database access
+//     (any job's database references or env, a kvDbUrl*/kvRole* variable, a database-url-/db-password- name).
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument list
 // is a constant and the Bicep CLI is spawned directly, never through a shell. Compiled output goes to a
@@ -52,9 +55,10 @@ const KEY_VAULT_NAME_VALUE = /^'([a-z][a-z0-9-]{0,62})?'$/;
 // Template env entries: a secret-looking name must be a secretRef. CT_KEY_VAULT_URI is the vault's address.
 const SECRET_ENV = /PASS|SECRET|KEY|TOKEN|CONNECTION|DATABASE_URL/i;
 const NOT_SECRET_ENV = new Set(['CT_KEY_VAULT_URI']);
-// The secretRef env entries main.bicep must carry, and how often (the api and the migrate job both read the URL).
+// The secretRef env entries main.bicep must carry, and how often (the api, the tick job and the migrate job
+// read the URL).
 const REQUIRED_SECRET_ENV = new Map([
-  ['COTRAINING_DATABASE_URL', 2],
+  ['COTRAINING_DATABASE_URL', 3],
   ['COTRAINING_JWT_SIGNING_KEY', 1],
   ['COTRAINING_DB_PASSWORD_CT_OWNER', 1],
   ['COTRAINING_DB_PASSWORD_CT_API', 1],
@@ -216,6 +220,51 @@ export function migrateJobProblems(templateText) {
   return problems;
 }
 
+/** A top-level block of main.bicep: from its declaration line to the next top-level declaration, or ''. */
+function topLevelBlock(tpl, head) {
+  const lines = tpl.split('\n');
+  const start = lines.findIndex((l) => l.startsWith(head));
+  if (start < 0) return '';
+  let end = start + 1;
+  while (end < lines.length && !/^(resource|var|param|output|module|func|type) /.test(lines[end])) end += 1;
+  return lines.slice(start, end).join('\n');
+}
+
+// What gives a job database access (review F-m2): the tick's, the api's or the migrate job's references, names
+// or env, any database URL or role password variable (kvDbUrl*, kvRole*), either secret's literal name, or the
+// database URL env name itself.
+const DB_ACCESS =
+  /\b(tickSecretRefs|tickSecretNames|tickEnv|apiSecretRefs|apiSecretNames|apiEnv|migrateSecretRefs|migrateSecretNames|kvDbUrl[A-Za-z]+|kvRole[A-Za-z]+)\b|database-url-|db-password-|COTRAINING_DATABASE_URL|COTRAINING_DB_PASSWORD_/;
+
+/**
+ * The tick job's database wiring (W7 wp0-hosted-jobs-db decision 1): its own references and env, carrying
+ * COTRAINING_DATABASE_URL by secretRef to database-url-jobs; the moment and media jobs carry no database access.
+ */
+export function tickJobProblems(templateText) {
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  const lines = tpl.split('\n');
+  const problems = [];
+  if (!lines.includes("var kvDbUrlJobs = 'database-url-jobs'")) problems.push("no var kvDbUrlJobs = 'database-url-jobs'");
+  const names = lines.find((l) => l.startsWith('var tickSecretNames ')) ?? '';
+  if (!/\bkvDbUrlJobs\b/.test(names)) problems.push('tickSecretNames lacks kvDbUrlJobs');
+  const envLines = topLevelBlock(tpl, 'var tickEnv ').split('\n').map((l) => l.trim()).filter(Boolean);
+  const at = envLines.indexOf("name: 'COTRAINING_DATABASE_URL'");
+  if (at < 0 || envLines[at + 1] !== 'secretRef: kvDbUrlJobs') problems.push('tickEnv has no COTRAINING_DATABASE_URL secretRef kvDbUrlJobs');
+  const tick = topLevelBlock(tpl, 'resource tickJob ');
+  if (!tick) {
+    problems.push('no resource tickJob');
+  } else {
+    if (!/^\s*secrets: tickSecretRefs$/m.test(tick)) problems.push('tick job: secrets is not tickSecretRefs');
+    if (!/^\s*env: tickEnv$/m.test(tick)) problems.push('tick job: env is not tickEnv');
+  }
+  for (const job of ['momentJob', 'mediaJob']) {
+    const block = topLevelBlock(tpl, `resource ${job} `);
+    if (!block) problems.push(`no resource ${job}`);
+    else if (DB_ACCESS.test(block)) problems.push(`${job}: has database access`);
+  }
+  return problems;
+}
+
 /** Warning diagnostics in Bicep CLI output whose rule is not allowed: [{ code, text }]. Errors fail by exit code. */
 export function unjustifiedWarnings(output, allowed = ALLOWED_WARNINGS) {
   const found = [];
@@ -255,6 +304,13 @@ export function checkDeployInputs({ mode, image, tag, passwordSet, decommissionD
     problems.push(`decommissionDate is still the placeholder ${DECOMMISSION_PLACEHOLDER}: set first deploy + 90 days (docs/DEPLOY.md step 5)`);
   }
   return problems;
+}
+
+/** text with the last occurrence of from replaced (from must occur), for planting into the last job block. */
+function replaceLast(text, from, to) {
+  const at = text.lastIndexOf(from);
+  if (at < 0) throw new Error(`self-test: ${from} not found`);
+  return text.slice(0, at) + to + text.slice(at + from.length);
 }
 
 function selfTest() {
@@ -299,6 +355,30 @@ function selfTest() {
     `param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`,
   ].join('\n');
   const job = "name: 'caj-cotraining-migrate'\ntriggerType: 'Manual'\ncommand: ['alembic']\n";
+  // The tick job's wiring in main.bicep's shape, with the moment and media jobs on the shared refs.
+  const tickTpl = [
+    "var kvDbUrlJobs = 'database-url-jobs'",
+    'var tickSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)',
+    'var tickEnv = concat(',
+    '  sharedEnv,',
+    '  [',
+    env('COTRAINING_DATABASE_URL', 'secretRef: kvDbUrlJobs'),
+    '  ]',
+    ')',
+    "resource tickJob 'Microsoft.App/jobs@2025-01-01' = {",
+    '      secrets: tickSecretRefs',
+    '          env: tickEnv',
+    '}',
+    "resource momentJob 'Microsoft.App/jobs@2025-01-01' = {",
+    '      secrets: vaultSecretRefs',
+    '          env: sharedEnv',
+    '}',
+    "resource mediaJob 'Microsoft.App/jobs@2025-01-01' = {",
+    '      secrets: vaultSecretRefs',
+    '          env: sharedEnv',
+    '}',
+    '',
+  ].join('\n');
   const cases = [
     ['secure param detected', secure.has('pgAdminPassword') && !secure.has('image') ? 0 : -1, 0],
     ['clean parameter text', scanParams(clean, secure).length, 0],
@@ -339,6 +419,21 @@ function selfTest() {
     ['migrate job present', migrateJobProblems(job).length, 0],
     ['migrate job schedule-triggered', migrateJobProblems(job.replace("'Manual'", "'Schedule'")).length, 1],
     ['no migrate job', migrateJobProblems('').length, 3],
+    ['tick job wired', tickJobProblems(tickTpl).length, 0],
+    ['tick env without the database secretRef', tickJobProblems(tickTpl.replace("name: 'COTRAINING_DATABASE_URL'", "name: 'CT_OTHER'")).length, 1],
+    ['tick job on the shared refs', tickJobProblems(tickTpl.replace('secrets: tickSecretRefs', 'secrets: vaultSecretRefs')).length, 1],
+    ['tickSecretNames without the jobs URL', tickJobProblems(tickTpl.replace('union([kvDbUrlJobs], ', 'union([], ')).length, 1],
+    ['moment job given the tick env', tickJobProblems(tickTpl.replace('env: sharedEnv', 'env: tickEnv')).length, 1],
+    // Review F-m3: the tick job's env branch, and the media job (the last shared env and shared refs).
+    ['tick job on the shared env', tickJobProblems(tickTpl.replace('env: tickEnv', 'env: sharedEnv')).length, 1],
+    ['media job given the tick env', tickJobProblems(replaceLast(tickTpl, 'env: sharedEnv', 'env: tickEnv')).length, 1],
+    // Review F-m2: the api's and the migrate job's database access are refused on the moment and media jobs too.
+    ['moment job given the api refs', tickJobProblems(tickTpl.replace('secrets: vaultSecretRefs', 'secrets: apiSecretRefs')).length, 1],
+    ['media job given the api env', tickJobProblems(replaceLast(tickTpl, 'env: sharedEnv', 'env: apiEnv')).length, 1],
+    ['media job given the migrate refs', tickJobProblems(replaceLast(tickTpl, 'secrets: vaultSecretRefs', 'secrets: migrateSecretRefs')).length, 1],
+    ['moment job given a role password', tickJobProblems(tickTpl.replace('env: sharedEnv', `env: [\n${env('COTRAINING_DB_PASSWORD_CT_API', 'secretRef: kvRoleApi')}\n]`)).length, 1],
+    // An empty template: no kv name, no names list, no env entry, and none of the three jobs.
+    ['no tick job', tickJobProblems('').length, 6],
   ];
   let failed = 0;
   for (const [name, got, want] of cases) {
@@ -456,6 +551,11 @@ const jobProblems = migrateJobProblems(templateText);
 for (const p of jobProblems) console.log(`verify: MIGRATE-JOB ${p}`);
 console.log(`verify: migrate job ${jobProblems.length ? 'FAIL' : 'ok'} (${jobProblems.length} problem(s))`);
 if (jobProblems.length) failed += 1;
+
+const tickProblems = tickJobProblems(templateText);
+for (const p of tickProblems) console.log(`verify: TICK-JOB ${p}`);
+console.log(`verify: tick job database wiring ${tickProblems.length ? 'FAIL' : 'ok'} (${tickProblems.length} problem(s))`);
+if (tickProblems.length) failed += 1;
 
 if (failed) {
   console.log(`verify: ${failed} check(s) failed`);

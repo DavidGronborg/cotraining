@@ -11,14 +11,14 @@ The environments. `compose.yaml` is the local environment: api, tick, moment, me
 | Local | Docker Compose: the backend image (`services/worker/Dockerfile`), `postgres:16.16`, `mcr.microsoft.com/azure-storage/azurite:3.38.0` |
 | Hosted | Bicep (`main.bicep`, resource-group scope, `location` parameter defaulting to `swedencentral`): Container Apps environment with the app `ca-cotraining-api`, the jobs tick, moment and media, and the manually triggered job `caj-cotraining-migrate` (`alembic upgrade head`, as the admin login) from the one image; PostgreSQL Flexible (B1ms, PG 16); Storage (containers `uploads`, `proofs`; queues `moment-fires`, `media-jobs`); Key Vault; Log Analytics; user-assigned identity `id-cotraining` with three data-plane roles |
 | Deploy | `.github/workflows/deploy.yml`: `workflow_dispatch` only, `mode` what-if (default), deploy or migrate (starts `caj-cotraining-migrate` and waits), Azure OIDC, identifiers from repository variables |
-| Secrets | `scripts/hosting-secrets.ps1` (David runs it): the role passwords, the JWT signing key, the two database URLs and the optional dev sign-in passphrase, generated straight into Key Vault |
+| Secrets | `scripts/hosting-secrets.ps1` (David runs it): the role passwords, the JWT signing key, the three database URLs (api, tick job, migrate job) and the optional dev sign-in passphrase, generated straight into Key Vault |
 
 ## Boundaries
 
 - **Ports**, all bound to `127.0.0.1`: api **4710**, postgres **4711**, azurite blob **4712**, queue **4713**, table **4714**. They are clear of AgentFabrikken's 4000, 4900-4901 and the 4930 block. Change them together in `compose.yaml`, `CLAUDE.md`, this file and `scripts/check.mjs`.
 - **Credentials.** The Postgres password `dev-only-not-a-secret` is a local development placeholder and not a secret; it is the only credential in the repository. Azurite's published account key is written nowhere, and no connection string is either.
 - **No deployment from here.** Nothing in this directory deploys; `deploy.yml` runs only when David starts it, after he creates the resource group, identity, variables and secret (`docs/DEPLOY.md`), and pushing, merging and deploying are David's. No agent runs `az login`, a what-if or any cloud call.
-- **No secret literal in `main.dev.bicepparam`.** Secret parameters are `@secure()` and read from an environment variable or Key Vault; `verify.mjs` fails on a literal assigned to one, and on any GUID-shaped literal (subscription and tenant ids are repository variables). Other secrets reach a container only as a Key Vault `secretRef`: the identity and database ones by fixed name in `main.bicep` (created by `scripts/hosting-secrets.ps1`), later slices' through `keyVaultSecretNames`. A container env entry never carries a secret literal, and a secret-named one is always a `secretRef`; `verify.mjs` checks both and the required wiring.
+- **No secret literal in `main.dev.bicepparam`.** Secret parameters are `@secure()` and read from an environment variable or Key Vault; `verify.mjs` fails on a literal assigned to one, and on any GUID-shaped literal (subscription and tenant ids are repository variables). Other secrets reach a container only as a Key Vault `secretRef`: the identity and database ones by fixed name in `main.bicep` (the api's, the tick job's and the migrate job's; moment and media get none; created by `scripts/hosting-secrets.ps1`), later slices' through `keyVaultSecretNames`. A container env entry never carries a secret literal, and a secret-named one is always a `secretRef`; `verify.mjs` checks both and the required wiring, including the tick job's own database URL reference (TICK-JOB).
 - **Dev sign-in (D8) is off** by default (`devSignin = 'off'`, `devSigninAllowHosted = 'no'`); turning it on is David's edit of four parameters (`docs/DEPLOY.md`). `verify.mjs` fails on another default or an incomplete "on".
 - **Compiled ARM JSON** goes to stdout or `.tmp/`, never beside the source.
 - Local data is synthetic; `down -v` removes the Postgres volume.
@@ -39,7 +39,7 @@ docker compose -f infra/compose.yaml down -v                 # stop and remove t
 The hosted environment, offline only:
 
 ```bash
-node infra/verify.mjs              # bicep build, build-params, secret-literal scans (parameter file, template env), secret wiring, dev sign-in default, migrate job; names the CLI it used
+node infra/verify.mjs              # bicep build, build-params, secret-literal scans (parameter file, template env), secret wiring, dev sign-in default, migrate job, tick job database wiring; names the CLI it used
 node infra/verify.mjs --self-test  # proves the scans, the warning rule and the input guard still fire (in-memory texts only)
 node infra/verify.mjs --inputs     # deploy.yml's pre-sign-in guard: reads CT_MODE (what-if, deploy, migrate), CT_IMAGE, CT_IMAGE_TAG, PG_ADMIN_PASSWORD_SET; migrate checks the mode only
 ```

@@ -11,8 +11,9 @@
 #   jwt-signing-key                                                     the HS256 access-token key
 #   dev-signin-passphrase                                               only with -DevPassphrase
 #   database-url-api     the api's URL, as ct_api with db-password-ct-api
+#   database-url-jobs    the tick job's URL, as ct_jobs with db-password-ct-jobs
 #   database-url-admin   the migrate job's URL, as the admin login with pg-admin-password (the deploy writes that one)
-# The two URLs are recomposed on every run and updated only when they differ. The role passwords bind when the
+# The three URLs are recomposed on every run and updated only when they differ. The role passwords bind when the
 # migrate job first runs revision 0001 (deploy.yml mode migrate), which creates the roles and sets them.
 #
 # It is safe to run twice: a secret that exists is left as it is unless named in -Overwrite. It prints names and
@@ -53,6 +54,7 @@ $Generated = [ordered]@{
 $Optional = [ordered]@{ 'dev-signin-passphrase' = 32 }
 $ApiUrlName = 'database-url-api'
 $AdminUrlName = 'database-url-admin'
+$JobsUrlName = 'database-url-jobs'
 $AdminPwName = 'pg-admin-password'
 
 function New-RandomValue([int]$Length) {
@@ -138,7 +140,7 @@ try {
 }
 $script:Active = [System.Collections.Generic.HashSet[string]]::new([string[]]$names)
 $deleted = @(Invoke-AzCli keyvault secret list-deleted --vault-name $script:Vault --query '[].name' -o tsv | ForEach-Object { $_.Trim() })
-$wanted = @($Generated.Keys) + $(if ($DevPassphrase -or $Overwrite -contains 'dev-signin-passphrase') { @($Optional.Keys) } else { @() }) + @($ApiUrlName, $AdminUrlName)
+$wanted = @($Generated.Keys) + $(if ($DevPassphrase -or $Overwrite -contains 'dev-signin-passphrase') { @($Optional.Keys) } else { @() }) + @($ApiUrlName, $JobsUrlName, $AdminUrlName)
 foreach ($n in $wanted) {
   if ($deleted -contains $n -and -not $script:Active.Contains($n)) {
     throw "$n is soft-deleted in $script:Vault (purge protection is on). Recover it with: az keyvault secret recover --vault-name $script:Vault --name $n ; then run this script again. Nothing was written."
@@ -166,6 +168,7 @@ foreach ($n in $toGenerate.Keys) {
 Step 'Database URLs (recomposed, set when absent or different)'
 $urls = [ordered]@{
   $ApiUrlName   = @{ User = 'ct_api'; From = 'db-password-ct-api' }
+  $JobsUrlName  = @{ User = 'ct_jobs'; From = 'db-password-ct-jobs' }
   $AdminUrlName = @{ User = $PgAdminLogin; From = $AdminPwName }
 }
 foreach ($n in $urls.Keys) {
@@ -191,7 +194,7 @@ Step 'Next, by hand (docs/DEPLOY.md "Identity, database and migrations")'
 Write-Host @"
 1. Image:    gh workflow run image ; then gh run watch   (the run summary names the tag)
 2. What-if:  gh workflow run deploy -f mode=what-if -f image_tag=<tag>
-             Expect the job caj-cotraining-migrate and the api's new secret references.
+             Expect the job caj-cotraining-migrate, the api's and the tick job's secret references.
 3. Deploy:   gh workflow run deploy -f mode=deploy -f image_tag=<tag>   (may fail once on a new reference; run it again)
 4. Migrate:  gh workflow run deploy -f mode=migrate   (its summary must read Succeeded)
 5. Check:    an identity route answers without 503; with the dev sign-in on, POST /v1/auth/dev with a

@@ -1,0 +1,117 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp0-hosted-jobs-db",
+  "run": "wf-wave-wp0-hosted-jobs-db",
+  "label": "review:wp0-hosted-jobs-db",
+  "sealedAt": "2026-12-27T10:24:36.498Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-27/wp0-hosted-jobs-db-review.md",
+    "sha256": "319106646f3e05abf06803c398decae0e93ae627aa518fcdf72753887c8597e2"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6"
+  },
+  "head": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "091f3ec680bed3a7af5095a055cd62a6196daf29e7f7ce6d1046ca552d8c1af8",
+  "files": [
+    {
+      "status": "M",
+      "path": "infra/main.bicep",
+      "sha256": "4bc43e2ecd22db0a5cd54ff335793f85b1f43571674fd06fe2abd5b4a92be8ae",
+      "delta": "c1f72fb1ed909914daa84601ee91fe67bbe928700281b1aea2464c8179299a2d"
+    },
+    {
+      "status": "M",
+      "path": "infra/verify.mjs",
+      "sha256": "52c9ee88bf386eac80001f509f9e9c57d116d03c9a22008081c20e0b61a9b841",
+      "delta": "b2f84743c8bc6da0fc9d65935972dffe73f04afd88fcfd0379b893af808206e2"
+    },
+    {
+      "status": "M",
+      "path": "scripts/hosting-secrets.ps1",
+      "sha256": "53e0853d96fdaa7275c82f476d8a6c91bd32724e9d7a4291f551ef780d321eb3",
+      "delta": "e7d32e043568a3124774602839c02f373f6ae2a2892e31853dfc118fb6335f68"
+    },
+    {
+      "status": "M",
+      "path": "scripts/hosting-secrets.test.mjs",
+      "sha256": "0af4a889e5e37edb38c4d3ecd1de2a3e76e4c936f3ead11e09f41cd74749bfaa",
+      "delta": "c488464bd48418fbd684a6e4bc0a2380904586925ea11e9de5d6b0b674e16f47"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp0-hosted-jobs-db-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp0-hosted-jobs-db.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp0-hosted-jobs-db-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp0-hosted-jobs-db-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp0-hosted-jobs-db-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "infra/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
