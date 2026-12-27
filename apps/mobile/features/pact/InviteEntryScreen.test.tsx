@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
 import { useSession } from '../../lib/auth/session';
@@ -52,6 +53,7 @@ afterEach(() => {
 });
 
 describe('InviteEntryScreen', () => {
+  checkEachTest();
   it('creates a pact, shows its code once and shares the link', async () => {
     const created = pact();
     mocked.listPacts.mockResolvedValueOnce([]).mockResolvedValue([created]);

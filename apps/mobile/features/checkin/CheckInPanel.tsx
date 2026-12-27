@@ -15,6 +15,7 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { checkinErrorKind } from '../../lib/api/checkin';
 import type { PlannedSession } from '../../lib/api/planning';
 import { theme } from '../../lib/theme';
@@ -52,6 +53,9 @@ export function CheckInPanel({
   // session still shows that status (the refetch has not landed yet), and goes once the status moves on.
   const [accepted, setAccepted] = useState<{ kind: 'started' | 'ended'; from: string } | null>(null);
   const done = accepted !== null && accepted.from === session.status ? accepted.kind : null;
+  // iOS has no live region: the confirmation is spoken when it appears (slice wp8-a11y-pass-1).
+  useAnnounce(done === null ? null : t(done === 'started' ? 'checkin.started' : 'checkin.ended'));
+
   const time = (iso: string) => clockText(localMinuteOf(iso, tz));
 
   // Once a command is accepted its key goes at once, before the week's refetch brings the new status.

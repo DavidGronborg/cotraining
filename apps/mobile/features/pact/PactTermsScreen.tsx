@@ -151,7 +151,8 @@ export default function PactTermsScreen(): ReactElement {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: theme.color.ground },
   content: { padding: theme.space.l, gap: theme.space.l },
-  row: { flexDirection: 'row', alignItems: 'baseline', gap: theme.space.s },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: theme.space.s },
+
   targets: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.s },
   target: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
 });

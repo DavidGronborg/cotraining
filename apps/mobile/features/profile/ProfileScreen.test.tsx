@@ -1,5 +1,7 @@
 import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { me } from '../../lib/testing/fixtures';
@@ -17,11 +19,26 @@ beforeEach(() => {
 });
 
 describe('ProfileScreen', () => {
+  checkEachTest();
   it('shows the profile', async () => {
     await render(<ProfileScreen />);
     expect(screen.getByLabelText(da.profile.displayName).props.value).toBe('user-synthetic-a');
     expect(screen.getByLabelText(da.profile.timezone).props.value).toBe('Europe/Copenhagen');
     expect(screen.getByRole('button', { name: da.home.language.da, selected: true })).toBeTruthy();
+  });
+
+  it('reads each field label once, on its input (slice wp8-a11y-pass-1)', async () => {
+    await render(<ProfileScreen />);
+    expect(screen.queryByText(da.profile.displayName)).toBeNull();
+    expect(screen.getByText(da.profile.displayName, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getAllByLabelText(da.profile.displayName)).toHaveLength(1);
+  });
+
+  it('the loading row reads as one progress element', async () => {
+    useSession.setState({ me: null });
+    loadMe.mockReturnValue(new Promise(() => {}));
+    await render(<ProfileScreen />);
+    expect(screen.getByRole('progressbar', { name: da.profile.loading })).toBeTruthy();
   });
 
   it('reads the profile when the session has none yet', async () => {
@@ -40,6 +57,23 @@ describe('ProfileScreen', () => {
     await user.press(screen.getByRole('button', { name: da.profile.save }));
     expect(updateProfile).toHaveBeenCalledWith({ timezone: 'Europe/Oslo' });
     expect(await screen.findByText(da.profile.saved)).toBeTruthy();
+  });
+
+  it('on iOS, speaks the saved line once when it appears, and nothing on mount (slice wp8-a11y-pass-1)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    updateProfile.mockResolvedValue({ ok: true });
+    await render(<ProfileScreen />);
+    expect(announce).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: da.profile.useDeviceZone }));
+    await user.press(screen.getByRole('button', { name: da.profile.save }));
+    expect(await screen.findByText(da.profile.saved)).toBeTruthy();
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(da.profile.saved);
+    announce.mockRestore();
+    os.restore();
   });
 
   it('saves a changed display name, trimmed, and nothing else', async () => {

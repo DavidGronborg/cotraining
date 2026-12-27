@@ -3,6 +3,7 @@ import { act, render, screen, userEvent, waitFor } from '@testing-library/react-
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
 import { useSession } from '../../lib/auth/session';
@@ -59,6 +60,7 @@ afterEach(async () => {
 });
 
 describe('PactTermsScreen (screen 4)', () => {
+  checkEachTest();
   it('profile unread, two members: the terms stay, no sign form and no waiting-to-join, Retry reads the profile', async () => {
     const loadMe = jest.fn(async () => ({ ok: true }) as const);
     useSession.setState({ me: null, loadMe });

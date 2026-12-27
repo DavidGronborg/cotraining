@@ -5,17 +5,20 @@
 // delete or push control renders. States per UX-SPEC 5: loading and an error or offline profile read with Retry,
 // "Couldn't save. Retry." on a failed save, and the saved confirmation as inline text in a polite live region,
 // never a Modal or a sheet (the camera-live pill must stay visible: components/modal-guard.test.ts).
-import { Link } from 'expo-router';
+// Accessibility (slice wp8-a11y-pass-1): the section titles are headers, the policy rows and the profile link reach
+// 44 pt by `minHeight` (the shared `linkTarget`; never `hitSlop`, which the platform clips), the chips through the shared chip style, the saved line is announced on iOS, and the
+// loading row reads as one progress element.
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import type { Me, MePatch } from '../../lib/api/me';
 import { type Outcome, useSession } from '../../lib/auth/session';
 import { LOCALES, type Locale } from '../../lib/i18n';
 import { theme } from '../../lib/theme';
-import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { ActionButton, ErrorText, TextLink, styles as ui } from '../auth/ui';
 import { type PolicyKind, policyLink } from './policy-links';
 
 const POLICIES: readonly PolicyKind[] = ['privacy', 'terms'];
@@ -43,7 +46,7 @@ function PolicyRow({ kind, locale }: { kind: PolicyKind; locale: Locale }): Reac
         accessibilityLabel={`${label}, ${t('settings.notPublished')}`}
         accessibilityState={{ disabled: true }}
         disabled
-        style={ui.block}
+        style={[ui.block, ui.linkTarget]}
       >
         <Text style={ui.label}>{label}</Text>
         <Text style={ui.label}>{t('settings.notPublished')}</Text>
@@ -56,7 +59,7 @@ function PolicyRow({ kind, locale }: { kind: PolicyKind; locale: Locale }): Reac
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={() => void Linking.openURL(url)}
-      style={ui.block}
+      style={[ui.block, ui.linkTarget]}
     >
       <Text style={ui.link}>{label}</Text>
     </Pressable>
@@ -71,6 +74,7 @@ function SettingsBody({ me }: { me: Me }): ReactElement {
   const [result, setResult] = useState<'saved' | 'failed' | null>(null);
   const [lastPatch, setLastPatch] = useState<MePatch | null>(null);
   const locale = asLocale(me.locale, i18n.language);
+  useAnnounce(result === 'saved' ? t('settings.saved') : null);
 
   const save = async (patch: MePatch) => {
     setBusy(true);
@@ -84,7 +88,9 @@ function SettingsBody({ me }: { me: Me }): ReactElement {
   return (
     <>
       <View style={ui.block}>
-        <Text style={ui.label}>{t('settings.language')}</Text>
+        <Text style={ui.label} accessibilityRole="header">
+          {t('settings.language')}
+        </Text>
         <View style={ui.row}>
           {LOCALES.map((l) => (
             <Pressable
@@ -119,11 +125,11 @@ function SettingsBody({ me }: { me: Me }): ReactElement {
           <ActionButton label={t('retry')} secondary busy={busy} onPress={() => void save(lastPatch)} />
         </View>
       ) : null}
-      <Link href="/profile" style={ui.link} accessibilityRole="link">
-        {t('settings.profile')}
-      </Link>
+      <TextLink href="/profile" label={t('settings.profile')} testID="settings-profile" />
       <View style={ui.block}>
-        <Text style={ui.label}>{t('settings.policies')}</Text>
+        <Text style={ui.label} accessibilityRole="header">
+          {t('settings.policies')}
+        </Text>
         {POLICIES.map((kind) => (
           <PolicyRow key={kind} kind={kind} locale={locale} />
         ))}
@@ -169,9 +175,9 @@ export default function SettingsScreen(): ReactElement {
             <ActionButton label={t('retry')} secondary onPress={() => void read()} />
           </View>
         ) : (
-          <View style={ui.row}>
+          <View style={ui.row} accessible accessibilityRole="progressbar" accessibilityLabel={t('settings.loading')}>
             <ActivityIndicator color={theme.color.inkSoft} />
-            <Text style={ui.body}>{t('settings.loading')}</Text>
+            <Text style={[ui.body, ui.shrink]}>{t('settings.loading')}</Text>
           </View>
         )}
       </ScrollView>

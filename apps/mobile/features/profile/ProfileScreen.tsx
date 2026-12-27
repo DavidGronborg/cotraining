@@ -1,10 +1,13 @@
 // The profile (AC-1.4): display name, language and timezone, read from and saved to /v1/me, and sign-out.
 // Save sends only the fields that changed. An unknown timezone (422) is shown and the saved value stays
 // on screen. No device section: devices register with a push token from WP7 (W4 decision 9).
+// Accessibility (slice wp8-a11y-pass-1): the language chips are named, the saved line is a polite live region and is
+// announced on iOS, and the loading row reads as one progress element.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import type { Me, MePatch } from '../../lib/api/me';
 import { deviceTimeZone } from '../../lib/auth/device-zone';
 import { useSession } from '../../lib/auth/session';
@@ -25,6 +28,7 @@ function ProfileForm({ me }: { me: Me }) {
   const [timezone, setTimezone] = useState(me.timezone);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  useAnnounce(message === 'profile.saved' ? t(message) : null);
 
   const save = async (patch: MePatch, onInvalid?: () => void) => {
     if (Object.keys(patch).length === 0) return;
@@ -76,7 +80,8 @@ function ProfileForm({ me }: { me: Me }) {
             <Pressable
               key={l}
               accessibilityRole="button"
-              accessibilityState={{ selected: l === me.locale }}
+              accessibilityLabel={t(`home.language.${l}`)}
+              accessibilityState={{ selected: l === me.locale, disabled: busy }}
               disabled={busy}
               onPress={() => onLanguage(l)}
               style={[styles.chip, l === me.locale && styles.chipSelected]}
@@ -99,7 +104,9 @@ function ProfileForm({ me }: { me: Me }) {
         <ActionButton label={t('profile.useDeviceZone')} secondary onPress={() => setTimezone(zone)} />
       ) : null}
       {message === 'profile.saved' ? (
-        <Text style={[styles.body, styles.ok]}>{t(message)}</Text>
+        <Text style={[styles.body, styles.ok]} accessibilityLiveRegion="polite" testID="profile-saved">
+          {t(message)}
+        </Text>
       ) : message !== null ? (
         <ErrorText>{t(message)}</ErrorText>
       ) : null}
@@ -142,9 +149,9 @@ export default function ProfileScreen() {
           />
         </>
       ) : (
-        <View style={styles.row}>
+        <View style={styles.row} accessible accessibilityRole="progressbar" accessibilityLabel={t('profile.loading')}>
           <ActivityIndicator color={theme.color.inkSoft} />
-          <Text style={styles.body}>{t('profile.loading')}</Text>
+          <Text style={[styles.body, styles.shrink]}>{t('profile.loading')}</Text>
         </View>
       )}
     </Screen>

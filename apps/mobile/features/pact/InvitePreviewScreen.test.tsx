@@ -3,6 +3,7 @@ import { act, render, screen, userEvent, waitFor } from '@testing-library/react-
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
 import { useSession } from '../../lib/auth/session';
@@ -61,6 +62,7 @@ afterEach(() => {
 });
 
 describe('InvitePreviewScreen (screen 3)', () => {
+  checkEachTest();
   it('shows a skeleton of the inviter card while loading', async () => {
     mocked.previewInvite.mockReturnValue(new Promise(() => {}));
     await render(<InvitePreviewScreen />, { wrapper });

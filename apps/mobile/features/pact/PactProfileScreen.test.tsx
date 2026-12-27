@@ -5,6 +5,7 @@ import { act, render, screen, userEvent, waitFor } from '@testing-library/react-
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import { ApiError } from '../../lib/api/http';
 import { listPacts } from '../../lib/api/pact';
 import * as planning from '../../lib/api/planning';
@@ -67,6 +68,7 @@ afterEach(async () => {
 });
 
 describe('the pact profile (screen 21)', () => {
+  checkEachTest();
   it('shows a skeleton of both people while loading', async () => {
     mockedList.mockReturnValue(new Promise(() => {}));
     await render(<PactProfileScreen />, { wrapper });
@@ -256,6 +258,7 @@ describe('the pact profile (screen 21)', () => {
 });
 
 describe('the pact profile: this week (wp5-manual-checkin-mobile)', () => {
+  checkEachTest();
   const active = () => pact({ status: 'active', members: twoMembers({ weekly_target: 3 }, { weekly_target: 2 }) });
 
   it.each([

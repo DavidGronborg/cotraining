@@ -1,6 +1,8 @@
 // One session's state in words, shared by Today, Plan week, the pact profile and the verify view: planned, running,
 // submitted, approved, auto-approved, disputed (with its reason), missed (with why) or rescued. A state the app does
 // not know reads "Status not known", never a blank or a raw key (UX-SPEC 5).
+// Its lines are one accessible element whose name joins them, so a screen reader reads the state and its reason as
+// one phrase (slice wp8-a11y-pass-1).
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
@@ -40,13 +42,25 @@ export function VerdictLine({ session, prefix }: { session: PlannedSession; pref
   const { t } = useTranslation();
   const verdict = verdictOf(session);
   const reason = session.dispute_reason?.trim();
+  const lines = [prefix ? `${prefix} · ${t(stateKey(verdict))}` : t(stateKey(verdict))];
+  if (verdict === 'missed') lines.push(t(missedReasonKey(session.missed_reason)));
+  if ((verdict === 'disputed' || (verdict === 'running' && session.reproof_count > 0)) && reason) {
+    lines.push(t('checkin.disputeReason', { reason }));
+  }
   return (
-    <View style={ui.block} testID={`verdict-${session.id}`}>
-      <Text style={ui.label}>{prefix ? `${prefix} · ${t(stateKey(verdict))}` : t(stateKey(verdict))}</Text>
-      {verdict === 'missed' && <Text style={ui.label}>{t(missedReasonKey(session.missed_reason))}</Text>}
-      {(verdict === 'disputed' || (verdict === 'running' && session.reproof_count > 0)) && reason ? (
-        <Text style={ui.label}>{t('checkin.disputeReason', { reason })}</Text>
-      ) : null}
+    <View
+      style={ui.block}
+      testID={`verdict-${session.id}`}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={lines.join(', ')}
+    >
+      {lines.map((line, slot) => (
+        // A line's slot is its key: the lines are built in a fixed order, and two lines may read the same.
+        <Text key={slot} style={ui.label}>
+          {line}
+        </Text>
+      ))}
     </View>
   );
 }

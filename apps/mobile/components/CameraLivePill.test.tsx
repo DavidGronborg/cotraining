@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../lib/testing/a11y';
 import { da } from '../lib/i18n/da';
 import { en } from '../lib/i18n/en';
 import '../lib/i18n';
@@ -36,6 +37,7 @@ afterEach(async () => {
 });
 
 describe('CameraLivePill (AC-4.11)', () => {
+  checkEachTest({ header: false });
   it('renders nothing while no session is live', async () => {
     await render(<CameraLivePill />, { wrapper });
     expect(screen.queryByTestId('camera-live-pill')).toBeNull();

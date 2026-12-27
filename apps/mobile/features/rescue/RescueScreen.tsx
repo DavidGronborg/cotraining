@@ -19,9 +19,11 @@
 // visible (it is mounted by the root layout only). Confirmations are inline text in a polite live region.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ReactElement } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { checkinErrorKind } from '../../lib/api/checkin';
 import { type PlannedSession, planningErrorKind, type Week } from '../../lib/api/planning';
@@ -54,6 +56,11 @@ function Shell({ children }: { children: ReactElement | ReactElement[] }): React
 
 type Who = { myId: string; partnerName: string; tz: string; now: number };
 
+/** The accepted state's lead line: who rescues. */
+function acceptedLead(row: PlannedSession, who: Who, t: TFunction): string {
+  return row.user_id === who.myId ? t('rescue.acceptedMine') : t('rescue.accepted', { name: who.partnerName });
+}
+
 /**
  * The accepted state: who rescues, and the rescue row with the rescuer's check-in or the missed member's Verify. The
  * lead line says the rescue is under way only until the row is submitted (`isRescueUnderWay`); from then on the row's
@@ -61,11 +68,12 @@ type Who = { myId: string; partnerName: string; tz: string; now: number };
  */
 function Accepted({ row, week, who }: { row: PlannedSession; week: Week; who: Who }): ReactElement {
   const { t } = useTranslation();
+  const lead = acceptedLead(row, who, t);
   return (
     <View style={ui.block} testID="rescue-accepted">
       {isRescueUnderWay(row) && (
         <Text style={ui.body} accessibilityLiveRegion="polite" testID="rescue-under-way">
-          {row.user_id === who.myId ? t('rescue.acceptedMine') : t('rescue.accepted', { name: who.partnerName })}
+          {lead}
         </Text>
       )}
       <RescueRowItem
@@ -87,6 +95,11 @@ function Offer({ session, week, who }: { session: PlannedSession; week: Week; wh
   const claimed = claim.data?.rescue_of === session.id ? claim.data : undefined;
   const row = rescueOf(week, session.id) ?? claimed;
   const failure = claim.error == null ? null : claimFailure(rescueErrorKind(claim.error));
+  // iOS has no live region: "Sending" is spoken while the claim is on its way, and the accepted line when the claim
+  // lands on the open screen; neither on mount (slice wp8-a11y-pass-1).
+  useAnnounce(
+    claim.isPending ? t('rescue.sending') : row !== undefined && isRescueUnderWay(row) ? acceptedLead(row, who, t) : null,
+  );
 
   if (row !== undefined) return <Accepted row={row} week={week} who={who} />;
 

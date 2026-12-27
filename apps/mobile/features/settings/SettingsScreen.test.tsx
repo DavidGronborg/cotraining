@@ -3,9 +3,10 @@
 // and the task's negative control: no export, delete-account or push control renders (WP9, WP7).
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Linking } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import { signOut as apiSignOut } from '../../lib/api/auth';
 import { ApiError } from '../../lib/api/http';
 import { getMe, updateMe } from '../../lib/api/me';
@@ -28,14 +29,22 @@ jest.mock('expo-constants', () => ({
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Text } = require('react-native');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { cloneElement } = require('react');
   return {
-    Link: ({ children, href }: { children: string; href: string }) => (
-      <Text accessibilityRole="link" testID={`link-${href}`}>
-        {children}
-      </Text>
-    ),
+    // `asChild` hands the link's href and press to its child (the shared TextLink's Pressable), as the real Link does;
+    // the child keeps its own testID.
+    Link: ({ children, href, asChild }: { children: never; href: string; asChild?: boolean }) =>
+      asChild ? (
+        cloneElement(children, { href, onPress: () => mockNavigate(href) })
+      ) : (
+        <Text accessibilityRole="link" testID={`link-${href}`} onPress={() => mockNavigate(href)}>
+          {children}
+        </Text>
+      ),
   };
 });
+const mockNavigate = jest.fn();
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
 jest.mock('../../lib/api/auth', () => ({ ...jest.requireActual('../../lib/api/auth'), signOut: jest.fn(async () => {}) }));
@@ -90,6 +99,7 @@ afterEach(async () => {
 });
 
 describe('Settings (screen 22): reading the profile', () => {
+  checkEachTest();
   it('shows a loading line while the profile is read', async () => {
     useSession.setState({ me: null });
     mockedGetMe.mockReturnValue(new Promise(() => {}));
@@ -120,6 +130,7 @@ describe('Settings (screen 22): reading the profile', () => {
 });
 
 describe('Settings (screen 22): saving the language', () => {
+  checkEachTest();
   it('sends only the locale and confirms in a polite live region', async () => {
     mockedUpdateMe.mockResolvedValue(me({ locale: 'en' }));
     await render(<SettingsScreen />, { wrapper });
@@ -133,7 +144,23 @@ describe('Settings (screen 22): saving the language', () => {
     expect(screen.getByText(en.settings.saved)).toBeTruthy();
   });
 
+  it('on iOS, speaks the saved line once when it appears, and nothing on mount (slice wp8-a11y-pass-1)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    mockedUpdateMe.mockResolvedValue(me({ locale: 'en' }));
+    await render(<SettingsScreen />, { wrapper });
+    expect(announce).not.toHaveBeenCalled();
+    await userEvent.setup().press(screen.getByRole('button', { name: da.home.language.en }));
+    await waitFor(() => expect(screen.getByTestId('settings-saved')).toBeTruthy());
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(en.settings.saved);
+    announce.mockRestore();
+    os.restore();
+  });
+
   it('pressing the language already chosen sends nothing', async () => {
+
     await render(<SettingsScreen />, { wrapper });
     await userEvent.setup().press(screen.getByRole('button', { name: da.home.language.da }));
     expect(mockedUpdateMe).not.toHaveBeenCalled();
@@ -156,10 +183,14 @@ describe('Settings (screen 22): saving the language', () => {
 });
 
 describe('Settings (screen 22): links and sign-out', () => {
-  it('links to the profile for name and timezone', async () => {
+  checkEachTest();
+  it('links to the profile for name and timezone, and the link navigates there', async () => {
     await render(<SettingsScreen />, { wrapper });
-    expect(screen.getByTestId('link-/profile')).toBeTruthy();
-    expect(screen.getByText(da.settings.profile)).toBeTruthy();
+    const link = screen.getByTestId('settings-profile');
+    expect(link.props.href).toBe('/profile');
+    expect(screen.getByRole('link', { name: da.settings.profile })).toBeTruthy();
+    await userEvent.setup().press(link);
+    expect(mockNavigate).toHaveBeenCalledWith('/profile');
   });
 
   it('with no link domain, both policy rows are disabled and say not published', async () => {
@@ -211,6 +242,7 @@ describe('Settings (screen 22): links and sign-out', () => {
 });
 
 describe('Settings (screen 22): the chosen language', () => {
+  checkEachTest();
   it('a profile locale with no catalogue keeps the language the app shows, as the session does', async () => {
     expect(asLocale('en', 'da')).toBe('en');
     expect(asLocale('synthetic-xx', 'en')).toBe('en');
@@ -227,6 +259,7 @@ describe('Settings (screen 22): the chosen language', () => {
 });
 
 describe('Settings (screen 22): the WP9 and WP7 negative control', () => {
+  checkEachTest();
   it('renders no export, delete-account or push control (WP9, WP7)', async () => {
     mockConstants.expoConfig = { extra: { linkDomain: 'links.synthetic.test' } };
     await render(<SettingsScreen />, { wrapper });

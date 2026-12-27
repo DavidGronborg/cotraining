@@ -150,7 +150,9 @@ function ThisWeek({ pact, myId, myName, partnerName }: { pact: Pact; myId: strin
   const plans = [...current.data.plans].sort((a, b) => Number(b.user_id === myId) - Number(a.user_id === myId));
   return (
     <View style={ui.block} testID="pact-profile-week">
-      <Text style={ui.label}>{t('checkin.weekTitle')}</Text>
+      <Text style={ui.label} accessibilityRole="header">
+        {t('checkin.weekTitle')}
+      </Text>
       {plans.map((plan) => (
         <View key={plan.user_id} style={ui.block}>
           <WeekProgress plan={plan} name={plan.user_id === myId ? myName : partnerName} rescues={current.data.rescues} />
@@ -214,7 +216,10 @@ export default function PactProfileScreen(): ReactElement {
         <Cast you={{ name: myName }} partner={{ name: partnerName }} />
         {pact.status === 'active' && <PactBand state="building" weeks={0} />}
         <View style={ui.block}>
-          <Text style={ui.label}>{t('pactProfile.members')}</Text>
+          <Text style={ui.label} accessibilityRole="header">
+            {t('pactProfile.members')}
+          </Text>
+
           <MemberRow member={mine} name={myName} />
           {alone ? (
             <Text style={ui.body}>{t('pactTerms.waitingJoin')}</Text>

@@ -4,9 +4,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import '../../lib/i18n';
+import { checkEachTest } from '../../lib/testing/a11y';
 import * as api from '../../lib/api/checkin';
 import { ApiError } from '../../lib/api/http';
 import type { PlannedSession } from '../../lib/api/planning';
@@ -73,6 +74,7 @@ afterEach(async () => {
 });
 
 describe('the check-in panel: Start', () => {
+  checkEachTest({ header: false });
   it('offers Start from the slot start, with no photo, and starts the session by id', async () => {
     mocked.startSession.mockResolvedValue(live(SLOT));
     await panel(planned, Date.parse(SLOT));
@@ -81,6 +83,21 @@ describe('the check-in panel: Start', () => {
     expect(mocked.startSession).toHaveBeenCalledWith(BASE, bearer, planned.id);
     await waitFor(() => expect(screen.getByText(da.checkin.started)).toBeTruthy());
     expect(screen.queryByTestId(`checkin-start-${planned.id}`)).toBeNull();
+  });
+
+  it('on iOS, speaks "Session started" once when it appears, and nothing on mount (slice wp8-a11y-pass-1)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    mocked.startSession.mockResolvedValue(live(SLOT));
+    await panel(planned, Date.parse(SLOT));
+    expect(announce).not.toHaveBeenCalled();
+    await press(`checkin-start-${planned.id}`);
+    await waitFor(() => expect(screen.getByText(da.checkin.started)).toBeTruthy());
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(da.checkin.started);
+    announce.mockRestore();
+    os.restore();
   });
 
   it('before the slot says when it can start, and offers no Start', async () => {
@@ -155,6 +172,7 @@ describe('the check-in panel: Start', () => {
 });
 
 describe('the check-in panel: running and End', () => {
+  checkEachTest({ header: false });
   it('a live session shows since when, the minutes and when it ends by itself, and End submits it', async () => {
     const s = live(SLOT);
     mocked.endSession.mockResolvedValue({ ...s, status: 'submitted', ended_at: '2027-03-23T07:45:00Z' });
@@ -167,6 +185,22 @@ describe('the check-in panel: running and End', () => {
     expect(mocked.endSession).toHaveBeenCalledWith(BASE, bearer, s.id);
     await waitFor(() => expect(screen.getByText(da.checkin.ended)).toBeTruthy());
     expect(screen.queryByTestId(`checkin-end-${s.id}`)).toBeNull();
+  });
+
+  it('on iOS, speaks "Session ended" once when it appears, and nothing on mount (slice wp8-a11y-pass-1)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    const s = live(SLOT);
+    mocked.endSession.mockResolvedValue({ ...s, status: 'submitted', ended_at: '2027-03-23T07:45:00Z' });
+    await panel(s, Date.parse(SLOT) + 45 * MINUTE);
+    expect(announce).not.toHaveBeenCalled();
+    await press(`checkin-end-${s.id}`);
+    await waitFor(() => expect(screen.getByText(da.checkin.ended)).toBeTruthy());
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(da.checkin.ended);
+    announce.mockRestore();
+    os.restore();
   });
 
   it('below the minimum warns that ending now counts as missed', async () => {
@@ -197,6 +231,7 @@ describe('the check-in panel: running and End', () => {
 });
 
 describe('the check-in panel is mounted on my rows only', () => {
+  checkEachTest({ header: false });
   it("my partner's planned session in the window offers no Start", async () => {
     const theirs = session({ id: 'partner-1', user_id: USER_B, slot_start_at: SLOT });
     await render(

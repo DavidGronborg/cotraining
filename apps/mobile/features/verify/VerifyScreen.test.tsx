@@ -6,8 +6,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { checkEachTest } from '../../lib/testing/a11y';
 import * as api from '../../lib/api/checkin';
 import { ApiError } from '../../lib/api/http';
 import { listPacts } from '../../lib/api/pact';
@@ -104,6 +106,7 @@ afterEach(async () => {
 });
 
 describe('verify: negative controls', () => {
+  checkEachTest();
   // Negative control 1: the owner is never shown Approve or Dispute on their own session (AC-5.1).
   it.each(LOCALES)('my own submitted session reads as my own, with no Approve and no Dispute (%s)', async (locale, c) => {
     await setLocale(locale);
@@ -130,6 +133,7 @@ describe('verify: negative controls', () => {
 });
 
 describe('verify: my partner’s manual session', () => {
+  checkEachTest();
   it.each(LOCALES)('shows the planned and actual times, the minutes, no snaps and when it approves itself (%s)', async (locale, c) => {
     await setLocale(locale);
     await render(<VerifyScreen />, { wrapper });
@@ -169,6 +173,24 @@ describe('verify: my partner’s manual session', () => {
     expect(screen.getByText(da.checkin.state.approved)).toBeTruthy();
     expect(screen.queryByTestId('verify-approve')).toBeNull();
     expect(screen.queryByTestId('verify-dispute')).toBeNull();
+  });
+
+  it('on iOS, speaks the verdict sent once when it appears, and nothing on mount (slice wp8-a11y-pass-1)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    const approved = submitted(USER_B, { status: 'verified', verdict_source: 'partner' });
+    mocked.approveSession.mockResolvedValue(approved);
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify-approve')).toBeTruthy());
+    expect(announce).not.toHaveBeenCalled();
+    mocked.getSession.mockResolvedValue(approved);
+    await press('verify-approve');
+    await waitFor(() => expect(screen.getByText(da.verify.done.approved)).toBeTruthy());
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(da.verify.done.approved);
+    announce.mockRestore();
+    os.restore();
   });
 
   it('Dispute with a reason sends it and shows the disputed state', async () => {
@@ -213,6 +235,7 @@ describe('verify: my partner’s manual session', () => {
 });
 
 describe('verify: states (UX-SPEC 5)', () => {
+  checkEachTest();
   it('shows a skeleton while the session loads', async () => {
     mocked.getSession.mockReturnValue(new Promise(() => {}));
     await render(<VerifyScreen />, { wrapper });

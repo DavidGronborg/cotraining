@@ -43,7 +43,7 @@ export function ScreenHeader({ title, onBack, trailing, underChrome = false }: P
           <Chevron />
         </Pressable>
       )}
-      <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
+      <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
       {trailing !== undefined && <View style={styles.trailing}>{trailing}</View>}

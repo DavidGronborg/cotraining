@@ -2,7 +2,6 @@
 // A provider that is not set up in this build says so in plain words, never as a dead button.
 // States (UX-SPEC.md:139): loading keeps the label with a spinner; a cancel returns here with no error;
 // a failure names the provider; success moves on through the layout's guards (age screen or Today).
-import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
@@ -12,7 +11,7 @@ import { devSignInEnabled } from '../../lib/auth/flags';
 import { appleAvailability, type ProviderAvailability, type ProviderResult, signInWithApple } from '../../lib/auth/providers/apple';
 import { googleAvailability, useGoogleSignIn } from '../../lib/auth/providers/google';
 import { type Outcome, useSession } from '../../lib/auth/session';
-import { ActionButton, ErrorText, Screen, styles } from './ui';
+import { ActionButton, ErrorText, Screen, styles, TextLink } from './ui';
 
 type Failure = { provider: Provider; kind: Exclude<Outcome, { ok: true }>['kind'] };
 
@@ -120,9 +119,7 @@ export default function WelcomeScreen() {
       {failure !== null ? <FailureText failure={failure} /> : null}
 
       {devSignInEnabled() ? (
-        <Link href="/welcome/dev" style={styles.link}>
-          {t('devSignIn.link')}
-        </Link>
+        <TextLink href="/welcome/dev" label={t('devSignIn.link')} />
       ) : null}
     </Screen>
   );

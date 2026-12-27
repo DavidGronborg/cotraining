@@ -21,6 +21,7 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { type CheckinErrorKind, checkinErrorKind } from '../../lib/api/checkin';
 import type { PlannedSession } from '../../lib/api/planning';
@@ -62,6 +63,8 @@ function Verdict({ session, myId, now }: { session: PlannedSession; myId: string
   const error = approve.error ?? dispute.error;
   const kind = error === null ? null : checkinErrorKind(error);
   const open = done === null && canVerify(session, myId, now);
+  // iOS has no live region: the confirmation is spoken when it appears (slice wp8-a11y-pass-1).
+  useAnnounce(done === null ? null : t(done === 'approved' ? 'verify.done.approved' : 'verify.done.disputed'));
 
   function send() {
     if (!canSendDispute(reason)) {

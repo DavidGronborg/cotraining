@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '../lib/i18n';
+import { checkEachTest } from '../lib/testing/a11y';
 import { PILL_CLEARANCE } from './metrics';
 import { ScreenHeader } from './ScreenHeader';
 
@@ -23,6 +24,7 @@ function paddingTop(): unknown {
 }
 
 describe('ScreenHeader underChrome', () => {
+  checkEachTest();
   it('takes no top inset and no pill clearance under the root layout chrome', async () => {
     await render(<ScreenHeader title="I dag" underChrome />, { wrapper });
     expect(paddingTop()).toBe(0);

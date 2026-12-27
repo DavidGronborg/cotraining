@@ -2,6 +2,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
+import { checkEachTest, expectAccessibleScreen } from '../../lib/testing/a11y';
 import { opaque } from '../../lib/testing/fixtures';
 import AgeScreen from './AgeScreen';
 
@@ -19,13 +20,16 @@ beforeEach(() => {
 });
 
 describe('AgeScreen (screen 2)', () => {
+  checkEachTest();
   it('keeps Continue disabled until the 16+ box is checked', async () => {
     await render(<AgeScreen />);
+    expectAccessibleScreen();
     expect(screen.getByRole('button', { name: da.auth.age.continue })).toBeDisabled();
     const user = userEvent.setup();
     await user.press(screen.getByRole('checkbox', { name: da.auth.age.confirm }));
     expect(screen.getByRole('checkbox', { name: da.auth.age.confirm })).toBeChecked();
     expect(screen.getByRole('button', { name: da.auth.age.continue })).toBeEnabled();
+    expectAccessibleScreen();
   });
 
   it('confirming calls the session', async () => {
@@ -43,6 +47,8 @@ describe('AgeScreen (screen 2)', () => {
     const user = userEvent.setup();
     await user.press(screen.getByRole('checkbox', { name: da.auth.age.confirm }));
     await user.press(screen.getByRole('button', { name: da.auth.age.continue }));
+    await screen.findByRole('alert');
+    expectAccessibleScreen();
     expect(await screen.findByText('Kunne ikke logge ind med Google. Prøv igen.')).toBeTruthy();
   });
 

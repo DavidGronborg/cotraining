@@ -1,0 +1,299 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp8-a11y-pass-1",
+  "run": "wf-wave-wp8-a11y-pass-1",
+  "label": "review:wp8-a11y-pass-1",
+  "sealedAt": "2026-12-27T23:11:33.539Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-27/wp8-a11y-pass-1-review.md",
+    "sha256": "e03c0acb00ea03e32af1f70fc6f770c4c387b4167acf63836340c886d7027571"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "d5c9e200515b60ffe5fadc575cd625226dde8258"
+  },
+  "head": "d5c9e200515b60ffe5fadc575cd625226dde8258",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "cd8aa113f2b2d547b1d5a99a0305b13756c8f7212941eb7dd338f344bf1cd8ac",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.test.tsx",
+      "sha256": "23c84018f4ec332e4161281804728292755ef595ef7a68b7b38752388198e8fd",
+      "delta": "4235850786da813d45554d375cab24babed51305c96174d73658a2c416e11ebe"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/PactBand.test.tsx",
+      "sha256": "e86d7ec33b5228d39bee9cd5f396ee0d33aa99390990b4dd036cf822daf17c9b",
+      "delta": "2aab2826d863124584a02c0ff1f5d59fb490335f23b609d5647327e1fecb0037"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/ScreenHeader.test.tsx",
+      "sha256": "d5afc04d9cd60ec7089d13a11f59f8afeb7d246559453e918dacf166268ac2aa",
+      "delta": "e11daf9066a409233951cf30fa60a52bb80280ba75835556a463212f8b5133fb"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/ScreenHeader.tsx",
+      "sha256": "6eb04f1dbe12c990d799bdb89b401d9a76a0b1b68a4cccdae1a51c2966ae9b3a",
+      "delta": "d04b3a0aed4063845b681e90d8b671368db58c954da84cda1909369b7e635149"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/announce.test.tsx",
+      "sha256": "6a8be35eb3e955633d9f16b339a792e465f062493921cdbe2797f763ab596fa9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/announce.ts",
+      "sha256": "02981513936e647c42c0ab512aa4285e209388015ae4e51f1b0646e6f371a39b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/motion-guard.test.ts",
+      "sha256": "0ea23a07a89c560e755286bf771274192250ad5894de99ca0176e1412534f65b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/AgeScreen.test.tsx",
+      "sha256": "0ae6c9a2508aa269a54857bb47db452fb5ff9000ccd2209dbf789db01687a7a2",
+      "delta": "253a74ce8e4f06275c1c2d537a3b5b2317b32de8ad75d9539f1ea0c6db9fb893"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/DevSignInScreen.test.tsx",
+      "sha256": "02704e74ed74b2d66725c4249c39538cc230a29c3f314c5ae16950eb28d232f6",
+      "delta": "361dbaa26556ed3664871a4c78411a028122ee15e04c3202f7e8d3ad67341434"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/TopChrome.test.tsx",
+      "sha256": "10a4006025f3144c85369a11a05a4c5400717e78578e04069ac1c536fc3fe654",
+      "delta": "46729920c34412ab482cb0915241acb879595e8890f7eab4600c369147a80768"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/WelcomeScreen.test.tsx",
+      "sha256": "b773fcfe50321251f47e8cf6ea867fd99b792b9c557f2cedf957cb8edf862522",
+      "delta": "cad48ab81496c55b60c3b5a5f8ab7e5c959b9dfe5b5f7f6cafea370f1e3de585"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/WelcomeScreen.tsx",
+      "sha256": "0d16f7b89e8e8f3eb492cec5413ef324ec47eea222a5c35ace852c805441e85c",
+      "delta": "20226a232b8b68b3d272843f62432a609be48bfafe1d8156fe498bf37ccd841b"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/ui.test.tsx",
+      "sha256": "656860753f2dc8633a40854e73b9b55f8a940e4875598e3883559c3f8cda57d4",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/ui.tsx",
+      "sha256": "e73a8f2c36760cfd81adf9e4834fa370e323efef3b4e4d1d4d15447d35d66051",
+      "delta": "0445048c8aab3a5f8da1836a0fc60b65246360a2585bb93a5c54f84cc9a688f9"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/CheckInPanel.test.tsx",
+      "sha256": "e445b991d149c6a20df591fa5a35fd384638179eb0937db3e6a3995cf9cc2d37",
+      "delta": "9aaf47efe14a82f1938c74dd5c3dfa0b05f4fc1322b4246ec41be7b700259d24"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/CheckInPanel.tsx",
+      "sha256": "48e90678a7454d34f0edcd3232c06936ee579296bdd6500148cce99f5ef69889",
+      "delta": "1ec12413cd7eb67d023d52159ad0ae0b628dc8ee2782059bc13a83d2ea91fe11"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/VerdictLine.tsx",
+      "sha256": "acfc060d0a7fda10c3caa4301d6e0388daba2fc8f2fc18a9ede52cb3cac6b01e",
+      "delta": "938ff6a8f0833ec979d9c480629252e115fcbae848c0ebf5f68db8db3048fad6"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/WeekProgress.tsx",
+      "sha256": "4fbf5aa83785668aca373f3eddfb867d6567608defac774558a6fc1edad9103f",
+      "delta": "00f36c8c4bfb38a91f8d396fc75ff2de309073378ebca123ed77e991ec3f2220"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/components.test.tsx",
+      "sha256": "08dc9b7351ad0f864c090c0d2aa7ff2bfc170f5b1562ec53602c19aefb299ded",
+      "delta": "cad20e12437a6f5d371945b4acf6b3f0542104d3cbb062b3a56779778e19e088"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/InviteEntryScreen.test.tsx",
+      "sha256": "2e93908c07758e0960c84a91a5acb96ca46ef50f2f90e033b7ad81784c7b0db0",
+      "delta": "775cccd5baaed0297c29a369f86b3051619c3322de9989bba3f226037ad9fe31"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/InvitePreviewScreen.test.tsx",
+      "sha256": "4859312369352d0405301853d87806d876573ba34a7cafa13fc122adb3b6f288",
+      "delta": "775cccd5baaed0297c29a369f86b3051619c3322de9989bba3f226037ad9fe31"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactProfileScreen.test.tsx",
+      "sha256": "5b2f650fb6ac60fe610aeafb6b19db956e89c86cd2621dfa546411c782ae5c77",
+      "delta": "78141072ea7390acab23630364c3a519ee4c668234e54c20bae8616b4daab7ed"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactProfileScreen.tsx",
+      "sha256": "b95025144aa83f603492e6fe802992815377c5306fc2c092f5503ac7655e5165",
+      "delta": "a941833db8231dfe45b3bd35fa2b3447fda1f160b69b5a8e7f642c88a3c72c63"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactTermsScreen.test.tsx",
+      "sha256": "9550d6ed366af0864327fcf6713e7842bc845098c0f2208ddc690bcc56805560",
+      "delta": "775cccd5baaed0297c29a369f86b3051619c3322de9989bba3f226037ad9fe31"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactTermsScreen.tsx",
+      "sha256": "8ccac1b09063a11d990a2cc7fc4897d5c7038983af1e1e6db2953ef15fbdd2af",
+      "delta": "092eac9352f10ba6dc28c76b5f6cb30d7370610cd0dc947298e47ac2cc1f8b38"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/profile/AccountBar.tsx",
+      "sha256": "83fe52745365dd5ceda02aba22561153cd83705af196231f6a35c028cdb87739",
+      "delta": "c25779a0d78fe66085b8c322c58c3326c4aa6136c3269a03e99a8c07f4599a7b"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/profile/ProfileScreen.test.tsx",
+      "sha256": "40cbe5e18a8d5f55bec4cb07ebc7fe8fcf1239707e49bb996236081326d44552",
+      "delta": "a4c1c8301c6620eb27fdfc9e3ac4f98b2fd7b51041170cfe9b2f3c36b311d46c"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/profile/ProfileScreen.tsx",
+      "sha256": "31d4923150beb4652e4612ffe342bd67231ba48412a227b6c14190f3836abd70",
+      "delta": "6d755b81c532c2ab95d0eecbe6342d1987163aa20352399df17aa93ffc905900"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/rescue/RescueScreen.test.tsx",
+      "sha256": "ef2259f2e94a71ea4bd4409c8a719ecd14758e9ee9d42d1939334f36b74b592b",
+      "delta": "819e8660278f6328e61f343fa31949bc958d3037f54686b19f5eb4b16171ddea"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/rescue/RescueScreen.tsx",
+      "sha256": "dd99cd6fc0124b011bcf8b9607375993dc7a31a3b99a35835738bde96f482e8a",
+      "delta": "541c899350637eeb8eb3eb87e26c39b529c5a4dc723b0621c701f8eaa54b2940"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/settings/SettingsScreen.test.tsx",
+      "sha256": "35637e18cb4c18d6e38236ac51073a128aee1cf1572830558ff0880341a4d568",
+      "delta": "88c89f66c50191cb8f43a0fec4ba6c77c02e7b70a9cb09694b5a24568f5243ca"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/settings/SettingsScreen.tsx",
+      "sha256": "befcdbcd874d187e1f7b019499b0876c9c87e08604654ef42238c6dc327af86f",
+      "delta": "d49ed619784e1ef5424a5451bd2f4f4471a912b9c0ad38e869028fe729ce0159"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/verify/VerifyScreen.test.tsx",
+      "sha256": "c634c52231ec5693fd4398b0eed3fe660ca246cae7591061ad6aa90caded8c13",
+      "delta": "445528eb17ebe30e810d3e80f99eae78079e21bd58634a554cd141639f797e66"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/verify/VerifyScreen.tsx",
+      "sha256": "ca137594afa4f4403d0621266fb1c15500ed18812e869e31210ffab9188996e0",
+      "delta": "d032f8b954350c350311c7a0154ec7bafee3fa731b6028ae199c529d0886e1f3"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/testing/a11y.test.tsx",
+      "sha256": "bc0b263dbbd8117d46b593cde0074a44534c40f602d85c9900f60d30f64fc7d7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/testing/a11y.ts",
+      "sha256": "188b6c6d4b81e00be85d1ca50cdf11f473469eb72bfa1bba57d56de223d7068a",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp8-a11y-pass-1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp8-a11y-pass-1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp8-a11y-pass-1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp8-a11y-pass-1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp8-a11y-pass-1-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

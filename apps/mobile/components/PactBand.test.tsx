@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
 import '../lib/i18n';
+import { checkEachTest } from '../lib/testing/a11y';
 import { useLocaleStore } from '../lib/i18n/locale-store';
 import { themes } from '../lib/tokens';
 import { PactBand, STREAK_STATES, StreakChip, type StreakProps, type StreakState } from './PactBand';
@@ -41,6 +42,7 @@ describe.each([
   ['StreakChip', StreakChip],
   ['PactBand', PactBand],
 ] as const)('%s (AC-6.7, UX-SPEC 10)', (_name, Component) => {
+  checkEachTest({ header: false });
   it.each(cases)('draws %j with its words and its own mark', async (props, label, mark) => {
     await render(<Component {...props} />);
     expect(screen.getByLabelText(label)).toBeTruthy();
@@ -86,6 +88,7 @@ describe.each([
 });
 
 describe('the at-risk type', () => {
+  checkEachTest({ header: false });
   it('requires the hours left', async () => {
     // @ts-expect-error at risk always says how many hours are left.
     const missing = <StreakChip state="at_risk" weeks={2} />;
@@ -106,6 +109,7 @@ const visualOf: Record<StreakState, { props: StreakProps; mark: (typeof marks)[n
 };
 
 describe('every streak state has its visual', () => {
+  checkEachTest({ header: false });
   it('lists each state of the domain once, and the table covers them all', () => {
     expect([...STREAK_STATES]).toEqual(['building', 'at_risk', 'rescued', 'lost', 'milestone']);
     expect(Object.keys(visualOf).sort()).toEqual([...STREAK_STATES].sort());

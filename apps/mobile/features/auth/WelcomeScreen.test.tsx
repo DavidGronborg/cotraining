@@ -5,13 +5,20 @@ import { appleAvailability, signInWithApple } from '../../lib/auth/providers/app
 import { googleAvailability } from '../../lib/auth/providers/google';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
+import { checkEachTest, expectAccessibleScreen } from '../../lib/testing/a11y';
 import { opaque } from '../../lib/testing/fixtures';
 import WelcomeScreen from './WelcomeScreen';
 
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Text } = require('react-native');
-  return { Link: ({ children }: { children: string }) => <Text>{children}</Text> };
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { cloneElement } = require('react');
+  // `asChild` hands the link's href and press to its child (the shared TextLink's Pressable), as the real Link does.
+  return {
+    Link: ({ children, href, asChild }: { children: never; href: string; asChild?: boolean }) =>
+      asChild ? cloneElement(children, { href, onPress: () => {} }) : <Text>{children}</Text>,
+  };
 });
 jest.mock('../../lib/auth/flags', () => ({ devSignInEnabled: jest.fn(() => false) }));
 jest.mock('../../lib/auth/providers/apple', () => ({ appleAvailability: jest.fn(), signInWithApple: jest.fn() }));
@@ -37,17 +44,20 @@ beforeEach(() => {
 });
 
 describe('WelcomeScreen (screen 1)', () => {
+  checkEachTest();
   it('says plainly that Apple and Google are not set up, with no button and no crash', async () => {
     await render(<WelcomeScreen />);
     expect(await screen.findByText(da.auth.apple.notConfigured)).toBeTruthy();
     expect(screen.getByText(da.auth.google.notConfigured)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+    expectAccessibleScreen();
   });
 
   it('says so when the device cannot use Apple sign-in', async () => {
     apple.mockResolvedValue('unavailable');
     await render(<WelcomeScreen />);
     expect(await screen.findByText(da.auth.apple.unavailable)).toBeTruthy();
+    expectAccessibleScreen();
   });
 
   it('signs in with Apple: a spinner with the label kept, then the session', async () => {
@@ -59,6 +69,7 @@ describe('WelcomeScreen (screen 1)', () => {
     const user = userEvent.setup();
     await user.press(await screen.findByRole('button', { name: da.auth.apple.button }));
     expect(screen.getByRole('button', { name: da.auth.apple.button })).toBeDisabled();
+    expectAccessibleScreen();
     expect(screen.getByText(da.auth.apple.button)).toBeTruthy();
     await act(async () => finish({ kind: 'credential', credential }));
     expect(signInWithProvider).toHaveBeenCalledWith(credential);
@@ -108,18 +119,21 @@ describe('WelcomeScreen (screen 1)', () => {
     const user = userEvent.setup();
     await user.press(await screen.findByRole('button', { name: da.auth.apple.button }));
     expect(await screen.findByText(da.auth.error.unavailable)).toBeTruthy();
+    expectAccessibleScreen();
   });
 
   it('offers the Google button when Google is configured', async () => {
     google.mockReturnValue('ready');
     await render(<WelcomeScreen />);
     expect(await screen.findByRole('button', { name: da.auth.google.button })).toBeTruthy();
+    expectAccessibleScreen();
   });
 
   it('shows the session notice', async () => {
     useSession.setState({ notice: 'auth.error.expired' });
     await render(<WelcomeScreen />);
     expect(await screen.findByText(da.auth.error.expired)).toBeTruthy();
+    expectAccessibleScreen();
   });
 
   it('has no test sign-in link with the flag off', async () => {
@@ -132,5 +146,7 @@ describe('WelcomeScreen (screen 1)', () => {
     devFlag.mockReturnValue(true);
     await render(<WelcomeScreen />);
     expect(await screen.findByText(da.devSignIn.link)).toBeTruthy();
+    expect(screen.getByRole('link', { name: da.devSignIn.link }).props.href).toBe('/welcome/dev');
+    expectAccessibleScreen();
   });
 });

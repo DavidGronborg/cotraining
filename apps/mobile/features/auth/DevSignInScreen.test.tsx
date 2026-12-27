@@ -2,6 +2,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
+import { checkEachTest, expectAccessibleScreen } from '../../lib/testing/a11y';
 import { opaque } from '../../lib/testing/fixtures';
 import DevSignInScreen from './DevSignInScreen';
 
@@ -24,6 +25,7 @@ async function fill(email: string, phrase: string, age = true) {
 }
 
 describe('DevSignInScreen', () => {
+  checkEachTest();
   it('signs a synthetic tester in with the address, the passphrase and the 16+ toggle', async () => {
     signInDev.mockResolvedValue({ ok: true });
     await render(<DevSignInScreen />);
@@ -33,6 +35,7 @@ describe('DevSignInScreen', () => {
 
   it('masks the passphrase field', async () => {
     await render(<DevSignInScreen />);
+    expectAccessibleScreen();
     expect(screen.getByLabelText(da.devSignIn.passphrase).props.secureTextEntry).toBe(true);
   });
 
@@ -41,6 +44,7 @@ describe('DevSignInScreen', () => {
     await fill('someone@synthetic.test', opaque('phrase'));
     expect(signInDev).not.toHaveBeenCalled();
     expect(screen.getByText(da.devSignIn.emailDomain)).toBeTruthy();
+    expectAccessibleScreen();
   });
 
   it('clears the passphrase after an attempt', async () => {
@@ -61,5 +65,6 @@ describe('DevSignInScreen', () => {
     await render(<DevSignInScreen />);
     await fill(TESTER, opaque('phrase'), kind !== 'age-required');
     expect(await screen.findByText(text)).toBeTruthy();
+    expectAccessibleScreen();
   });
 });
