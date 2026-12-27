@@ -60,6 +60,19 @@ jest.mock('../lib/api/planning', () => {
     respondReschedule: jest.fn(),
   };
 });
+// The verify view (wp5-manual-checkin-mobile) reads the check-in api: a synthetic submitted session of the partner, so
+// `/verify/synthetic-1` renders without a network.
+jest.mock('../lib/api/checkin', () => {
+  const { session, USER_B } = jest.requireActual('../lib/testing/fixtures');
+  return {
+    ...jest.requireActual('../lib/api/checkin'),
+    getSession: jest.fn(async () => session({ id: 'synthetic-1', user_id: USER_B, status: 'submitted' })),
+    startSession: jest.fn(),
+    endSession: jest.fn(),
+    approveSession: jest.fn(),
+    disputeSession: jest.fn(),
+  };
+});
 jest.mock('../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => null),
   saveTokens: jest.fn(async () => {}),
@@ -170,7 +183,7 @@ describe('the route enumeration', () => {
     expect(routes).toContain('/');
   });
 
-  it('finds the invite, pact, plan, profile and settings routes (W5, W6, W7)', () => {
+  it('finds the invite, pact, plan, verify, profile and settings routes (W5, W6, W7)', () => {
     expect(routes).toEqual(
       expect.arrayContaining([
         '/',
@@ -181,6 +194,7 @@ describe('the route enumeration', () => {
         '/plan',
         '/profile',
         '/settings',
+        '/verify/synthetic-1',
         '/welcome',
       ]),
     );
@@ -211,6 +225,8 @@ describe.each(routes)('route %s through the real root layout (AC-4.11)', (route)
     expect(screen).toHavePathname(route);
     // `/plan` renders the planner of its active pact under the pill, not its inactive state (round-1 review, RT8).
     if (route === '/plan') expect(await screen.findByTestId(/^plan-planning-/)).toBeTruthy();
+    // `/verify/<id>` renders the verify view under the pill, not a loading state.
+    if (route === '/verify/synthetic-1') expect(await screen.findByTestId('verify')).toBeTruthy();
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
     await act(async () => {
       await useLocaleStore.getState().setLocale('en');

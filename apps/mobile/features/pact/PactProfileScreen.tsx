@@ -5,7 +5,8 @@
 // computes one. The route exists only with a pact (`hasPact` in app/_layout.tsx, AC-8.5). States per UX-SPEC 5:
 // a skeleton while loading; offline or an error with nothing cached says so with Retry; an error over a cached
 // pact keeps it with "Couldn't refresh. Retry." and the last-updated time; a missing value shows its words.
-// No pact actions (leave, pause, renew: a later slice), and no Modal.
+// No pact actions (leave, pause, renew: a later slice), and no Modal. Since wp5-manual-checkin-mobile an active pact
+// also shows this week: each member's progress against the target and each session's state, with its own states.
 import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,9 +16,15 @@ import { Cast } from '../../components/Cast';
 import { PactBand } from '../../components/PactBand';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { type Pact, type PactMember, pactErrorKind } from '../../lib/api/pact';
+import { planningErrorKind } from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { verdictOf } from '../checkin/verdict';
+import { VerdictLine } from '../checkin/VerdictLine';
+import { WeekProgress } from '../checkin/WeekProgress';
+import { useCurrentWeek } from '../plan/queries';
+import { slotText } from '../plan/week';
 import { sides, useCurrentPact } from './queries';
 import { Skeleton } from './Skeleton';
 
@@ -116,6 +123,48 @@ function dates(pact: Pact, language: string, t: TFunction): string {
   return parts.length > 0 ? parts.join(' · ') : t('pactProfile.datesNotSet');
 }
 
+/**
+ * This week on the pact profile (wp5-manual-checkin-mobile): each member's progress against the target and the state
+ * of each session past planned. Read-only, with its own states: a skeleton while the week loads, and an error line
+ * with Retry that leaves the rest of the profile as it is.
+ */
+function ThisWeek({ pact, myId, myName, partnerName }: { pact: Pact; myId: string; myName: string; partnerName: string }): ReactElement {
+  const { t, i18n } = useTranslation();
+  const current = useCurrentWeek(pact.id);
+  if (current.isPending) {
+    return (
+      <View testID="pact-profile-week-loading">
+        <Skeleton label={t('loading')} variant="card" />
+      </View>
+    );
+  }
+  if (current.data === undefined) {
+    const offline = planningErrorKind(current.error) === 'network';
+    return (
+      <View style={ui.block} testID="pact-profile-week-error">
+        <ErrorText>{t(offline ? 'checkin.weekOffline' : 'checkin.weekError')}</ErrorText>
+        <ActionButton label={t('retry')} onPress={() => void current.refetch()} secondary />
+      </View>
+    );
+  }
+  const plans = [...current.data.plans].sort((a, b) => Number(b.user_id === myId) - Number(a.user_id === myId));
+  return (
+    <View style={ui.block} testID="pact-profile-week">
+      <Text style={ui.label}>{t('checkin.weekTitle')}</Text>
+      {plans.map((plan) => (
+        <View key={plan.user_id} style={ui.block}>
+          <WeekProgress plan={plan} name={plan.user_id === myId ? myName : partnerName} />
+          {plan.sessions
+            .filter((s) => verdictOf(s) !== 'planned')
+            .map((s) => (
+              <VerdictLine key={s.id} session={s} prefix={slotText(s.slot_start_at, pact.timezone, i18n.language)} />
+            ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function PactProfileScreen(): ReactElement {
   const { t, i18n } = useTranslation();
   const me = useSession((s) => s.me);
@@ -173,6 +222,9 @@ export default function PactProfileScreen(): ReactElement {
             <MemberRow member={partner} name={partnerName} />
           )}
         </View>
+        {pact.status === 'active' && me !== null && (
+          <ThisWeek pact={pact} myId={me.id} myName={myName} partnerName={partnerName} />
+        )}
         <Fact label={t('pactProfile.statusLabel')}>{status}</Fact>
         <Fact label={t('pactProfile.lengthLabel')}>{t('pactProfile.length', { count: pact.length_weeks })}</Fact>
         <Fact label={t('pactProfile.datesLabel')}>{dates(pact, i18n.language, t)}</Fact>

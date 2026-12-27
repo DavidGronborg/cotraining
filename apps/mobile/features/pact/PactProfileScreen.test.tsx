@@ -7,18 +7,26 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError } from '../../lib/api/http';
 import { listPacts } from '../../lib/api/pact';
+import * as planning from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
-import { me, opaque, pact, twoMembers } from '../../lib/testing/fixtures';
+import { me, memberPlan, opaque, pact, session, twoMembers, USER_B, week } from '../../lib/testing/fixtures';
 import PactProfileScreen, { formatDay, pactDays, statusKey } from './PactProfileScreen';
 import { PACTS_KEY } from './queries';
 
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/pact', () => ({ ...jest.requireActual('../../lib/api/pact'), listPacts: jest.fn() }));
+// Since wp5-manual-checkin-mobile an active pact reads this week: mocked, so no case reaches a network.
+jest.mock('../../lib/api/planning', () => ({
+  ...jest.requireActual('../../lib/api/planning'),
+  getCurrentWeek: jest.fn(),
+  getWeek: jest.fn(),
+}));
 
 const mockedList = listPacts as jest.MockedFunction<typeof listPacts>;
+const mockedPlanning = planning as jest.Mocked<typeof planning>;
 const realAuthed = useSession.getState().authed;
 let client: QueryClient;
 
@@ -47,6 +55,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useSession.setState({ status: 'signed-in', me: me(), authed: async (call) => call(opaque('access')) });
+  mockedPlanning.getCurrentWeek.mockResolvedValue(week());
 });
 
 afterEach(async () => {
@@ -243,5 +252,71 @@ describe('the pact profile (screen 21)', () => {
     await render(<PactProfileScreen />, { wrapper });
     await waitFor(() => expect(screen.getByTestId('pact-profile')).toBeTruthy());
     expect(screen.getByText(`Starts ${formatDay({ y: 2026, m: 12, d: 7 }, 'en')} · Ends ${formatDay({ y: 2027, m: 1, d: 3 }, 'en')}`)).toBeTruthy();
+  });
+});
+
+describe('the pact profile: this week (wp5-manual-checkin-mobile)', () => {
+  const active = () => pact({ status: 'active', members: twoMembers({ weekly_target: 3 }, { weekly_target: 2 }) });
+
+  it.each([
+    ['da', da],
+    ['en', en],
+  ] as const)('shows both members’ progress and each decided session in words (%s)', async (locale, c) => {
+    await act(async () => {
+      await useLocaleStore.getState().setLocale(locale);
+    });
+    mockedList.mockResolvedValue([active()]);
+    mockedPlanning.getCurrentWeek.mockResolvedValue(
+      week({
+        status: 'locked',
+        plans: [
+          memberPlan({ weekly_target: 3, sessions: [session({ id: 'a1', status: 'verified', verdict_source: 'partner' }), session({ id: 'a2' })] }),
+          memberPlan({
+            user_id: USER_B,
+            weekly_target: 2,
+            sessions: [session({ id: 'b1', user_id: USER_B, status: 'verified', verdict_source: 'auto' })],
+          }),
+        ],
+      }),
+    );
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-week')).toBeTruthy());
+    expect(screen.getByText(c.checkin.progress.replace('{{verified}}', '1').replace('{{target}}', '3'))).toBeTruthy();
+    expect(screen.getByText(c.checkin.progress.replace('{{verified}}', '1').replace('{{target}}', '2'))).toBeTruthy();
+    expect(screen.getByTestId('verdict-a1')).toBeTruthy();
+    expect(screen.getByTestId('verdict-b1')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`· ${c.checkin.state.approved}$`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`· ${c.checkin.state.autoApproved}$`))).toBeTruthy();
+    expect(screen.queryByTestId('verdict-a2')).toBeNull();
+    // Still read-only.
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(allText()).not.toMatch(/checkin\.|undefined|NaN/);
+  });
+
+  it('a failed week read says so with Retry, and the facts stay', async () => {
+    mockedList.mockResolvedValue([active()]);
+    mockedPlanning.getCurrentWeek.mockRejectedValue(new ApiError('http', 'x', 500));
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-week-error')).toBeTruthy());
+    expect(screen.getByText(da.checkin.weekError)).toBeTruthy();
+    expect(screen.getByText(da.pactProfile.status.active)).toBeTruthy();
+    mockedPlanning.getCurrentWeek.mockResolvedValue(week());
+    await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
+    await waitFor(() => expect(screen.getByTestId('pact-profile-week')).toBeTruthy());
+  });
+
+  it('shows a skeleton while the week loads', async () => {
+    mockedList.mockResolvedValue([active()]);
+    mockedPlanning.getCurrentWeek.mockReturnValue(new Promise(() => {}));
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-week-loading')).toBeTruthy());
+  });
+
+  it('a pending pact reads no week', async () => {
+    mockedList.mockResolvedValue([pact({ members: twoMembers() })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile')).toBeTruthy());
+    expect(mockedPlanning.getCurrentWeek).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('pact-profile-week')).toBeNull();
   });
 });

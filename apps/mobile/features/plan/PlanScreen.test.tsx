@@ -4,7 +4,7 @@
 // the partner's hidden plan before the lock (AC-3.1), the reschedule states (AC-3.4), the partner's answer and
 // the check-in entry point. No case reaches a network: every API module is mocked.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ import {
   reschedule,
   session,
   twoMembers,
+  USER_A,
   USER_B,
   week,
 } from '../../lib/testing/fixtures';
@@ -32,7 +33,8 @@ import PlanScreen from './PlanScreen';
 import { TICK_MS } from './useNow';
 import { localToInstant, slotText } from './week';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/pact', () => ({ ...jest.requireActual('../../lib/api/pact'), listPacts: jest.fn() }));
 jest.mock('../../lib/api/planning', () => ({
@@ -44,10 +46,10 @@ jest.mock('../../lib/api/planning', () => ({
   respondReschedule: jest.fn(),
 }));
 jest.mock('./clock', () => ({ nowMs: jest.fn() }));
-// The entry point renders nothing in this slice; the mock makes where it is mounted visible.
+// The check-in panel has its own test (features/checkin/CheckInPanel.test.tsx); the mock makes where it is mounted visible.
 jest.mock('./CheckInEntry', () => {
   const { Text } = jest.requireActual('react-native');
-  return { CheckInEntry: ({ sessionId }: { sessionId: string }) => <Text testID={`checkin-${sessionId}`} /> };
+  return { CheckInEntry: ({ session }: { session: { id: string } }) => <Text testID={`checkin-${session.id}`} /> };
 });
 
 const BASE = 'http://api.synthetic.test';
@@ -582,5 +584,101 @@ describe('Plan week: the partner answers, and the check-in entry point', () => {
     await waitFor(() => expect(screen.getByTestId('plan-locked')).toBeTruthy());
     for (const s of ownSessions()) expect(screen.getByTestId(`checkin-${s.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`checkin-${PARTNER}`)).toBeNull();
+  });
+});
+
+describe('Plan week: verdicts, progress and Verify (wp5-manual-checkin-mobile)', () => {
+  const ENDED = '2027-03-23T08:00:00Z';
+  const done = (id: string, user: string, over: Partial<ReturnType<typeof session>>) =>
+    session({ id, user_id: user, slot_start_at: '2027-03-23T07:00:00Z', started_at: '2027-03-23T07:00:00Z', ended_at: ENDED, check_in_mode: 'manual', ...over });
+  const MY_SUB = 'my-submitted';
+  const MY_OK = 'my-approved';
+  const THEIR_SUB = 'their-submitted';
+  const THEIR_AUTO = 'their-auto';
+  const THEIR_DISPUTED = 'their-disputed';
+  const THEIR_MISSED = 'their-missed';
+
+  function verdictWeek() {
+    return lockedWeek(
+      [done(MY_SUB, USER_A, { status: 'submitted' }), done(MY_OK, USER_A, { status: 'verified', verdict_source: 'partner' })],
+      memberPlan({
+        user_id: USER_B,
+        planned: true,
+        placed: null,
+        weekly_target: 3,
+        sessions: [
+          done(THEIR_SUB, USER_B, { status: 'submitted' }),
+          done(THEIR_AUTO, USER_B, { status: 'verified', verdict_source: 'auto' }),
+          done(THEIR_DISPUTED, USER_B, { status: 'disputed', dispute_reason: 'synthetic reason' }),
+          done(THEIR_MISSED, USER_B, { status: 'missed', missed_reason: 'below_minimum' }),
+        ],
+      }),
+    );
+  }
+
+  beforeEach(() => mockedNow.mockReturnValue(Date.parse('2027-03-23T10:00:00Z')));
+
+  it.each(LOCALES)('every session of a locked week says its verdict (%s)', async (locale, c) => {
+    await setLocale(locale);
+    api.getCurrentWeek.mockResolvedValue(verdictWeek());
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`verdict-${MY_SUB}`)).toBeTruthy());
+    const has = (id: string, text: string) => expect(within(screen.getByTestId(`verdict-${id}`)).getByText(text)).toBeTruthy();
+    has(MY_SUB, c.checkin.state.submitted);
+    has(MY_OK, c.checkin.state.approved);
+    has(THEIR_SUB, c.checkin.state.submitted);
+    has(THEIR_AUTO, c.checkin.state.autoApproved);
+    has(THEIR_DISPUTED, c.checkin.state.disputed);
+    has(THEIR_MISSED, c.checkin.state.missed);
+    expect(screen.getByText(c.checkin.disputeReason.replace('{{reason}}', 'synthetic reason'))).toBeTruthy();
+    expect(screen.getByText(c.checkin.missedReason.below_minimum)).toBeTruthy();
+  });
+
+  it("shows my progress and my partner's against the target, counting only verified sessions", async () => {
+    api.getCurrentWeek.mockResolvedValue(verdictWeek());
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`progress-${USER_A}`)).toBeTruthy());
+    const progress = (verified: number) => da.checkin.progress.replace('{{verified}}', String(verified)).replace('{{target}}', '3');
+    expect(screen.getAllByText(progress(1))).toHaveLength(2);
+    expect(screen.getAllByText(da.checkin.waiting_one.replace('{{count}}', '1'))).toHaveLength(2);
+    expect(screen.getByTestId(`progress-${USER_B}`)).toBeTruthy();
+  });
+
+  it("my partner's submitted session offers Verify, which opens the verify view", async () => {
+    api.getCurrentWeek.mockResolvedValue(verdictWeek());
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-verify-${THEIR_SUB}`)).toBeTruthy());
+    await press(`plan-verify-${THEIR_SUB}`);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/verify/${THEIR_SUB}`);
+    for (const id of [THEIR_AUTO, THEIR_DISPUTED, THEIR_MISSED]) expect(screen.queryByTestId(`plan-verify-${id}`)).toBeNull();
+  });
+
+  // Negative control 1 on Plan week: the owner is never offered a verdict on their own session. Approve and Dispute
+  // live only on the verify view (VerifyScreen.test holds that half); here the only way to them is a Verify key, so
+  // the whole screen must offer exactly my partner's one, never mine (round-2 review, RT6).
+  it("my own submitted session offers no Verify key, and only my partner's submitted session does", async () => {
+    api.getCurrentWeek.mockResolvedValue(verdictWeek());
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-session-${MY_SUB}`)).toBeTruthy());
+    expect(screen.queryByTestId(`plan-verify-${MY_SUB}`)).toBeNull();
+    expect(screen.getAllByTestId(/^plan-verify-/).map((el) => el.props.testID)).toEqual([`plan-verify-${THEIR_SUB}`]);
+    // My own rows of a locked week keep the check-in mount past planned, so the panel can show running and re-proof.
+    expect(screen.getByTestId(`checkin-${MY_SUB}`)).toBeTruthy();
+    expect(screen.queryByTestId(`checkin-${THEIR_SUB}`)).toBeNull();
+  });
+
+  it('once the verdict window has closed, Verify is no longer offered', async () => {
+    api.getCurrentWeek.mockResolvedValue(verdictWeek());
+    mockedNow.mockReturnValue(Date.parse('2027-03-24T08:00:00Z'));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-session-${THEIR_SUB}`)).toBeTruthy());
+    expect(screen.queryByTestId(`plan-verify-${THEIR_SUB}`)).toBeNull();
+  });
+
+  it('a planning week shows no verdict and no progress', async () => {
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan-empty')).toBeTruthy());
+    expect(screen.queryByTestId(/^verdict-/)).toBeNull();
+    expect(screen.queryByTestId(/^progress-/)).toBeNull();
   });
 });

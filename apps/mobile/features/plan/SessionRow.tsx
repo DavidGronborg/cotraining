@@ -3,8 +3,10 @@
 // inline day and time chips (no Modal, no sheet: the camera-live pill stays visible) and Ask to move; a pending
 // request says the original time stands until my partner answers. On my partner's session with a pending request:
 // what they ask and, while it can still be answered and until my answer is accepted, Approve and Decline. A refusal
-// shows its plain words. My own planned session also mounts the check-in entry point of the next slice
-// (CheckInEntry, renders nothing yet).
+// shows its plain words. My own session of a locked week mounts the manual check-in (CheckInEntry: Start, running,
+// End). Past the planning week every row says its verdict (VerdictLine), and my partner's submitted session offers
+// Verify, which opens `/verify/<id>`, only while `canVerify` holds: never on my own session (AC-5.1).
+import { useRouter } from 'expo-router';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
@@ -12,6 +14,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { type PlannedSession, planningErrorKind } from '../../lib/api/planning';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { canVerify } from '../checkin/verdict';
+import { VerdictLine } from '../checkin/VerdictLine';
 import { CheckInEntry } from './CheckInEntry';
 import { useRequestReschedule, useRespondReschedule } from './queries';
 import { refusalKey } from './refusal';
@@ -102,6 +106,7 @@ export function SessionRow(props: Props): ReactElement {
   const [moving, setMoving] = useState(false);
   const [sent, setSent] = useState<'requested' | 'answered' | null>(null);
   const answer = useRespondReschedule(pactId);
+  const router = useRouter();
   const mine = myId !== undefined && session.user_id === myId;
   const r = session.reschedule;
   const at = (iso: string) => slotText(iso, tz, i18n.language);
@@ -125,6 +130,7 @@ export function SessionRow(props: Props): ReactElement {
     <View style={[ui.block, styles.row]} testID={`plan-session-${session.id}`}>
       <Text style={ui.body}>{at(session.slot_start_at)}</Text>
       <Text style={ui.label}>{session.label}</Text>
+      {weekStatus !== 'planning' && <VerdictLine session={session} />}
       {state !== null && <Text style={ui.label}>{state}</Text>}
       {sent !== null && (
         <Text style={ui.label} accessibilityLiveRegion="polite" testID={`plan-sent-${session.id}`}>
@@ -169,7 +175,17 @@ export function SessionRow(props: Props): ReactElement {
         </View>
       )}
       {answer.isError && <ErrorText>{t(refusalKey(planningErrorKind(answer.error)))}</ErrorText>}
-      {mine && weekStatus === 'locked' && session.status === 'planned' && <CheckInEntry sessionId={session.id} />}
+      {!mine && canVerify(session, myId, now) && (
+        <ActionButton
+          label={t('verify.open')}
+          onPress={() => router.push(`/verify/${encodeURIComponent(session.id)}`)}
+          secondary
+          testID={`plan-verify-${session.id}`}
+        />
+      )}
+      {mine && weekStatus === 'locked' && (
+        <CheckInEntry session={session} pactId={pactId} tz={tz} weekStatus={weekStatus} myId={myId} now={now} />
+      )}
     </View>
   );
 }

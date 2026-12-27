@@ -1,6 +1,6 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
-// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7). Also: an invite link opens its preview signed in, and after sign-in
+// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile). Also: an invite link opens its preview signed in, and after sign-in
 // when it arrived signed out; sign-out forgets the pacts cache and a held code.
 import { userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -15,16 +15,19 @@ import PactTermsRoute from '../../app/pact/terms';
 import PlanRoute from '../../app/plan';
 import ProfileRoute from '../../app/profile';
 import SettingsRoute from '../../app/settings';
+import VerifyRoute from '../../app/verify/[session]';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
 import WelcomeRoute from '../../app/welcome/index';
+import * as checkin from '../../lib/api/checkin';
+import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
 import * as planning from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { usePendingInvite } from '../../lib/pact/pending-invite';
 import { queryClient } from '../../lib/query-client';
-import { invitePreview, me, opaque, pact, twoMembers, week } from '../../lib/testing/fixtures';
+import { invitePreview, me, opaque, pact, session, twoMembers, USER_B, week } from '../../lib/testing/fixtures';
 import { PACTS_KEY } from './queries';
 
 jest.setTimeout(60_000);
@@ -64,7 +67,18 @@ jest.mock('../../lib/api/planning', () => ({
   respondReschedule: jest.fn(),
 }));
 
+// The verify view (wp5-manual-checkin-mobile) reads the check-in api: mocked, so no case reaches a network.
+jest.mock('../../lib/api/checkin', () => ({
+  ...jest.requireActual('../../lib/api/checkin'),
+  getSession: jest.fn(),
+  startSession: jest.fn(),
+  endSession: jest.fn(),
+  approveSession: jest.fn(),
+  disputeSession: jest.fn(),
+}));
+
 const mocked = api as jest.Mocked<typeof api>;
+const mockedCheckin = checkin as jest.Mocked<typeof checkin>;
 const mockedPlanning = planning as jest.Mocked<typeof planning>;
 
 const routes = {
@@ -77,6 +91,7 @@ const routes = {
   'pact/index': PactIndexRoute,
   'pact/terms': PactTermsRoute,
   plan: PlanRoute,
+  'verify/[session]': VerifyRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
   'welcome/dev': DevRoute,
@@ -114,6 +129,9 @@ beforeEach(() => {
   mocked.listPacts.mockResolvedValue([]);
   mocked.previewInvite.mockResolvedValue(invitePreview());
   mockedPlanning.getCurrentWeek.mockResolvedValue(week());
+  // Today reads the week before for a pending verdict: outside the pact here.
+  mockedPlanning.getWeek.mockRejectedValue(new ApiError('not-found', 'outside the pact', 404));
+  mockedCheckin.getSession.mockResolvedValue(session({ id: 'synthetic-1', user_id: USER_B, status: 'submitted' }));
 });
 
 afterEach(() => {
@@ -179,6 +197,15 @@ describe('signed in with no pact (AC-8.5)', () => {
     expect(mockedPlanning.getCurrentWeek).not.toHaveBeenCalled();
   });
 
+  it('/verify/<id> does not exist: it lands on the invite path, never the verify view (wp5-manual-checkin-mobile)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/verify/synthetic-1' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/verify/synthetic-1');
+    expect(screen.queryByText(da.verify.title)).toBeNull();
+    expect(mockedCheckin.getSession).not.toHaveBeenCalled();
+  });
+
   it('/pact does not exist while the pacts list is still loading', async () => {
     signIn();
     mocked.listPacts.mockReturnValue(new Promise(() => {}));
@@ -221,6 +248,18 @@ describe('signed in with a pact', () => {
     await waitFor(() => expect(screen.getByTestId('plan')).toBeTruthy());
     expect(r.getPathname()).toBe('/plan');
     expect(screen.getByText(da.plan.title)).toBeTruthy();
+  });
+
+  it('/verify/<id> renders the verify view with a pact (wp5-manual-checkin-mobile)', async () => {
+    signIn();
+    const p = pact({ status: 'active', members: twoMembers() });
+    mocked.listPacts.mockResolvedValue([p]);
+    queryClient.setQueryData(PACTS_KEY, [p]);
+    const r = await renderRouter(routes, { initialUrl: '/verify/synthetic-1' });
+    await waitFor(() => expect(screen.getByTestId('verify')).toBeTruthy());
+    expect(r.getPathname()).toBe('/verify/synthetic-1');
+    expect(mockedCheckin.getSession).toHaveBeenCalledWith('http://api.synthetic.test', opaque('access'), 'synthetic-1');
+    expect(screen.getByTestId('verify-approve')).toBeTruthy();
   });
 
   it("Today's Plan your week key opens Plan week (W7)", async () => {

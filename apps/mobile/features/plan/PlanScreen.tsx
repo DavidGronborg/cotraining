@@ -7,7 +7,9 @@
 // saved as the whole week (a slot that stays put keeps its label and tags); my partner's plan only as "has
 // planned" or "hasn't planned yet", never its days (W6 decision 5). Any other week (`locked`, or a settled
 // `succeeded` or `failed`, all locked as the server reads them): both plans, read-only, each session with its
-// reschedule state (SessionRow), and plain words for a partner placed short of the target (W6 decision 8).
+// reschedule state (SessionRow), and plain words for a partner placed short of the target (W6 decision 8). Since
+// wp5-manual-checkin-mobile a locked week also shows each member's progress against the target (WeekProgress), each
+// session's verdict, my check-in (Start, running, End) and Verify on my partner's submitted session (SessionRow).
 //
 // States per UX-SPEC 5: a skeleton while loading; my profile unread says so with Retry; offline (a network error)
 // and an error with nothing cached each say so with Retry; a pact that is not active says when it can be planned;
@@ -24,6 +26,7 @@ import { type MemberPlan, planningErrorKind, type Slot, type Week } from '../../
 import { useSession } from '../../lib/auth/session';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { WeekProgress } from '../checkin/WeekProgress';
 import { sides, useCurrentPact } from '../pact/queries';
 import { RESCHEDULES_PER_USER_PER_WEEK } from '../pact/rules';
 import { Skeleton } from '../pact/Skeleton';
@@ -170,6 +173,7 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
     <View style={ui.block} testID="plan-locked">
       <Text style={ui.label}>{t('plan.lockedNote')}</Text>
       <Text style={ui.body}>{t('plan.yours')}</Text>
+      {mine !== undefined && <WeekProgress plan={mine} />}
       {own.length === 0 ? <Text style={ui.label}>{t('plan.noSessions')}</Text> : own.map(row)}
       {used >= RESCHEDULES_PER_USER_PER_WEEK && (
         <Text style={ui.label} testID="plan-quota-used">
@@ -179,6 +183,7 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
       {theirs !== undefined && (
         <View style={ui.block} testID="plan-partner">
           <Text style={ui.body}>{t('plan.partners', { name: partnerName })}</Text>
+          <WeekProgress plan={theirs} />
           {theirs.sessions.length === 0 ? <Text style={ui.label}>{t('plan.noSessions')}</Text> : theirs.sessions.map(row)}
           {typeof theirTarget === 'number' && theirPlaced < theirTarget && (
             <Text style={ui.label} testID="plan-partner-shortfall">
