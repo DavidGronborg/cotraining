@@ -62,7 +62,7 @@ class SessionView:
 
     ``check_in_mode`` is ``manual`` once the owner started it by hand, ``verdict_source``
     ``partner`` or ``auto`` once verified; ``dispute_reason`` is the partner's text, shown to
-    both members."""
+    both members. ``rescue_of`` is the missed session a rescue row rescues (W7c), else ``None``."""
 
     id: UUID
     pact_id: UUID
@@ -85,6 +85,7 @@ class SessionView:
     missed_reason: str | None
     dispute_reason: str | None
     reproof_count: int
+    rescue_of: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +107,10 @@ class MemberPlanView:
 @dataclass(frozen=True, slots=True)
 class WeekView:
     """A pact week: ``week_id`` is ``None`` while nobody has planned it yet; ``closed_at`` and
-    ``streak`` (the pact's streak once this week closed) are ``None`` until it closes (W7)."""
+    ``streak`` (the pact's streak once this week closed) are ``None`` until it closes (W7).
+
+    ``rescues`` are the week's rescue sessions (W7c), visible to both members: a rescue exists
+    only on a locked week, and its missed member finds it here to approve or dispute it."""
 
     pact_id: UUID
     week_id: UUID | None
@@ -117,3 +121,4 @@ class WeekView:
     plans: Sequence[MemberPlanView]
     closed_at: datetime | None
     streak: int | None
+    rescues: Sequence[SessionView] = ()

@@ -55,6 +55,12 @@ async def _verified(world: CheckInWorld, pair: Pair, owner: uuid.UUID, week: dat
         await world.checkin.approve(partner, done.id)
 
 
+def _rescue_windows_end(world: CheckInWorld, pair: Pair, week: date = FIRST) -> None:
+    """The clock at the week's end plus ``rescue_window_hours``: a session missed at the week end
+    keeps its week open until its rescue window has ended (AC-5.6, W7c)."""
+    world.at(world.week_end(pair, week) + timedelta(hours=world.settings.rescue_window_hours))
+
+
 async def _verify_week(world: CheckInWorld, pair: Pair, week: date = FIRST) -> None:
     """Both members' sessions of ``week`` verified, in start order."""
     sessions = sorted(
@@ -151,6 +157,7 @@ async def test_auto_approve_is_idempotent(world: CheckInWorld, ready: Pair) -> N
 async def test_close_weeks_is_idempotent(world: CheckInWorld, ready: Pair) -> None:
     world.at(world.week_end(ready))
     assert await world.checkin_tick.mark_missed() == 5
+    _rescue_windows_end(world, ready)
     week = world.week_record(ready)
     events = len(world.events)
 
@@ -288,6 +295,7 @@ async def test_one_member_short_fails_the_week_with_one_forfeit_entry(
     await world.checkin.approve(ready.a, done.id)  # B: 1 of 2, the second never started
     world.at(world.week_end(ready))
     assert await world.checkin_tick.mark_missed() == 1
+    _rescue_windows_end(world, ready)
 
     assert await world.checkin_tick.close_weeks() == 1
     week = world.week_record(ready)
@@ -313,6 +321,7 @@ async def test_the_stored_streak_replays_from_the_outcomes(world: CheckInWorld, 
     await locked_week(world, pair)
     world.at(world.week_end(pair))
     await world.checkin_tick.mark_missed()
+    _rescue_windows_end(world, pair)
     assert await world.checkin_tick.close_weeks() == 1
     world.at(world.lock_instant(pair, SECOND))
     await world.tick.auto_plan_due()
@@ -356,6 +365,7 @@ async def test_the_streak_grows_from_the_previous_week_and_resets_on_a_failure(
     assert await world.tick.lock_due() == 1
     world.at(world.week_end(pair, third))
     await world.checkin_tick.mark_missed()
+    _rescue_windows_end(world, pair, third)
     assert await world.checkin_tick.close_weeks() == 1
     closed = world.week_record(pair, third)
     assert (closed.status, closed.streak_after) == ("failed", 0)

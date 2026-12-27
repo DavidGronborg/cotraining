@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -21,7 +22,7 @@ from cotraining.app.ports import (
     UserRecord,
     WeekPlanRecord,
 )
-from tests.db.support import INSUFFICIENT_PRIVILEGE, TestDb, sqlstate
+from tests.db.support import INSUFFICIENT_PRIVILEGE, TestDb, delete_rescue_rows, sqlstate
 
 AT = datetime(2026, 12, 22, 9, 30, tzinfo=UTC)
 MONDAY = date(2026, 12, 28)
@@ -242,3 +243,36 @@ async def test_a_reschedule_moves_a_session_when_answered(api: AsyncEngine) -> N
     assert moved.slot_start_at == request.new_start_at
     assert moved.rescheduled_from == session.slot_start_at
     assert moved.scheduled_day == request.new_start_at.date()
+
+
+async def test_a_rescue_row_round_trips_and_planning_never_sees_it(
+    api: AsyncEngine, jobs: AsyncEngine
+) -> None:
+    # Revision 0007 (W7c): sessions() skips a rescue row, rescue_sessions() and open_sessions()
+    # return it, and it may share the rescuer's day with their planned session.
+    pact_id, (a, b) = await _pact(api)
+    week = _week(pact_id)
+    missed = replace(
+        _session(week.id, a, 0), status="missed", missed_at=AT, missed_reason="day_ended"
+    )
+    planned = _session(week.id, b, 1)
+    rescue = replace(_session(week.id, b, 1), label="", tags=(), status="due", rescue_of=missed.id)
+    async with SqlUnitOfWork(api) as uow:
+        await uow.planning.ensure_week(week)
+        await uow.planning.set_week_status(week.id, "locked", AT)
+        for row in (missed, planned, rescue):
+            await uow.planning.insert_session(row)
+        await uow.commit()
+    try:
+        for engine in (api, jobs):
+            async with SqlUnitOfWork(engine) as uow:
+                store = uow.planning
+                assert [s.id for s in await store.sessions(week.id)] == [missed.id, planned.id]
+                assert await store.rescue_sessions(week.id) == [rescue]
+                assert await store.session(rescue.id) == rescue
+                original = await store.session(missed.id)
+                assert original is not None and original.rescue_of is None
+                found = [s for s in await store.open_sessions(["due"]) if s.id == rescue.id]
+                assert [s.rescue_of for s in found] == [missed.id]
+    finally:
+        await delete_rescue_rows(api)

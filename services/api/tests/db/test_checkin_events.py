@@ -231,9 +231,12 @@ async def test_tick_steps_as_ct_jobs_are_idempotent(rig: CheckInRig) -> None:
     )
 
     # Week close: A verified 1 of 3, B 0 of 2: failed, streak 0, two forfeit entries (AC-5.8).
+    # The misses at the week end keep it open until their rescue window ends (AC-5.6, W7c).
     view = await rig.planning.week(a, pact_id, pact.starts_on)
     assert view.week_id is not None
     week_id = view.week_id
+    assert await rig.checkin_tick.close_weeks() == 0
+    rig.clock.at = week_end + timedelta(hours=DEFAULTS.rescue_window_hours)
     await twice(
         rig.checkin_tick.close_weeks,
         lambda: rig.checkin_tick.close_week(week_id),
@@ -244,3 +247,110 @@ async def test_tick_steps_as_ct_jobs_are_idempotent(rig: CheckInRig) -> None:
     assert counts["forfeit_entries"] == 2
     closed = await rig.planning.week(a, pact_id, pact.starts_on)
     assert (closed.status, closed.streak) == ("failed", 0)
+
+
+async def test_the_rescue_as_ct_api_and_ct_jobs_writes_one_event_each(rig: CheckInRig) -> None:
+    # W7c (AC-5.6): the claim and the rescued verification run as ct_api, the auto-approval of a
+    # rescue row and the waiting, then closing, week close as ct_jobs; one event each.
+    a, b, pact_id, mine, theirs = await _locked_pair(rig)
+    pact = await rig.pacts.get(a, pact_id)
+    assert pact.starts_on is not None
+    tz = ZoneInfo(pact.timezone)
+
+    async def one(command: Callable[[], Awaitable[object]], kind: str) -> None:
+        before, _ = await rig.snapshot()
+        await command()
+        after, _ = await rig.snapshot()
+        assert after["domain_events"] == before["domain_events"] + 1
+        assert await rig.last_event_type() == kind
+
+    # A's Monday session is missed at its day end; B is offered the rescue and claims it.
+    monday = mine[0]
+    rig.clock.at = day_close_at(monday.scheduled_day, tz)
+    outbox = (await rig.snapshot())[0]["notification_outbox"]
+    assert await rig.checkin_tick.mark_missed() == 1
+    assert (await rig.snapshot())[0]["notification_outbox"] == outbox + 1  # the offer
+    rig.clock.at += timedelta(hours=1)
+    claimed: list[SessionView] = []
+
+    async def claim() -> None:
+        claimed.append(await rig.checkin.rescue(b, monday.id))
+
+    await one(claim, "rescue_claimed")
+    rescue = claimed[0]
+    assert (rescue.user_id, rescue.rescue_of, rescue.status) == (b, monday.id, "due")
+    before = await rig.snapshot()
+    with pytest.raises(PlanningConflict, match="already_rescued"):
+        await rig.checkin.rescue(b, monday.id)
+    with pytest.raises(PlanningConflict, match="owner_cannot_rescue"):
+        await rig.checkin.rescue(a, monday.id)
+    assert await rig.snapshot() == before
+
+    # The rescue row runs the landed path: B starts and ends it, A approves it (ct_api).
+    await rig.checkin.start(b, rescue.id)
+    rig.clock.at += MINIMUM
+    await rig.checkin.end(b, rescue.id)
+    await one(lambda: rig.checkin.approve(a, rescue.id), "session_verified")
+    assert (await rig.planning.session(a, monday.id)).status == "rescued"
+
+    # B's Tuesday session is missed; no offer (the week's rescue is used), no rescue window.
+    tuesday = theirs[0]
+    rig.clock.at = day_close_at(tuesday.scheduled_day, tz)
+    outbox = (await rig.snapshot())[0]["notification_outbox"]
+    assert await rig.checkin_tick.mark_missed() == 1
+    assert (await rig.snapshot())[0]["notification_outbox"] == outbox
+
+    # The rest is verified, so the week closes at its end as ct_jobs: A 2 + 1 rescued of 3,
+    # B 1 of 2: failed, one forfeit entry, for B.
+    for session, owner, partner in ((mine[1], a, b), (mine[2], a, b), (theirs[1], b, a)):
+        rig.clock.at = session.slot_start_at
+        await rig.checkin.start(owner, session.id)
+        rig.clock.at = session.slot_start_at + MINIMUM
+        await rig.checkin.end(owner, session.id)
+        await rig.checkin.approve(partner, session.id)
+    rig.clock.at = week_bounds(pact.starts_on, tz)[1]
+    await one(rig.checkin_tick.close_weeks, "week_closed")
+    counts, _ = await rig.snapshot()
+    assert counts["forfeit_entries"] == 1
+    closed = await rig.planning.week(a, pact_id, pact.starts_on)
+    assert (closed.status, closed.streak) == ("failed", 0)
+
+
+async def test_an_auto_approved_rescue_as_ct_jobs_and_a_waiting_week_close(
+    rig: CheckInRig,
+) -> None:
+    a, b, pact_id, mine, theirs = await _locked_pair(rig)
+    pact = await rig.pacts.get(a, pact_id)
+    assert pact.starts_on is not None
+    tz = ZoneInfo(pact.timezone)
+    week_end = week_bounds(pact.starts_on, tz)[1]
+    # Everything verified but A's Friday session, which is missed at its day end.
+    friday = mine[2]
+    for session, owner, partner in ((mine[0], a, b), (mine[1], a, b), *((s, b, a) for s in theirs)):
+        rig.clock.at = session.slot_start_at
+        await rig.checkin.start(owner, session.id)
+        rig.clock.at = session.slot_start_at + MINIMUM
+        await rig.checkin.end(owner, session.id)
+        await rig.checkin.approve(partner, session.id)
+    rig.clock.at = day_close_at(friday.scheduled_day, tz)
+    assert await rig.checkin_tick.mark_missed() == 1
+    missed_at = rig.clock.at
+
+    # B claims on Sunday, 23 hours after the miss, and never hears back: auto-approved (ct_jobs).
+    rig.clock.at = missed_at + timedelta(hours=DEFAULTS.rescue_window_hours - 1)
+    rescue = await rig.checkin.rescue(b, friday.id)
+    await rig.checkin.start(b, rescue.id)
+    rig.clock.at += MINIMUM
+    await rig.checkin.end(b, rescue.id)
+    # The week's end comes: the rescue row is not terminal yet, so the close waits.
+    rig.clock.at = week_end
+    before = await rig.snapshot()
+    assert await rig.checkin_tick.close_weeks() == 0
+    assert await rig.snapshot() == before
+    rig.clock.at += timedelta(hours=DEFAULTS.verify_timeout_hours)
+    assert await rig.checkin_tick.auto_approve() == 1
+    assert await rig.last_event_type() == "session_verified"
+    assert (await rig.planning.session(a, friday.id)).status == "rescued"
+    assert await rig.checkin_tick.close_weeks() == 1
+    closed = await rig.planning.week(a, pact_id, pact.starts_on)
+    assert (closed.status, closed.streak) == ("succeeded", 1)

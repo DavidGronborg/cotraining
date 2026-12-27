@@ -8,6 +8,12 @@ locked week is started and ended by hand and submitted with no photo (``check_in
 on ``require_session_member``, which answers 404 with one body before the request body is read
 (AC-X7). A refused command answers 409 with its stable code as ``detail``; each answer is the
 session as ``GET /v1/sessions/{session_id}`` shows it.
+
+``POST /v1/sessions/{session_id}/rescue`` (W7c, wp5-rescue-api, AC-5.6) is the partner's claim of
+the rescue of their partner's missed session, within ``rescue_window_hours`` of the miss and at
+most ``rescues_per_week`` times per pact per week. The answer is the new rescue session, ``due``
+at once and owned by the caller, whose ``rescue_of`` is the missed session's id; it is then
+started, ended, approved and disputed through the routes above.
 """
 
 from __future__ import annotations
@@ -120,3 +126,20 @@ async def dispute_session(
     """The partner disputes the submitted session with a reason: ``disputed`` (one re-proof
     left) or, the second time, ``missed``. Never the owner (AC-5.1)."""
     return await _answer(container.checkin.dispute(user_id, session_id, body.reason))
+
+
+@router.post(
+    "/sessions/{session_id}/rescue",
+    response_model=SessionResponse,
+    operation_id="rescueSession",
+    dependencies=[Depends(require_session_member)],
+    responses=_COMMAND_RESPONSES,
+)
+async def rescue_session(
+    session_id: UUID, user_id: CurrentUser, container: ContainerDep
+) -> SessionResponse:
+    """The partner claims the rescue of the missed session: the answer is the new rescue session,
+    ``due`` now and the caller's. Never the owner (``owner_cannot_rescue``); refused
+    ``no_rescue_available`` once the week's rescues are used and ``window_closed`` after
+    ``rescue_window_hours`` (AC-5.6)."""
+    return await _answer(container.checkin.rescue(user_id, session_id))

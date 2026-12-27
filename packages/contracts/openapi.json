@@ -1098,6 +1098,18 @@
             ],
             "title": "Rescheduled From"
           },
+          "rescue_of": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rescue Of"
+          },
           "scheduled_day": {
             "format": "date",
             "title": "Scheduled Day",
@@ -1338,6 +1350,13 @@
               "$ref": "#/components/schemas/MemberPlanResponse"
             },
             "title": "Plans",
+            "type": "array"
+          },
+          "rescues": {
+            "items": {
+              "$ref": "#/components/schemas/SessionResponse"
+            },
+            "title": "Rescues",
             "type": "array"
           },
           "status": {
@@ -3194,6 +3213,67 @@
         "summary": "Respond Reschedule",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/rescue": {
+      "post": {
+        "description": "The partner claims the rescue of the missed session: the answer is the new rescue session,\n``due`` now and the caller's. Never the owner (``owner_cannot_rescue``); refused\n``no_rescue_available`` once the week's rescues are used and ``window_closed`` after\n``rescue_window_hours`` (AC-5.6).",
+        "operationId": "rescueSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session for this caller"
+          },
+          "409": {
+            "description": "the session state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Rescue Session",
+        "tags": [
+          "checkin"
         ]
       }
     },

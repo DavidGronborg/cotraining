@@ -124,6 +124,9 @@ class SessionResponse(BaseModel):
     missed_reason: str | None
     dispute_reason: str | None
     reproof_count: int
+    # The rescue (W7c): the missed session this rescue session rescues; absent or null for a
+    # planned session. Optional, so a client built before W7c reads a session unchanged.
+    rescue_of: UUID | None = None
 
 
 class MemberPlanResponse(BaseModel):
@@ -148,6 +151,11 @@ class WeekResponse(BaseModel):
     plans: list[MemberPlanResponse]
     closed_at: datetime | None
     streak: int | None
+    # The week's rescue sessions (W7c), visible to both members once the week is locked: the
+    # missed member approves or disputes a rescue by its id. Optional, so a client built before
+    # W7c reads a week unchanged. No schema default on purpose (default_factory, not = []): a
+    # literal default makes the generated client type it always present (decision 14).
+    rescues: list[SessionResponse] = Field(default_factory=list)
 
 
 def _reschedule(view: RescheduleView | None) -> RescheduleResponse | None:
@@ -187,6 +195,7 @@ def session_response(view: SessionView) -> SessionResponse:
         missed_reason=view.missed_reason,
         dispute_reason=view.dispute_reason,
         reproof_count=view.reproof_count,
+        rescue_of=view.rescue_of,
     )
 
 
@@ -213,6 +222,7 @@ def week_response(view: WeekView) -> WeekResponse:
         plans=[_plan(p) for p in view.plans],
         closed_at=view.closed_at,
         streak=view.streak,
+        rescues=[session_response(r) for r in view.rescues],
     )
 
 

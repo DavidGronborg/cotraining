@@ -94,7 +94,7 @@ async def test_upgrade_creates_the_planning_tables_owned_by_ct_owner(fresh_db: T
             f"SELECT tableowner FROM pg_tables WHERE tablename = '{table}'",  # noqa: S608 - constant names
         )
         assert owner == OWNER, table
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0006"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
 
 
 async def test_a_week_starts_on_a_monday_and_is_unique_per_pact(fresh_db: TestDb) -> None:
@@ -218,4 +218,4 @@ async def test_downgrade_to_0004_drops_the_planning_tables_and_the_jobs_grants(
     assert await _scalar(fresh_db, "SELECT count(*) FROM pacts") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0006"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"

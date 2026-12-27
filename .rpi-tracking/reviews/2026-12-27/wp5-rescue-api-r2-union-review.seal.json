@@ -1,0 +1,352 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp5-rescue-api-r2",
+  "run": "wf-wave-wp5-rescue-api-r2",
+  "label": "union-review:wp5-rescue-api-r2",
+  "sealedAt": "2026-12-27T13:54:08.536Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-27/wf-wave-wp5-rescue-api-r2-union-review.md",
+    "sha256": "49b6e096c519dcb9b55eecf522005fff70c3bb032c8ea0995818bffc2cb26c09"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "9a0a9e628ef7e3985e5ba0020590f09f2a75dbd3"
+  },
+  "head": "9a0a9e628ef7e3985e5ba0020590f09f2a75dbd3",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "1559d1caaf446424989f0886bfb4a006e9b59c6aa7a9a205f51d659c1a9fe0a1",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "bf3cd81e58f37fe91445aa653aaf803eb52276d920cb97ad8e1e88bb71194ebc",
+      "delta": "49b894644b51b3115f1737bce57ee2c5f4307f86ff70a0b8db34b9adab712ffe"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "5ef1c82b1a19f67f3e56ea8632db49a35f9d22fdaf34befeb4cba43813f45229",
+      "delta": "d257520f0857c79a7a5b53b9ec85b3f41f3ed378e395573fe5736739839f196b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0007_rescue.py",
+      "sha256": "159add6ffb3a28997f140684e1aa29dc5bb641d8ca3df9140f101601315f0e91",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "d2b2435cceebda5daf9bf9558832cc79646c579c6255646a8e88f39f5aeecd05",
+      "delta": "e244d504597096e702fb503fa3a7cdedb8ff34939157cff038c614e1c8839cff"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/planning.py",
+      "sha256": "0aca9473c94ef8c7382f506acc7bc2372dabe0a791958205800bda0ff80707d8",
+      "delta": "1f281c58fdf4e018a2e5fccfbc525c906680b0b8107d045f5cbd6ef30558c6c9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/commands.py",
+      "sha256": "18076c232ac69977d4e34c8a544087214f9fd5e60a658059146341553d4dd5ec",
+      "delta": "a786e045a12cbd4d4c2ab792e9de7f50699527201c2ee6934f0871134bb52b55"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/model.py",
+      "sha256": "5b5148434ca69c24b7ca06bd585ca6a7859379dcdcf0be47f92d09a6bfcabfbe",
+      "delta": "2c178ef4bd248e16d01f7d4b13ed3868bbdaf9b4c7320202530fb5175de51b1a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/checkin/rescue.py",
+      "sha256": "87066fc4501946788445ca8bf6856587b5272bc731946c8d620c39bafa5fba14",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/tick.py",
+      "sha256": "992a8eaf1a15e23b08a310a051dedafca6f321d900c056f5e5ae3b037f4b25be",
+      "delta": "5e34e1360235cccef849c1d05e4f0a0d00241381f5de9596f4da5d9a52d2ed92"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/planning/commands.py",
+      "sha256": "e2d15914b4d7c32d89c6a85ce3c9bae57223c69d17fd2b1e73198f5ecac2e97c",
+      "delta": "c169287038d6ded06f911f4a140721b18dd5a71d033c010d9e3b69f6df0b9938"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/planning/model.py",
+      "sha256": "daed6d8136c5af32b3ccc68e79cb885e9e9436c8e2328c68c254751bf48d9e66",
+      "delta": "292fed102f099e32d638ef7ec8d2d0962f45dce0413ae837a67127fe52c4179c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "37325e32ff69d926e04a64172a6ed9f535ef346041e704c7a2170533cabf0ed3",
+      "delta": "a6be7f6b21e59dc8cc871881f8eb7ffce34b2a1ca4cc2511726d6b49d42dbb19"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/domain/checkin.py",
+      "sha256": "43381549dbfcb9a62294c6a3bf07671cb1a7792e996f62f84eca0cd53eb1fc82",
+      "delta": "f57a2429050db5187c6db6d6809f7937d13922432805f01006fd7d98b90dccdd"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/rescue.py",
+      "sha256": "12c64955efe439e527c61bdbdb63af3fd819450a619cd50646bf85903967cd1f",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/checkin.py",
+      "sha256": "46ac0a9056954f5a5fe1b19f9986e573a0f830b6bb19f0d6daaefd40b547f3ed",
+      "delta": "2d9cbeaf0d51e77c866526709d26c595377af065e57939ee7d8b124f521894b4"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/planning.py",
+      "sha256": "ab48cee29a0f3bbf7835ff3638ffb151af556516af48e1f7767aa391b11a0952",
+      "delta": "f508294bad4976797306d25d6689f663060e4edf6b02c89325768c1cd137ad7c"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/rescue_support.py",
+      "sha256": "bbca741d939164bd42b62169c6fa03e47bc9d135b250bd6f0e3ab160cfc0547c",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_checkin_commands.py",
+      "sha256": "daf23aaa44d57c7b90263ff8c6f86fd7d5a0a255c6fd35abd898fbca99ff9bbb",
+      "delta": "d0d2045bf272f58ca58173232b1bd717df424feb9d939a2495bacbd813f45fd3"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_checkin_tick.py",
+      "sha256": "78b42cc192d2fb4b08ae2d25d345e08e71faaf15438f9465a9cc8f988307d169",
+      "delta": "7316959ddeacdd7b339bbd4feeafd4f558d340cd71e344099a801a9ffbfcba47"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_rescue_commands.py",
+      "sha256": "4731c05e29ae60da40da6b1e292d162712de4e20dbc15c5953ffe744ee330bec",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_rescue_properties.py",
+      "sha256": "5d0e5c1f1165b9c60cfdcf87dde3590a75aafb536616823155866025b8df5e98",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_rescue_tick.py",
+      "sha256": "2851aa817ee2555cf361c9a7a8b203b83a45c257bf91d2e850218cbe4de246ae",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "a658ecd602c46779df28c26dbe5a26a7b2f18079b12ef6aa79a883c27f914c0d",
+      "delta": "f0d55d72490b275c6e4d7f88a3a207d81d54395b0ccc986ed3d55e50aba2cbd7"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_events.py",
+      "sha256": "5e92ba081e0f07e6aea9609a75989f226b65d3508df5a15a68bd2ec397e78f5b",
+      "delta": "cfc2fdab5f3f93b893396c56284c9987780553b117041e7e4b515f53b42974d3"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_migration.py",
+      "sha256": "e28162fa02fcd5bb71f5aa968a452fa32175daee42fdbe4e82d54da33189980a",
+      "delta": "ffce136ed161c8e2bc271323e371ea2f1ee28e959676656e09bf9b6773983601"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "1cf2d434f19c478297a0dd55db0698e01e1095d50ea094300677d305496424f1",
+      "delta": "eb0ef4ab363c9dfc0d0e7256f23d3846ddede6a3db4ff79741ce1cf9ec94c589"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "d9d3137b86e2423d137177ca08d554d437eb27840b07c31459dad1d3fb6b2463",
+      "delta": "eb0ef4ab363c9dfc0d0e7256f23d3846ddede6a3db4ff79741ce1cf9ec94c589"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "1ba908692f8ca96e2d39a44b063d338c674b4065cd9f10cd39faa13da85d730f",
+      "delta": "81a0a0b29084feb1fac9cb0b93d987a0becea43d7ed7baa9ed3cbe10b056ddf9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_outbox_migration.py",
+      "sha256": "b25b2cd4aab14640ae19462eaf4628511f8f37fe2de4b44278ec461febd3f760",
+      "delta": "ffce136ed161c8e2bc271323e371ea2f1ee28e959676656e09bf9b6773983601"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "678a29442e1a4c3fd611acd50f0a1c06a47423c46043c056a956e3de0efec592",
+      "delta": "eb0ef4ab363c9dfc0d0e7256f23d3846ddede6a3db4ff79741ce1cf9ec94c589"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_migration.py",
+      "sha256": "2f66c36db3d93048e45b211d297d46d3177fc818e98b6e3b8f931295829b77bf",
+      "delta": "ffce136ed161c8e2bc271323e371ea2f1ee28e959676656e09bf9b6773983601"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_store.py",
+      "sha256": "65b98238f46cc60bdcf386bc1d4f0c4ba31fce78a9a4c207de3a24672664bcbd",
+      "delta": "777812c739235b0a1930a6a9548b032fad67608ad868763143750322a39a917b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_rescue_migration.py",
+      "sha256": "7d3bcf020473a9bcdbc94f83becb8c28ed5abc0e087b634dc7818dec0c12192b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/domain/test_checkin.py",
+      "sha256": "e232a505b45e805733effb96ba190469682e725f0a07e73118fdb61cfadf0141",
+      "delta": "78b32e7220159ffecaaf4e56f0691e2dc0e957a980a04a50d7b84db08dd25efa"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_rescue.py",
+      "sha256": "4ce2ee4303368c08b3e9a2bb3bd8bef58d91e7e3edeb9a870ceca74bcbe39fa2",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "4f6bd1109b9d603127f748aeaa859acf9fbf92218850974b634bdb285213831a",
+      "delta": "f77299ae8a0850f45b2c49c328b937d5ea4df996eb58ca8263fc1ba54790c12a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_rescue_routes.py",
+      "sha256": "c8e38207e54ada4c1172c06ab67405b5f107c12f8cfcf2c5cc5b7f9792ec4ad5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_session_membership.py",
+      "sha256": "c55007e5393592383a8e5142f44caff1d3cac4ff674c257438ac58075ecf16c8",
+      "delta": "510aea93dc7e097d72d79533b401226550905640c0eb3585a105fa744d47f9a3"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_openapi.py",
+      "sha256": "aefb9f03226d4179ef40f552b2eb08c9665aee583d4c553d6b4b572065ec23e0",
+      "delta": "6e4cb76d548b7ed36bf63f2ff275fd58b929b7b579dc53cf78c218df8ed96c61"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp5-rescue-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp5-rescue-api-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp5-rescue-api-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp5-rescue-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp5-rescue-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp5-rescue-api-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp5-rescue-api-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp5-rescue-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp5-rescue-api-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp5-rescue-api-r2-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp5-rescue-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp5-rescue-api-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

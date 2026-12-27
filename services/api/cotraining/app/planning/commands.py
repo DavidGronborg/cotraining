@@ -151,6 +151,7 @@ def _session_view(
         missed_reason=s.missed_reason,
         dispute_reason=s.dispute_reason,
         reproof_count=s.reproof_count,
+        rescue_of=s.rescue_of,
     )
 
 
@@ -224,8 +225,10 @@ class PlanningService:
             )
         plans = {p.user_id: p for p in await store.week_plans(week.id)}
         sessions = await store.sessions(week.id)
-        requests = await store.reschedules([s.id for s in sessions])
         locked = week.status != WeekStatus.PLANNING.value
+        # A rescue row exists only on a locked week; both members see it (W7c, F-M1).
+        rescues = await store.rescue_sessions(week.id) if locked else []
+        requests = await store.reschedules([s.id for s in (*sessions, *rescues)])
         views = []
         for m in pact.members:
             visible = locked or m.id == viewer
@@ -255,6 +258,7 @@ class PlanningService:
             plans=views,
             closed_at=week.closed_at,
             streak=week.streak_after,
+            rescues=[_session_view(r, week, requests) for r in rescues],
         )
 
     # --- reads ---------------------------------------------------------------------------------

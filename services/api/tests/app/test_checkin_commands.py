@@ -163,7 +163,9 @@ async def test_an_end_below_the_minimum_is_missed(world: CheckInWorld, ready: Pa
     assert view.status == "missed"
     assert view.missed_reason == "below_minimum"
     assert world.events[-1].type == "session_missed"
-    assert _outbox(world) == before
+    # The only push is the rescue offer to the partner (W7c, AC-5.6).
+    added = [row for row in _outbox(world) if row not in before]
+    assert [(row[0], row[1]) for row in added] == [("session_missed", ready.b)]
 
 
 async def test_a_late_end_is_capped_at_the_maximum_length(world: CheckInWorld, ready: Pair) -> None:

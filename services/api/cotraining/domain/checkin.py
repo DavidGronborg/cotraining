@@ -12,14 +12,15 @@ what the application layer needs around it:
 - ``decide_now`` decides a member's Start, or the tick's MarkMissed, on a ``planned`` session by
   applying ``BecomeDue`` first and the command right after, so a Start at slot time needs no
   earlier tick beat. Only the command's own decision comes back: its state and its one event.
-- ``member_tallies`` and ``all_terminal`` prepare a week close (``week_close.close_week``).
+- ``all_terminal`` prepares a week close (``week_close.close_week``); the tallies are
+  ``cotraining.domain.rescue.rescue_tallies`` (W7c).
 
 Pure: no I/O, no clock, no random; numbers come from ``Settings``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from enum import StrEnum
 
 from cotraining.domain import planned_session
@@ -33,7 +34,6 @@ from cotraining.domain.planned_session import (
     SessionStatus,
 )
 from cotraining.domain.state_machine import Refused
-from cotraining.domain.week_close import MemberTally
 from cotraining.settings import Settings
 
 
@@ -71,21 +71,6 @@ def decide_now(
             return due
         state = due.state
     return planned_session.decide(state, command, settings, reproof_limit=reproof_limit)
-
-
-def member_tallies(
-    targets: Mapping[str, int], verified_by_member: Mapping[str, int]
-) -> tuple[MemberTally, ...]:
-    """One tally per member of ``targets``, ordered by member id; no rescue counts yet."""
-    return tuple(
-        MemberTally(
-            member_id=member_id,
-            target=targets[member_id],
-            verified=verified_by_member.get(member_id, 0),
-            rescued=0,
-        )
-        for member_id in sorted(targets)
-    )
 
 
 def all_terminal(statuses: Iterable[SessionStatus]) -> bool:

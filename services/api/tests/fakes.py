@@ -423,15 +423,31 @@ class InMemoryPlanningStore:
         rows = [
             s
             for s in self.tables.sessions.values()
-            if s.pact_week_id == week_id and (user_id is None or s.user_id == user_id)
+            if s.pact_week_id == week_id
+            and s.rescue_of is None
+            and (user_id is None or s.user_id == user_id)
+        ]
+        return sorted(rows, key=lambda s: (s.slot_start_at, s.id))
+
+    async def rescue_sessions(self, week_id: uuid.UUID) -> Sequence[PlannedSessionRecord]:
+        rows = [
+            s
+            for s in self.tables.sessions.values()
+            if s.pact_week_id == week_id and s.rescue_of is not None
         ]
         return sorted(rows, key=lambda s: (s.slot_start_at, s.id))
 
     async def insert_session(self, session: PlannedSessionRecord) -> None:
         if session.id in self.tables.sessions:
             raise ConstraintViolation("planned_sessions.id")
-        if any(
-            s.pact_week_id == session.pact_week_id
+        if session.rescue_of is not None and any(
+            s.rescue_of == session.rescue_of for s in self.tables.sessions.values()
+        ):
+            raise ConstraintViolation("uq_planned_sessions_rescue")
+        # uq_planned_sessions_day is a partial unique index over planned sessions (0007).
+        if session.rescue_of is None and any(
+            s.rescue_of is None
+            and s.pact_week_id == session.pact_week_id
             and s.user_id == session.user_id
             and s.scheduled_day == session.scheduled_day
             for s in self.tables.sessions.values()
@@ -462,8 +478,9 @@ class InMemoryPlanningStore:
         rescheduled_from: datetime,
     ) -> None:
         row = self.tables.sessions[session_id]
-        if any(
+        if row.rescue_of is None and any(
             s.id != session_id
+            and s.rescue_of is None
             and s.pact_week_id == row.pact_week_id
             and s.user_id == row.user_id
             and s.scheduled_day == scheduled_day

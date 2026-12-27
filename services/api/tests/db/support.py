@@ -133,3 +133,10 @@ class TestDb:
 
     def engine(self, user: str = SUPERUSER) -> AsyncEngine:
         return engine_for(self.name, user)
+
+
+async def delete_rescue_rows(engine: AsyncEngine) -> None:
+    """Delete every rescue row (revision 0007's recovery path, here on a throwaway database), so
+    the module database's downgrade at teardown is not refused (W7c)."""
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM planned_sessions WHERE rescue_of IS NOT NULL"))

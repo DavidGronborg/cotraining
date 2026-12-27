@@ -21,6 +21,13 @@ session's label or tags or the dispute text, which is a column both members see.
 Pushes go to the outbox in the command's transaction (``enqueue_push``, deduplicated by
 ``<trigger>:<session_id>:<recipient_id>``), never sent here (D6): ``session_finished`` to the
 partner at submit, ``proof_approved`` and ``proof_disputed`` to the owner at the partner's verdict.
+
+The rescue (W7c, wp5-rescue-api, AC-5.6; rules in ``cotraining.app.checkin.rescue``): every
+command that makes a planned session ``missed`` offers the owner's partner a rescue
+(``session_missed``, while the week has one left); the partner's ``rescue`` claim inserts a rescue
+row (``rescue_claimed``), which is started, ended, approved and disputed like any session; the
+approval that verifies it also flips the original ``missed -> rescued`` in the same command, with
+``rescued_session_id`` in the one ``session_verified`` event.
 """
 
 from __future__ import annotations
@@ -30,6 +37,14 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
+from cotraining.app.checkin.rescue import (
+    RESCUE_CLAIMED,
+    claim_refusal,
+    offer_recipient,
+    rescue_left,
+    rescue_record,
+    rescued_state,
+)
 from cotraining.app.events import JsonValue, NewEvent, run_command
 from cotraining.app.outbox import enqueue_push
 from cotraining.app.planning.commands import PlanningService, planning_event, zone
@@ -181,6 +196,53 @@ async def push(
     )
 
 
+async def offer_rescue(
+    uow: UnitOfWork,
+    ids: IdSource,
+    settings: Settings,
+    now: datetime,
+    *,
+    pact: PlanningPact,
+    session: PlannedSessionRecord,
+) -> None:
+    """Offer the rescue of ``session``'s miss to its owner's partner (AC-5.6, outbox only, D6):
+    never for a rescue row, and not once the week's rescues are used."""
+    if session.rescue_of is not None:
+        return
+    left = await rescue_left(uow.planning, session.pact_week_id, settings)
+    await push(
+        uow,
+        ids,
+        settings,
+        now,
+        trigger=Trigger.session_missed,
+        session=session,
+        recipient=offer_recipient(pact, session, left=left),
+        about=pact.member(session.user_id),
+    )
+
+
+async def apply_rescue(
+    store: PlanningStore, settings: Settings, pact: PlanningPact, verified: PlannedSessionRecord
+) -> PlannedSessionRecord | None:
+    """When the verified row is a rescue row, flip its original ``missed -> rescued``, judged at
+    the claim's instant (``created_at``), and return the original; otherwise ``None``."""
+    if verified.rescue_of is None:
+        return None
+    original = await store.session(verified.rescue_of)
+    if original is None:  # pragma: no cover - the foreign key keeps it
+        raise PlanningNotFound
+    state = rescued_state(
+        session_state(original, pact),
+        verified.created_at,
+        settings,
+        settings.reproof_limit,
+    )
+    flipped = apply_state(original, state)
+    await store.update_session_progress(flipped)
+    return flipped
+
+
 def max_end(record: PlannedSessionRecord, at: datetime, settings: Settings) -> datetime:
     """``at``, capped at ``started_at + session_max_hours`` (the auto-end instant)."""
     if record.started_at is None:
@@ -326,6 +388,7 @@ class CheckInService:
                     ended_at=at.isoformat(),
                     auto_ended=False,
                 )
+            await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
             return None, checkin_event(
                 SessionEventKind.SESSION_MISSED,
                 pact.id,
@@ -362,6 +425,7 @@ class CheckInService:
                 verified_at=now,
             )
             await store.update_session_progress(updated)
+            original = await apply_rescue(store, self._settings, pact, updated)
             await push(
                 uow,
                 self._ids,
@@ -379,6 +443,7 @@ class CheckInService:
                 updated,
                 by=str(user_id),
                 source=VerdictSource.PARTNER.value,
+                **({} if original is None else {"rescued_session_id": str(original.id)}),
             )
             return None, event
 
@@ -415,6 +480,7 @@ class CheckInService:
                 about=pact.member(user_id),
             )
             if decision.state.status is SessionStatus.MISSED:
+                await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
                 return None, checkin_event(
                     SessionEventKind.SESSION_MISSED,
                     pact.id,
@@ -426,6 +492,48 @@ class CheckInService:
 
         await run_command(self._uow_factory, self._clock, handler)
         return await self._planning.session(user_id, session_id)
+
+    # --- rescue (AC-5.6, W7c) ------------------------------------------------------------------
+
+    async def rescue(self, user_id: UUID, session_id: UUID) -> SessionView:
+        """The partner claims the rescue of a missed session: a new rescue row, the caller's,
+        ``due`` now, which they start and end like any session. The claim consumes the week's
+        allowance (``rescues_per_week``) and must come within ``rescue_window_hours`` of the miss;
+        the answer is the rescue row."""
+
+        async def handler(uow: UnitOfWork) -> tuple[UUID, NewEvent]:
+            store = uow.planning
+            now = self._clock.now()
+            session, pact = await self._member_session(store, user_id, session_id)
+            rescues = await store.rescue_sessions(session.pact_week_id)
+            code = claim_refusal(
+                session,
+                user_id,
+                session_state(session, pact),
+                rescued=any(r.rescue_of == session.id for r in rescues),
+                used=len(rescues),
+                now=now,
+                settings=self._settings,
+                reproof_limit=self._settings.reproof_limit,
+            )
+            if code is not None:
+                raise PlanningConflict(code)
+            record = rescue_record(self._ids, session, user_id, now, zone(pact))
+            await store.insert_session(record)
+            event = planning_event(
+                RESCUE_CLAIMED,
+                pact.id,
+                user_id,
+                session_id=str(record.id),
+                rescue_of=str(session.id),
+                owner_id=str(user_id),
+                missed_owner_id=str(session.user_id),
+                claimed_at=now.isoformat(),
+            )
+            return record.id, event
+
+        rescue_id, _ = await run_command(self._uow_factory, self._clock, handler)
+        return await self._planning.session(user_id, rescue_id)
 
 
 class PlanningLiveSessions:

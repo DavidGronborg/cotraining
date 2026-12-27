@@ -17,13 +17,21 @@ step, or a stale candidate replayed, changes nothing and writes no event (AC-X3)
 - **Mark-missed** (AC-5.5): a ``planned`` or ``due`` session not started by its day end (the
   next local midnight in the pact's zone) is ``missed`` (``day_ended``); a ``live`` one continues.
 - **Auto-approve** (AC-5.3): a ``submitted`` session from ``ended_at + verify_timeout_hours`` is
-  ``verified`` with ``verdict_source = 'auto'`` and no verifier. No push (W7 decision 8).
-- **Week close** (AC-5.7, AC-5.8): a ``locked`` week from its local end, once every session is
-  terminal and no earlier week of the pact is still locked, closes ``succeeded`` only if every
-  member's verified count meets their target; ``streak_after`` is the previous closed week's
-  streak through ``next_streak`` (+1 or 0), and each member short of target gets one forfeit entry
-  with the pact's forfeit text and the other member as creditor. Rescue is not modelled yet
-  (``rescue_deadlines`` is empty, AC-5.6 is a later slice).
+  ``verified`` with ``verdict_source = 'auto'`` and no verifier. No push (W7 decision 8). A rescue
+  row verified this way flips its original ``missed -> rescued`` in the same command (W7c).
+- **Week close** (AC-5.6, AC-5.7, AC-5.8): a ``locked`` week from its local end, once every
+  session and rescue row is terminal, no earlier week of the pact is still locked and no rescue
+  window of the week is still open (a missed session with no rescue row, while the week has a
+  rescue left: ``rescue_deadline(missed_at)``), closes ``succeeded`` only if every member's own
+  verified plus rescued count meets their target (a verified rescue row counts for nobody's
+  verified; its original counts as rescued for its owner); ``streak_after`` is the previous closed
+  week's streak through ``next_streak`` (+1 or 0), and each member short of target gets one
+  forfeit entry with the pact's forfeit text and the other member as creditor. A rescue landing
+  after the week's end still counts for its week, because the close waits for it.
+
+Every step that makes a planned session ``missed`` (auto-end below minimum, expire-dispute,
+mark-missed) offers the owner's partner a rescue in the outbox (``session_missed``, W7c), keyed by
+session and recipient, so a rerun adds nothing.
 
 Nothing is sent (D6). The steps run only when the tick has a database (``ct_jobs``); see
 ``cotraining.composition.build_checkin_tick``.
@@ -36,15 +44,18 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from cotraining.app.checkin.commands import (
+    apply_rescue,
     apply_state,
     checkin_event,
     locked_session,
+    offer_rescue,
     other_member,
     push,
     require_open,
     session_state,
 )
 from cotraining.app.checkin.model import CheckInCode
+from cotraining.app.checkin.rescue import week_rescue_counts
 from cotraining.app.events import JsonValue, NewEvent, run_command
 from cotraining.app.planning.commands import planning_event, zone
 from cotraining.app.planning.model import PlanningCode, PlanningConflict, PlanningNotFound
@@ -59,7 +70,7 @@ from cotraining.app.ports import (
     UnitOfWork,
 )
 from cotraining.domain import week_close
-from cotraining.domain.checkin import VerdictSource, all_terminal, decide_now, member_tallies
+from cotraining.domain.checkin import VerdictSource, all_terminal, decide_now
 from cotraining.domain.pact import PactStatus
 from cotraining.domain.pact_week import PactWeekState, WeekEventKind, WeekStatus
 from cotraining.domain.planned_session import (
@@ -73,6 +84,7 @@ from cotraining.domain.planned_session import (
 from cotraining.domain.planning import week_bounds
 from cotraining.domain.planning_rules import day_close_at, is_past, verify_deadline
 from cotraining.domain.push_copy import Trigger
+from cotraining.domain.rescue import rescue_tallies
 from cotraining.domain.state_machine import Refused
 from cotraining.domain.streak import next_streak
 from cotraining.domain.verdict import auto_verdict
@@ -182,6 +194,7 @@ class CheckInTick:
             updated = apply_state(session, decision.state)
             await store.update_session_progress(updated)
             if updated.status == SessionStatus.MISSED.value:
+                await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
                 return None, checkin_event(
                     SessionEventKind.SESSION_MISSED,
                     pact.id,
@@ -238,6 +251,7 @@ class CheckInTick:
                 raise PlanningConflict(decision.reason.value)
             updated = apply_state(session, decision.state)
             await store.update_session_progress(updated)
+            await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
             return None, checkin_event(
                 SessionEventKind.SESSION_MISSED,
                 pact.id,
@@ -277,6 +291,7 @@ class CheckInTick:
                 raise PlanningConflict(decision.reason.value)
             updated = apply_state(session, decision.state)
             await store.update_session_progress(updated)
+            await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
             return None, checkin_event(
                 SessionEventKind.SESSION_MISSED,
                 pact.id,
@@ -322,6 +337,7 @@ class CheckInTick:
                 verified_at=now,
             )
             await store.update_session_progress(updated)
+            original = await apply_rescue(store, self._settings, pact, updated)
             return None, checkin_event(
                 SessionEventKind.SESSION_VERIFIED,
                 pact.id,
@@ -329,6 +345,7 @@ class CheckInTick:
                 updated,
                 by=None,
                 source=VerdictSource.AUTO.value,
+                **({} if original is None else {"rescued_session_id": str(original.id)}),
             )
 
         return await self._attempt(handler)
@@ -370,9 +387,10 @@ class CheckInTick:
                 locks_at=week.locks_at,
             )
             sessions = await store.sessions(week.id)
+            rescues = await store.rescue_sessions(week.id)
             earlier = [w for w in await store.pact_weeks(pact.id) if w.week_start < week.week_start]
             if state.status is WeekStatus.LOCKED:
-                if not all_terminal(SessionStatus(s.status) for s in sessions):
+                if not all_terminal(SessionStatus(s.status) for s in (*sessions, *rescues)):
                     raise PlanningConflict(CheckInCode.SESSIONS_OPEN.value)
                 if any(w.status == WeekStatus.LOCKED.value for w in earlier):
                     raise PlanningConflict(CheckInCode.EARLIER_WEEK_OPEN.value)
@@ -380,17 +398,19 @@ class CheckInTick:
             if any(m.id not in plans for m in pact.members):  # pragma: no cover - lock needs all
                 raise PlanningConflict(PlanningCode.PLAN_INCOMPLETE.value)
             targets = {str(m.id): plans[m.id] for m in pact.members}
+            # Own planned sessions only: a verified rescue row counts for nobody's verified.
             verified: dict[str, int] = {}
             for s in sessions:
                 if s.status == _VERIFIED:
                     verified[str(s.user_id)] = verified.get(str(s.user_id), 0) + 1
-            tallies = member_tallies(targets, verified)
+            rescued, deadlines = week_rescue_counts(sessions, rescues, self._settings)
+            tallies = rescue_tallies(targets, verified, rescued)
             decision = week_close.close_week(
                 state,
                 tallies,
                 now=now,
                 week_end_at=week_bounds(week.week_start, zone(pact))[1],
-                rescue_deadlines=(),
+                rescue_deadlines=deadlines,
                 settings=self._settings,
             )
             if isinstance(decision, Refused):

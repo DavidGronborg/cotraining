@@ -28,3 +28,15 @@ def test_main_writes_identical_bytes_twice(tmp_path: Path) -> None:
     assert first.read_bytes() == second.read_bytes()
     assert b"\r\n" not in first.read_bytes()
     assert "/health" in json.loads(first.read_text(encoding="utf-8"))["paths"]
+
+
+def test_week_rescues_is_optional_in_the_contract() -> None:
+    """WeekResponse.rescues has no schema default and is not required (union F-C1, decision 14).
+
+    A literal default (`= []`) writes "default": [] into the schema, and the generated client
+    then types the field as always present, which breaks every WeekResponse literal without it.
+    """
+    schema = json.loads(render())["components"]["schemas"]["WeekResponse"]
+    assert "rescues" in schema["properties"]
+    assert "rescues" not in schema.get("required", [])
+    assert "default" not in schema["properties"]["rescues"]

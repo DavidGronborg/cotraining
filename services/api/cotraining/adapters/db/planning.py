@@ -114,7 +114,7 @@ _UPDATE_PLAN = text(
 
 _SESSION_INSERT_COLUMNS = (
     "id, pact_week_id, user_id, scheduled_day, slot_start_at, label, tags, status, "
-    "rescheduled_from, created_at"
+    "rescheduled_from, created_at, rescue_of"
 )
 # The check-in columns (revision 0006, W7).
 _PROGRESS_COLUMNS = (
@@ -124,15 +124,21 @@ _PROGRESS_COLUMNS = (
 _SESSION_COLUMNS = f"{_SESSION_INSERT_COLUMNS}, {_PROGRESS_COLUMNS}"
 _SESSIONS = text(
     f"SELECT {_SESSION_COLUMNS} FROM planned_sessions WHERE pact_week_id = :week_id "  # noqa: S608 - constant column list
+    "AND rescue_of IS NULL "
     "AND (CAST(:user_id AS uuid) IS NULL OR user_id = :user_id) ORDER BY slot_start_at, id"
 ).bindparams(bindparam("week_id", type_=Uuid()), bindparam("user_id", type_=Uuid()))
+# The week's rescue rows (revision 0007, W7c), any status.
+_RESCUE_SESSIONS = text(
+    f"SELECT {_SESSION_COLUMNS} FROM planned_sessions WHERE pact_week_id = :week_id "  # noqa: S608 - constant column list
+    "AND rescue_of IS NOT NULL ORDER BY slot_start_at, id"
+).bindparams(bindparam("week_id", type_=Uuid()))
 _SESSION = text(
     f"SELECT {_SESSION_COLUMNS} FROM planned_sessions WHERE id = :id"  # noqa: S608 - constant column list
 ).bindparams(bindparam("id", type_=Uuid()))
 _INSERT_SESSION = text(
     f"INSERT INTO planned_sessions ({_SESSION_INSERT_COLUMNS}) VALUES (:id, :pact_week_id, "  # noqa: S608 - constant column list
     ":user_id, :scheduled_day, :slot_start_at, :label, :tags, :status, :rescheduled_from, "
-    ":created_at)"
+    ":created_at, :rescue_of)"
 ).bindparams(
     bindparam("id", type_=Uuid()),
     bindparam("pact_week_id", type_=Uuid()),
@@ -142,6 +148,7 @@ _INSERT_SESSION = text(
     bindparam("tags", type_=ARRAY(Text())),
     bindparam("rescheduled_from", type_=_TS),
     bindparam("created_at", type_=_TS),
+    bindparam("rescue_of", type_=Uuid()),
 )
 _DELETE_SESSIONS = text(
     "DELETE FROM planned_sessions WHERE pact_week_id = :week_id AND user_id = :user_id"
@@ -181,7 +188,7 @@ _OPEN_SESSIONS = text(
     "SELECT s.id, s.pact_week_id, s.user_id, s.scheduled_day, s.slot_start_at, s.label, s.tags, "
     "s.status, s.rescheduled_from, s.created_at, s.started_at, s.ended_at, s.missed_at, "
     "s.missed_reason, s.reproof_count, s.check_in_mode, s.snap_count, s.verdict_source, "
-    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at "
+    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at, s.rescue_of "
     "FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
     "JOIN pacts p ON p.id = w.pact_id "
     "WHERE w.status = 'locked' AND p.status = 'active' AND s.status = ANY(:statuses) "
@@ -290,6 +297,7 @@ def _session(row: RowMapping) -> PlannedSessionRecord:
         verified_at=row["verified_at"],
         dispute_reason=row["dispute_reason"],
         disputed_at=row["disputed_at"],
+        rescue_of=row["rescue_of"],
     )
 
 
@@ -430,8 +438,14 @@ class SqlPlanningStore:
                 "status": session.status,
                 "rescheduled_from": session.rescheduled_from,
                 "created_at": session.created_at,
+                "rescue_of": session.rescue_of,
             },
         )
+
+    async def rescue_sessions(self, week_id: UUID) -> Sequence[PlannedSessionRecord]:
+        params = {"week_id": week_id}
+        rows = (await self._connection.execute(_RESCUE_SESSIONS, params)).mappings().all()
+        return [_session(row) for row in rows]
 
     async def delete_sessions(self, week_id: UUID, user_id: UUID) -> int:
         result = await self._connection.execute(

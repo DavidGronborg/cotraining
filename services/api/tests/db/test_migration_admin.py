@@ -5,7 +5,7 @@ ADMIN only (no SET, no INHERIT), and ``ALTER ... OWNER TO ct_owner`` needs SET R
 ``ct_owner`` and CREATE on schema ``public`` for ``ct_owner``. Revision 0001 grants the first, and
 revisions 0001 to 0006 grant the second, when ``current_user`` is not a superuser (W4
 hosting round 2 decisions 13 and 14; 0004 is W5's outbox, 0005 W6's planning, 0006 W7's
-check-in). These tests run
+check-in; 0007, W7's rescue, changes no ownership and needs no such grant). These tests run
 every revision, ``upgrade head`` and ``downgrade base``, logged in as such an admin that owns the
 database, and show, on stripped copies of the revisions, that each grant is what makes it pass.
 
@@ -112,7 +112,7 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
         cfg = _admin_config(fresh_db.name, admin)
         await asyncio.to_thread(command.upgrade, cfg, "head")
 
-        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0006",)]
+        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0007",)]
         superuser = f"SELECT rolsuper FROM pg_roles WHERE rolname = '{admin}'"  # noqa: S608 - generated letters only
         assert await _rows(fresh_db, superuser) == [(False,)]
         owners = await _rows(fresh_db, "SELECT tablename, tableowner FROM pg_tables")
@@ -138,7 +138,7 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
 
         # A rerun at head changes nothing.
         await asyncio.to_thread(command.upgrade, cfg, "head")
-        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0006",)]
+        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0007",)]
 
         kept = await _roles_used_elsewhere(fresh_db)
         await asyncio.to_thread(command.downgrade, cfg, "base")
@@ -238,6 +238,6 @@ async def test_upgrade_as_the_admin_fails_without_the_fix(
             await asyncio.to_thread(command.upgrade, cfg, "head")
         assert expected in _error_texts(caught.value)
 
-    # One transaction wraps every revision: nothing of 0001 to 0006 is left behind.
+    # One transaction wraps every revision: nothing of 0001 to 0007 is left behind.
     assert not await _exists(fresh_db, "alembic_version")
     assert not await _exists(fresh_db, "domain_events")

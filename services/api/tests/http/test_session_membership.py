@@ -35,6 +35,8 @@ SESSION_ROUTES = {
     ("POST", "/v1/sessions/{session_id}/end"),
     ("POST", "/v1/sessions/{session_id}/approve"),
     ("POST", "/v1/sessions/{session_id}/dispute"),
+    # The rescue claim (W7c, wp5-rescue-api).
+    ("POST", "/v1/sessions/{session_id}/rescue"),
 }
 
 

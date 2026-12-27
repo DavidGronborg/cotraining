@@ -10,7 +10,6 @@ from cotraining.domain.checkin import (
     VerdictSource,
     all_terminal,
     decide_now,
-    member_tallies,
 )
 from cotraining.domain.planned_session import (
     End,
@@ -23,7 +22,6 @@ from cotraining.domain.planned_session import (
     Start,
 )
 from cotraining.domain.state_machine import RefusalReason, Refused, Transitioned
-from cotraining.domain.week_close import MemberTally
 from cotraining.settings import Settings
 
 SETTINGS = Settings()
@@ -110,14 +108,6 @@ def test_other_commands_go_straight_to_the_machine() -> None:
     decision = decide_now(planned(), End(at=DUE_AT), SETTINGS, reproof_limit=LIMIT)
     assert isinstance(decision, Refused)
     assert decision.reason is RefusalReason.ILLEGAL_TRANSITION
-
-
-def test_member_tallies_are_ordered_by_member_and_default_to_zero() -> None:
-    tallies = member_tallies({"user-b": 2, "user-a": 3}, {"user-a": 3})
-    assert tallies == (
-        MemberTally(member_id="user-a", target=3, verified=3, rescued=0),
-        MemberTally(member_id="user-b", target=2, verified=0, rescued=0),
-    )
 
 
 def test_all_terminal() -> None:

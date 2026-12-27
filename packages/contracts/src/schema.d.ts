@@ -638,6 +638,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{session_id}/rescue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rescue Session
+         * @description The partner claims the rescue of the missed session: the answer is the new rescue session,
+         *     ``due`` now and the caller's. Never the owner (``owner_cannot_rescue``); refused
+         *     ``no_rescue_available`` once the week's rescues are used and ``window_closed`` after
+         *     ``rescue_window_hours`` (AC-5.6).
+         */
+        post: operations["rescueSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{session_id}/start": {
         parameters: {
             query?: never;
@@ -1051,6 +1074,8 @@ export interface components {
             reschedule: components["schemas"]["RescheduleResponse"] | null;
             /** Rescheduled From */
             rescheduled_from: string | null;
+            /** Rescue Of */
+            rescue_of?: string | null;
             /**
              * Scheduled Day
              * Format: date
@@ -1147,6 +1172,8 @@ export interface components {
             pact_id: string;
             /** Plans */
             plans: components["schemas"]["MemberPlanResponse"][];
+            /** Rescues */
+            rescues?: components["schemas"]["SessionResponse"][];
             /** Status */
             status: string;
             /** Streak */
@@ -2846,6 +2873,65 @@ export interface operations {
                 content?: never;
             };
             /** @description the planning state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rescueSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the session state refuses it; detail is the code */
             409: {
                 headers: {
                     [name: string]: unknown;

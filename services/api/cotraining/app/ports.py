@@ -529,7 +529,8 @@ class PlannedSessionRecord:
     The check-in columns (revision 0006, W7): ``check_in_mode`` is a ``CheckInMode`` value once
     the owner started it (``manual`` for cotraining-D8), ``verdict_source`` a ``VerdictSource``
     value once verified (``verified_by`` is ``None`` for the automatic approval), and
-    ``missed_reason`` a ``SessionMissedReason`` value once missed."""
+    ``missed_reason`` a ``SessionMissedReason`` value once missed. ``rescue_of`` (revision 0007,
+    W7c) is the missed session this row rescues (AC-5.6); ``None`` for a planned session."""
 
     id: UUID
     pact_week_id: UUID
@@ -553,6 +554,7 @@ class PlannedSessionRecord:
     verified_at: datetime | None = None
     dispute_reason: str | None = None
     disputed_at: datetime | None = None
+    rescue_of: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -621,7 +623,12 @@ class PlanningStore(Protocol):
     async def sessions(
         self, week_id: UUID, user_id: UUID | None = None
     ) -> Sequence[PlannedSessionRecord]:
-        """The week's sessions (of one member when ``user_id`` is given), by start, then id."""
+        """The week's planned sessions (of one member when ``user_id`` is given), by start, then
+        id; never a rescue row (``rescue_of`` set), which planning must not count or copy."""
+        ...
+
+    async def rescue_sessions(self, week_id: UUID) -> Sequence[PlannedSessionRecord]:
+        """The week's rescue rows (AC-5.6, W7c), any status, by start, then id."""
         ...
 
     async def insert_session(self, session: PlannedSessionRecord) -> None: ...

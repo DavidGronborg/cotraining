@@ -295,6 +295,7 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "verified_by",
             "verified_at",
             "disputed_at",
+            "rescue_of",
         ),
     },
     "reschedule_requests": {
