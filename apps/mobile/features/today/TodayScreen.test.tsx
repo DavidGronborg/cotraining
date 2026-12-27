@@ -1,6 +1,6 @@
 // Today (screen 5). The AC-8.5 negative control lives here: a signed-in user with no pact sees only the
 // invite path, nothing of a pact. It fails if Today renders the cast, the band, the streak chip or a terms key
-// for no pact (Step 7.2 checks that it does).
+// for no pact (Step 7.2 checks that it does), and since W7 if it shows the Plan your week key without an active pact.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -63,6 +63,7 @@ describe('Today with no pact (AC-8.5)', () => {
     expect(screen.queryByText(da.today.sign)).toBeNull();
     expect(screen.queryByText(da.today.share)).toBeNull();
     expect(screen.queryByText(da.pactTerms.waitingJoin)).toBeNull();
+    expect(screen.queryByText(da.today.plan)).toBeNull();
     // The one key on the screen is the invite path.
     const buttons = screen.getAllByRole('button');
     expect(buttons).toHaveLength(1);
@@ -90,14 +91,27 @@ describe('Today with a pact', () => {
     expect(screen.queryByTestId('today-none')).toBeNull();
   });
 
-  it('active: both people, the band, and no key owed', async () => {
+  it('active: both people, the band, and Plan your week as the one key', async () => {
     mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ signed_at: 'x' }, { signed_at: 'x' }) })]);
     await render(<TodayScreen />, { wrapper });
     await waitFor(() => expect(screen.getByTestId('cast')).toBeTruthy());
     expect(screen.getByText('user-synthetic-a')).toBeTruthy();
     expect(screen.getByText('user-synthetic-b')).toBeTruthy();
     expect(screen.getByTestId('pact-band-block')).toBeTruthy();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.props.accessibilityLabel)).toEqual([da.today.plan]);
+    await userEvent.setup().press(buttons[0]);
+    expect(mockRouter.push).toHaveBeenCalledWith('/plan');
+  });
+
+  it('active, in English: Plan your week', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ signed_at: 'x' }, { signed_at: 'x' }) })]);
+    await act(async () => {
+      await useLocaleStore.getState().setLocale('en');
+    });
+    await render(<TodayScreen />, { wrapper });
+    await userEvent.setup().press(await screen.findByRole('button', { name: en.today.plan }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/plan');
   });
 
   it('pending and alone: waiting for the partner, and Share invite is the one key', async () => {
@@ -108,6 +122,7 @@ describe('Today with a pact', () => {
     expect(screen.queryByTestId('pact-band-block')).toBeNull();
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.props.accessibilityLabel)).toEqual([da.today.share]);
+    expect(screen.queryByText(da.today.plan)).toBeNull();
     await userEvent.setup().press(buttons[0]);
     expect(mockRouter.push).toHaveBeenCalledWith('/invite');
   });

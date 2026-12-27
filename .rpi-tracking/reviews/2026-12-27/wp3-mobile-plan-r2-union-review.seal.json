@@ -1,0 +1,286 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp3-mobile-plan-r2",
+  "run": "wf-wave-wp3-mobile-plan-r2",
+  "label": "union-review:wp3-mobile-plan-r2",
+  "sealedAt": "2026-12-27T09:51:01.768Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-27/wf-wave-wp3-mobile-plan-r2-union-review.md",
+    "sha256": "6d90f6a312d4eed57c37892b80d0149cd2c760a47b9733e1738577d8975099dc"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6"
+  },
+  "head": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "c7159ec77758b7eb80ef45fa31c946acabf19ba2415f22226f454f03dc068f98",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "b2012ec71443fed8230768fecfd8f34767f41dc420de41130a3c8f24bf3b8318",
+      "delta": "d5f91120e11eaed8c122d900a23510d633b5cb99132469abf3b76ce988fdd2ac"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/plan.tsx",
+      "sha256": "a51fbaaa43bfe88e4be7e77caec05b3b4fbb31537634a67895028564a1c84772",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "6c8c4b905f30c479e69448e644c144dcbe1397d74bbb937e0064057105828584",
+      "delta": "302b744630cc83a62113cf93d4a8c3fdcfc144046f37e2d3c34c32abbd2a2d54"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/ui.tsx",
+      "sha256": "0ab19dfc7387115e6a4890ebe7c439a1bb729d017462dc079e4fdcdf9fb12609",
+      "delta": "bcdcb4a73b9c4a3d516ed9e9488b397bac131da2cd69003522c07add4679e250"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/routes.test.tsx",
+      "sha256": "0a8109fe0328747d00816019acc8dcc46a2ed4ccd7e4e2a55c5095e26351a939",
+      "delta": "94d00968e513005495eff63a22df4f4e668d7546bee52c4f1078a817fc70151b"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/rules.test.ts",
+      "sha256": "ac2f8424786952ef62b4e2dea1282c21dd24ba696806d8782e1eab6c5b305711",
+      "delta": "6bd6c9d70a4d749b37553e7ef0c6eb665e9cfa3f4fa1ba1add2b011110c1cbf7"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/rules.ts",
+      "sha256": "c23b7978f0222070b33b51b5671e7758b699c4fbe9f911faff44d30481796655",
+      "delta": "24cc82c9d32e4b26e533e9a07862111a5f4179ef050ffacda308a9b739050bf0"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/CheckInEntry.tsx",
+      "sha256": "8f2f0c76eff94596079b5292656fd9abb224ce657391d30167cd9a6c72da646b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/PlanScreen.test.tsx",
+      "sha256": "b677c88489c6660e14e2c2e1cbde8825ecc1e6478367c507986f12cd586bafe8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/PlanScreen.tsx",
+      "sha256": "4578857272273fb6844767267e6c23779594e18ebedf8c18c0f022bf9b6f4e72",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/SessionRow.tsx",
+      "sha256": "836bb759de82716d2ed968329f489039fff866df010437f8a8e7243b635a5ba1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/SlotPicker.tsx",
+      "sha256": "37e1e23cc93da5abfdf74ba9c14089f44d1fac255610f16840f1976d678fce69",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/clock.ts",
+      "sha256": "84970b48d8c2ee46a4a10539d0050eaf8a750cd65875fc3044f46317213651b3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/queries.test.tsx",
+      "sha256": "424833f3136d3c0453cbdd02b6769ca10bd14a9572952c87c7d834f95ee0e1bd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/queries.ts",
+      "sha256": "e7bcb28ead64ff1c3f45344a168afda0e89f9c8862a39860dcfe9033801a81c4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/refusal.ts",
+      "sha256": "d50335386825f8e3da61be1263a420f727d564f3732d7a197658a2d901ae9840",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/useNow.ts",
+      "sha256": "430aba30468d165d5c2916cbdbed6cf9c03e271d4aa7084b1e8c856cf2d55fdb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/week.test.ts",
+      "sha256": "5b8736fec65755ebffb6d096cadf5daea96b43a7ed9150c8d997dbc5b0ea5030",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/plan/week.ts",
+      "sha256": "8c262f87798d8004ca113846c733cdd946b3d3523dd3a221c0aa704ffb57c904",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.test.tsx",
+      "sha256": "464b568c1361579dab8731c3829fe1d17f1c849cafda0de6d1d38efc03f0ba11",
+      "delta": "a838f3f834d3b803cb794b475cffcc2d429f1bcc675ae7e81ec0f3ed4c97d11b"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.tsx",
+      "sha256": "cb0c67bd1ec224246b4b7173a935cbc98b33fc1b35b69248610c98892dc4c520",
+      "delta": "e8b97838001a0800a60885877861f0acc2100735bc69e0035f54ff37c7fd3d88"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/http.test.ts",
+      "sha256": "6d51ae072dd08b89dd3b02dcd1f8842f6e36469743333ccb100f3be609fae2ef",
+      "delta": "1a41930d021dc1168ab2104c2da3666aa7d6913ed17026cd5f54a01af70ad234"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/http.ts",
+      "sha256": "5557a653b9fac2303fa9209c222411138b779a607dd630311b31b22837c4f178",
+      "delta": "1c27472fb06a288627eaf192f4461c7a4b3e9bb313b593272894ca937fb266ff"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/planning.test.ts",
+      "sha256": "bc5b1f6df52abf54123bfdf94c404328d8733edcad709a0de9f6e904d5d08917",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/planning.ts",
+      "sha256": "712737be77547c5458774277b647d8f255bd60bb354453fdb102057756eb78a5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "4609bed810912732286645bb5b6a4cdc85c7d9bb7bd664fba90ff4862752d5f8",
+      "delta": "f29486d863bd1b54a7ee1299eda497e4031b0004d8358a9e5a5de9587a7d4280"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "a1fa2185c754df456cdc0f8ced871a01abcfe3b06037ef735e2ab9ee31554159",
+      "delta": "3d620d79b41e128dea4383c8f79005d6dadac70176e5c6648099b210c428469a"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/testing/fixtures.ts",
+      "sha256": "f5c21822204b772d3ee5719ee2e9786a0b3bb301a4952290d5390c32950fb410",
+      "delta": "148dde00c0c421a24b7467b315a468c9e175df1bcf01b328404aa6e8d66bf715"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp3-mobile-plan-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp3-mobile-plan-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp3-mobile-plan-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp3-mobile-plan.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp3-mobile-plan-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp3-mobile-plan-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp3-mobile-plan-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp3-mobile-plan-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp3-mobile-plan-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp3-mobile-plan-r2-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp3-mobile-plan-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp3-mobile-plan-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

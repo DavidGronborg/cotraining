@@ -48,6 +48,18 @@ jest.mock('../lib/api/pact', () => ({
   previewInvite: jest.fn(),
   acceptInvite: jest.fn(),
 }));
+// Plan week (W7) reads the planning api: a synthetic week, so `/plan` renders without a network.
+jest.mock('../lib/api/planning', () => {
+  const { week } = jest.requireActual('../lib/testing/fixtures');
+  return {
+    ...jest.requireActual('../lib/api/planning'),
+    getCurrentWeek: jest.fn(async () => week()),
+    getWeek: jest.fn(async () => week()),
+    putWeekPlan: jest.fn(),
+    requestReschedule: jest.fn(),
+    respondReschedule: jest.fn(),
+  };
+});
 jest.mock('../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => null),
   saveTokens: jest.fn(async () => {}),
@@ -69,13 +81,15 @@ const mockedGetMe = getMe as jest.MockedFunction<typeof getMe>;
  * The root layout's session guards (app/_layout.tsx) decide which routes exist, so each route is rendered
  * in the session state that reaches it. The welcome routes are signed out (the test sign-in with its flag
  * on), screen 2 holds a provider credential, and every other route, also one a later slice adds, is signed
- * in with a pact (seeded in the app's query cache, so the `hasPact` guard holds from the first render). The
- * guards themselves are tested in features/auth/routes.test.tsx and features/pact/routes.test.tsx.
+ * in with a pact (seeded in the app's query cache, so the `hasPact` guard holds from the first render). The pact
+ * is pending, so `/pact/terms` exists, except on `/plan`, which plans only an active pact: there it is active, so
+ * the pill is tested over the planner itself rather than its inactive state. The guards themselves are tested
+ * in features/auth/routes.test.tsx and features/pact/routes.test.tsx.
  */
 function seed(route: string) {
   const authed: SessionState['authed'] = async (call) => call(opaque('access'));
   const base = { notice: null, bootstrap: async () => {}, authed };
-  const pacts = [pact({ members: twoMembers() })];
+  const pacts = [pact({ status: route === '/plan' ? 'active' : 'pending', members: twoMembers() })];
   mockedDevSignIn.mockReturnValue(route === '/welcome/dev');
   mockedGetMe.mockResolvedValue(me());
   mockedListPacts.mockResolvedValue(pacts);
@@ -156,9 +170,19 @@ describe('the route enumeration', () => {
     expect(routes).toContain('/');
   });
 
-  it('finds the invite, pact, profile and settings routes (W5, W6)', () => {
+  it('finds the invite, pact, plan, profile and settings routes (W5, W6, W7)', () => {
     expect(routes).toEqual(
-      expect.arrayContaining(['/', '/invite', '/invite/synthetic-1', '/pact', '/pact/terms', '/profile', '/settings', '/welcome']),
+      expect.arrayContaining([
+        '/',
+        '/invite',
+        '/invite/synthetic-1',
+        '/pact',
+        '/pact/terms',
+        '/plan',
+        '/profile',
+        '/settings',
+        '/welcome',
+      ]),
     );
   });
 
@@ -185,6 +209,8 @@ describe.each(routes)('route %s through the real root layout (AC-4.11)', (route)
     useLiveStore.getState().startLive();
     await renderRouter(APP, { initialUrl: route });
     expect(screen).toHavePathname(route);
+    // `/plan` renders the planner of its active pact under the pill, not its inactive state (round-1 review, RT8).
+    if (route === '/plan') expect(await screen.findByTestId(/^plan-planning-/)).toBeTruthy();
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
     await act(async () => {
       await useLocaleStore.getState().setLocale('en');

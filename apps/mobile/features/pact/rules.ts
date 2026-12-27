@@ -17,6 +17,8 @@ export const WEEKLY_TARGET_MAX = 6;
 export const DEFAULT_LENGTH_WEEKS = 4;
 /** settings.py `reliability_scale` (AC-6.2): reliability is an integer from 0 to this. */
 export const RELIABILITY_SCALE = 100;
+/** settings.py `reschedules_per_user_per_week` (BRIEF:297): a member's pending and approved requests of a week. */
+export const RESCHEDULES_PER_USER_PER_WEEK = 1;
 
 /**
  * The version of the partner receive-consent text on the terms screen (UX-SPEC 6, T8). Kept here and not

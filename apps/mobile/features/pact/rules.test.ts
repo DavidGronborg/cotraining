@@ -30,6 +30,7 @@ describe('the mirrored pact numbers equal the settings.py defaults', () => {
     ['MEDIA_RETENTION_DAYS', rules.MEDIA_RETENTION_DAYS, 'media_retention_days'],
     ['DEFAULT_LENGTH_WEEKS', rules.DEFAULT_LENGTH_WEEKS, 'pact_length_weeks_default'],
     ['RELIABILITY_SCALE', rules.RELIABILITY_SCALE, 'reliability_scale'],
+    ['RESCHEDULES_PER_USER_PER_WEEK', rules.RESCHEDULES_PER_USER_PER_WEEK, 'reschedules_per_user_per_week'],
   ] as const)('%s (%d) = settings.%s', (_name, value, setting) => {
     expect(value).toBe(intDefault(setting));
   });
@@ -62,6 +63,13 @@ describe('the W5 copy takes its numbers from rules.ts (UX-SPEC 11)', () => {
         strings({ invite: c.invite, pactTerms: c.pactTerms, today: c.today, pactProfile: c.pactProfile, settings: c.settings }),
       )
       .filter((s) => /\d/.test(s));
+    expect(withDigits).toEqual([]);
+  });
+
+  it('holds no digit in the plan week copy outside its placeholders (W7)', () => {
+    const withDigits = catalogues
+      .flatMap((c) => strings({ plan: c.plan, todayPlan: c.today.plan }))
+      .filter((s) => /\d/.test(s.replace(/\{\{[^}]*\}\}/g, '')));
     expect(withDigits).toEqual([]);
   });
 });

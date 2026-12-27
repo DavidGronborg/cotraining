@@ -1,7 +1,8 @@
 // Screen 5, Today (`/`). With no pact the only content is the invite path (AC-8.5): one heading, one line and
 // one key to `/invite`, nothing of a pact. With a pact: both people (Cast), the pact band once the pact is
 // active (a placeholder in `building` until W6 serves `streak_state`, docs/DECISIONS.md W5 decision 3) and the
-// one primary key that is owed (AC-8.3): Sign the terms, Share invite, or none. With the profile unread (the
+// one primary key that is owed (AC-8.3): Sign the terms, Share invite, or none; and the Plan your week key to `/plan`
+// once the pact is active (W7 decision 7: no week call here). With the profile unread (the
 // session is signed in but `me` is null) and a partner in a pending pact, nobody can tell whose signature is
 // owed, so Today says so with Retry and offers no primary key (never Share invite to a pair). States per UX-SPEC 5: a
 // skeleton of both people and the band while loading; an error with nothing cached says so with Retry; an
@@ -98,6 +99,7 @@ export default function TodayScreen(): ReactElement {
         )}
         {owesSignature && <ActionButton label={t('today.sign')} onPress={() => router.push('/pact/terms')} />}
         {owesInvite && <ActionButton label={t('today.share')} onPress={() => router.push('/invite')} />}
+        {pact.status === 'active' && <ActionButton label={t('today.plan')} onPress={() => router.push('/plan')} />}
       </ScrollView>
     </View>
   );

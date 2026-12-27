@@ -97,3 +97,78 @@ export function invitePreview(
     ...overrides,
   };
 }
+
+// Planning (W7, wp3-mobile-plan): a week, a member's plan, a session and a reschedule request. Ids follow the
+// synthetic UUID pattern above; the week is 2027-03-22 (a Monday) in Europe/Copenhagen.
+type Schemas = components['schemas'];
+
+/** The synthetic pact id of `pact()`. */
+export const PACT_ID = '00000000-0000-7000-8000-0000000000a1';
+
+export function reschedule(overrides: Partial<Schemas['RescheduleResponse']> = {}): Schemas['RescheduleResponse'] {
+  return {
+    id: '00000000-0000-7000-8000-0000000000d1',
+    new_start_at: '2027-03-24T16:00:00Z',
+    requested_at: '2027-03-22T08:00:00Z',
+    requested_by: USER_A,
+    responded_at: null,
+    responded_by: null,
+    status: 'pending',
+    ...overrides,
+  };
+}
+
+export function session(overrides: Partial<Schemas['SessionResponse']> = {}): Schemas['SessionResponse'] {
+  return {
+    id: '00000000-0000-7000-8000-0000000000c1',
+    user_id: USER_A,
+    pact_id: PACT_ID,
+    pact_week_id: '00000000-0000-7000-8000-0000000000b1',
+    week_start: '2027-03-22',
+    scheduled_day: '2027-03-23',
+    slot_start_at: '2027-03-23T07:00:00Z',
+    label: 'Workout',
+    tags: [],
+    status: 'planned',
+    rescheduled_from: null,
+    reschedule: null,
+    started_at: null,
+    ended_at: null,
+    check_in_mode: null,
+    verdict_source: null,
+    verified_at: null,
+    missed_reason: null,
+    dispute_reason: null,
+    snap_count: 0,
+    reproof_count: 0,
+    ...overrides,
+  };
+}
+
+export function memberPlan(overrides: Partial<Schemas['MemberPlanResponse']> = {}): Schemas['MemberPlanResponse'] {
+  return {
+    user_id: USER_A,
+    weekly_target: 3,
+    planned: false,
+    sessions_visible: true,
+    sessions: [],
+    source: null,
+    placed: 0,
+    ...overrides,
+  };
+}
+
+export function week(overrides: Partial<Schemas['WeekResponse']> = {}): Schemas['WeekResponse'] {
+  return {
+    pact_id: PACT_ID,
+    week_start: '2027-03-22',
+    status: 'planning',
+    locks_at: '2027-03-21T19:00:00Z',
+    locked_at: null,
+    week_id: null,
+    plans: [memberPlan(), memberPlan({ user_id: USER_B, sessions_visible: false })],
+    closed_at: null,
+    streak: null,
+    ...overrides,
+  };
+}

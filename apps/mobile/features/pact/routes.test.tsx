@@ -1,6 +1,6 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
-// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6). Also: an invite link opens its preview signed in, and after sign-in
+// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7). Also: an invite link opens its preview signed in, and after sign-in
 // when it arrived signed out; sign-out forgets the pacts cache and a held code.
 import { userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -12,17 +12,19 @@ import InviteCodeRoute from '../../app/invite/[code]';
 import InviteRoute from '../../app/invite/index';
 import PactIndexRoute from '../../app/pact/index';
 import PactTermsRoute from '../../app/pact/terms';
+import PlanRoute from '../../app/plan';
 import ProfileRoute from '../../app/profile';
 import SettingsRoute from '../../app/settings';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
 import WelcomeRoute from '../../app/welcome/index';
 import * as api from '../../lib/api/pact';
+import * as planning from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { usePendingInvite } from '../../lib/pact/pending-invite';
 import { queryClient } from '../../lib/query-client';
-import { invitePreview, me, opaque, pact, twoMembers } from '../../lib/testing/fixtures';
+import { invitePreview, me, opaque, pact, twoMembers, week } from '../../lib/testing/fixtures';
 import { PACTS_KEY } from './queries';
 
 jest.setTimeout(60_000);
@@ -52,7 +54,18 @@ jest.mock('../../lib/api/pact', () => ({
   acceptInvite: jest.fn(),
 }));
 
+// Plan week (W7) reads the planning api: mocked, so no case reaches a network.
+jest.mock('../../lib/api/planning', () => ({
+  ...jest.requireActual('../../lib/api/planning'),
+  getCurrentWeek: jest.fn(),
+  getWeek: jest.fn(),
+  putWeekPlan: jest.fn(),
+  requestReschedule: jest.fn(),
+  respondReschedule: jest.fn(),
+}));
+
 const mocked = api as jest.Mocked<typeof api>;
+const mockedPlanning = planning as jest.Mocked<typeof planning>;
 
 const routes = {
   _layout: RootLayout,
@@ -63,6 +76,7 @@ const routes = {
   'invite/[code]': InviteCodeRoute,
   'pact/index': PactIndexRoute,
   'pact/terms': PactTermsRoute,
+  plan: PlanRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
   'welcome/dev': DevRoute,
@@ -99,6 +113,7 @@ beforeEach(() => {
   usePendingInvite.getState().clear();
   mocked.listPacts.mockResolvedValue([]);
   mocked.previewInvite.mockResolvedValue(invitePreview());
+  mockedPlanning.getCurrentWeek.mockResolvedValue(week());
 });
 
 afterEach(() => {
@@ -155,6 +170,15 @@ describe('signed in with no pact (AC-8.5)', () => {
     expect(screen.queryByText(da.account.pact)).toBeNull();
   });
 
+  it('/plan does not exist: it lands on the invite path, never Plan week (W7)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/plan' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/plan');
+    expect(screen.queryByText(da.plan.title)).toBeNull();
+    expect(mockedPlanning.getCurrentWeek).not.toHaveBeenCalled();
+  });
+
   it('/pact does not exist while the pacts list is still loading', async () => {
     signIn();
     mocked.listPacts.mockReturnValue(new Promise(() => {}));
@@ -186,6 +210,26 @@ describe('signed in with a pact', () => {
     const r = await renderRouter(routes, { initialUrl: '/pact/terms' });
     await waitFor(() => expect(screen.getByText(da.pactTerms.consent)).toBeTruthy());
     expect(r.getPathname()).toBe('/pact/terms');
+  });
+
+  it('/plan renders Plan week for an active pact (W7)', async () => {
+    signIn();
+    const p = pact({ status: 'active', members: twoMembers() });
+    mocked.listPacts.mockResolvedValue([p]);
+    queryClient.setQueryData(PACTS_KEY, [p]);
+    const r = await renderRouter(routes, { initialUrl: '/plan' });
+    await waitFor(() => expect(screen.getByTestId('plan')).toBeTruthy());
+    expect(r.getPathname()).toBe('/plan');
+    expect(screen.getByText(da.plan.title)).toBeTruthy();
+  });
+
+  it("Today's Plan your week key opens Plan week (W7)", async () => {
+    signIn();
+    mocked.listPacts.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await userEvent.setup().press(await screen.findByRole('button', { name: da.today.plan }));
+    await waitFor(() => expect(screen.getByTestId('plan')).toBeTruthy());
+    expect(r.getPathname()).toBe('/plan');
   });
 
   it("the account bar's Pact link opens the pact profile (W6)", async () => {

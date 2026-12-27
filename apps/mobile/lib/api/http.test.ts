@@ -63,6 +63,30 @@ describe('requestJson', () => {
     expect(await kindOf(500)).toBe('http');
   });
 
+  it('keeps a 409 string detail as the code, still of kind http', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(response(409, { detail: 'slot_started' }));
+    const err = await requestJson(BASE, 'POST', '/v1/x', {}, { fetchImpl }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ kind: 'http', status: 409, code: 'slot_started' });
+  });
+
+  it('leaves the code unset for a 409 whose detail is not a string, and for other statuses', async () => {
+    const conflict = jest.fn().mockResolvedValue(response(409, { detail: [{ msg: 'x' }] }));
+    const err = (await requestJson(BASE, 'POST', '/v1/x', {}, { fetchImpl: conflict }).catch((e: unknown) => e)) as ApiError;
+    expect(err.status).toBe(409);
+    expect(err.code).toBeUndefined();
+    const server = jest.fn().mockResolvedValue(response(500, { detail: 'boom' }));
+    const other = (await requestJson(BASE, 'POST', '/v1/x', {}, { fetchImpl: server }).catch((e: unknown) => e)) as ApiError;
+    expect(other.code).toBeUndefined();
+  });
+
+  it('sends a PUT with its JSON body', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(response(200, {}));
+    await requestJson(BASE, 'PUT', '/v1/x/plan', { slots: [] }, { fetchImpl });
+    const init = fetchImpl.mock.calls[0][1];
+    expect(init.method).toBe('PUT');
+    expect(init.body).toBe('{"slots":[]}');
+  });
+
   it('maps a thrown fetch to network', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
     const err = await requestJson(BASE, 'GET', '/v1/me', undefined, { fetchImpl }).catch((e: unknown) => e);

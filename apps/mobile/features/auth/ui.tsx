@@ -12,12 +12,14 @@ export function ActionButton({
   busy = false,
   disabled = false,
   secondary = false,
+  testID,
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
   secondary?: boolean;
+  testID?: string;
 }) {
   const off = busy || disabled;
   return (
@@ -27,6 +29,7 @@ export function ActionButton({
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
+      testID={testID}
       style={[styles.button, secondary && styles.buttonSecondary, off && styles.buttonOff]}
     >
       {busy ? <ActivityIndicator color={theme.color.inkSoft} /> : null}

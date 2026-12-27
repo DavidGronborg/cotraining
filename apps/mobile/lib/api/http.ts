@@ -15,12 +15,15 @@ export type ApiErrorKind =
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status?: number;
+  /** A 409's string `detail`: the stable refusal code (planning, docs/DECISIONS.md W6 decision 7). */
+  readonly code?: string;
 
-  constructor(kind: ApiErrorKind, message: string, status?: number) {
+  constructor(kind: ApiErrorKind, message: string, status?: number, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -34,7 +37,7 @@ export type RequestOptions = {
   bearer?: string;
 };
 
-export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 function detailOf(body: unknown): unknown {
   return typeof body === 'object' && body !== null ? (body as { detail?: unknown }).detail : undefined;
@@ -50,6 +53,10 @@ function errorFor(status: number, body: unknown, what: string): ApiError {
       : new ApiError('invalid', msg, status);
   }
   if (status === 503) return new ApiError('unavailable', msg, status);
+  if (status === 409) {
+    const detail = detailOf(body);
+    return new ApiError('http', msg, status, typeof detail === 'string' ? detail : undefined);
+  }
   return new ApiError('http', msg, status);
 }
 
