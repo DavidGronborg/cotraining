@@ -1,5 +1,6 @@
-"""The tick job (W5, W6): the outbox drain step, off without a push sender, and the planning
-steps (auto-plan, then plan-lock), off without a database; the idle heartbeat with neither.
+"""The tick job (W5, W6, W7): the outbox drain step, off without a push sender, and the planning
+steps (auto-plan, then plan-lock) and the check-in steps (auto-end, expire-dispute, mark-missed,
+auto-approve, week close), off without a database; the idle heartbeat with none of them.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from cotraining import composition
+from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.outbox import DrainReport, OutboxDrainer
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import OutboxMessage
@@ -77,14 +79,18 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
     seen: list[object] = []
 
     def fake_run_tick(
-        settings: Settings, drainer: OutboxDrainer | None, planner: PlanningTick | None
+        settings: Settings,
+        drainer: OutboxDrainer | None,
+        planner: PlanningTick | None,
+        *,
+        checkin: CheckInTick | None = None,
     ) -> int:
-        seen.append((drainer, planner))
+        seen.append((drainer, planner, checkin))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [(None, None)]
+    assert seen == [(None, None, None)]
 
 
 async def test_the_loop_drains_and_beats_and_outlives_a_failed_drain(tmp_path: Path) -> None:
@@ -286,4 +292,134 @@ def test_a_database_url_builds_a_planner_on_its_engine(monkeypatch: pytest.Monke
     monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
     planner = composition.build_planning_tick(DEFAULTS)
     assert isinstance(planner, PlanningTick)
+    assert len(made) == 1
+
+
+class _CheckIn:
+    """Records its five steps into a shared call list; ``fail`` names a step that raises."""
+
+    STEPS = ("end", "expire", "missed", "approve", "close")
+
+    def __init__(self, calls: list[str], fail: str = "") -> None:
+        self.calls = calls
+        self.fail = fail
+
+    async def _step(self, name: str, count: int) -> int:
+        self.calls.append(name)
+        if self.fail == name:
+            raise RuntimeError("synthetic failure: user-synthetic-a")
+        return count
+
+    async def end_overdue(self) -> int:
+        return await self._step("end", 1)
+
+    async def expire_disputes(self) -> int:
+        return await self._step("expire", 2)
+
+    async def mark_missed(self) -> int:
+        return await self._step("missed", 3)
+
+    async def auto_approve(self) -> int:
+        return await self._step("approve", 4)
+
+    async def close_weeks(self) -> int:
+        return await self._step("close", 5)
+
+
+class _OrderedPlanner(_Planner):
+    def __init__(self, calls: list[str]) -> None:
+        super().__init__()
+        self.calls = calls
+
+
+class _OrderedDrainer(_FlakyDrainer):
+    def __init__(self, calls: list[str]) -> None:
+        super().__init__()
+        self.calls = calls
+
+    async def drain_once(self) -> DrainReport:
+        self.calls.append("drain")
+        return DrainReport()
+
+
+CHECKIN_LINE = "tick: check-in ended=1 expired=2 missed=3 approved=4 closed=5"
+
+
+async def test_each_beat_runs_the_check_in_steps_after_planning_and_before_the_drain(
+    tmp_path: Path,
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=_OrderedDrainer(calls),  # type: ignore[arg-type]
+        planner=_OrderedPlanner(calls),  # type: ignore[arg-type]
+        checkin=_CheckIn(calls),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert beats == 1
+    assert calls == ["auto_plan", "lock", *_CheckIn.STEPS, "drain"]
+    assert CHECKIN_LINE in lines
+
+
+@pytest.mark.parametrize("step", _CheckIn.STEPS)
+async def test_a_failed_check_in_step_is_logged_by_class_and_the_others_run(
+    tmp_path: Path, step: str
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        checkin=_CheckIn(calls, fail=step),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert calls == list(_CheckIn.STEPS)  # every other step still ran
+    assert lines == ["tick: check-in failed: RuntimeError"]
+    assert all("user-synthetic" not in line for line in lines)
+
+
+def test_with_only_a_check_in_run_tick_runs_the_beat_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(name: str, settings: Settings) -> int:
+        raise AssertionError("the idle heartbeat must not run when there is a check-in")
+
+    monkeypatch.setattr(tick, "run_job", refuse)
+    monkeypatch.setattr(tick, "heartbeat_path", lambda: tmp_path / "heartbeat")
+    monkeypatch.setattr(tick, "StopOnSignal", lambda: _Stop(after=1))
+    lines: list[str] = []
+    settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
+    checkin = _CheckIn([])
+    assert tick.run_tick(settings, None, None, checkin=checkin, log=lines.append) == 0  # type: ignore[arg-type]
+    assert lines == [tick.DRAIN_OFF, tick.PLANNING_OFF, CHECKIN_LINE, "tick stopped"]
+
+
+def test_no_database_builds_no_check_in_and_creates_no_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+
+    def refuse() -> object:
+        raise AssertionError("no engine may be created without a database URL")
+
+    monkeypatch.setattr(composition, "create_engine_from_env", refuse)
+    assert composition.build_checkin_tick(DEFAULTS) is None
+
+
+def test_a_database_url_builds_a_check_in_on_its_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://synthetic@127.0.0.1/x")
+    made: list[object] = []
+
+    def fake_engine() -> object:
+        made.append(object())
+        return made[-1]
+
+    monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
+    assert isinstance(composition.build_checkin_tick(DEFAULTS), CheckInTick)
     assert len(made) == 1

@@ -10,6 +10,8 @@ never a session's label or tags (W3 decision 6). The member commands enqueue no 
 
 Visibility (W6 decision 5, AC-3.1): a member always sees their own sessions; the partner's only
 once the week has locked. Before the lock a member learns only whether the partner has planned.
+A session's view carries its check-in (cotraining-D8): the start, end, approve and dispute
+commands are ``cotraining.app.checkin`` (W7), which addresses the session through ``session``.
 """
 
 from __future__ import annotations
@@ -140,6 +142,15 @@ def _session_view(
         tags=list(s.tags),
         rescheduled_from=s.rescheduled_from,
         reschedule=_reschedule_view(mine[-1]) if mine else None,
+        started_at=s.started_at,
+        ended_at=s.ended_at,
+        check_in_mode=s.check_in_mode,
+        snap_count=s.snap_count,
+        verdict_source=s.verdict_source,
+        verified_at=s.verified_at,
+        missed_reason=s.missed_reason,
+        dispute_reason=s.dispute_reason,
+        reproof_count=s.reproof_count,
     )
 
 
@@ -208,6 +219,8 @@ class PlanningService:
                     )
                     for m in pact.members
                 ],
+                closed_at=None,
+                streak=None,
             )
         plans = {p.user_id: p for p in await store.week_plans(week.id)}
         sessions = await store.sessions(week.id)
@@ -240,6 +253,8 @@ class PlanningService:
             locks_at=week.locks_at,
             locked_at=week.locked_at,
             plans=views,
+            closed_at=week.closed_at,
+            streak=week.streak_after,
         )
 
     # --- reads ---------------------------------------------------------------------------------

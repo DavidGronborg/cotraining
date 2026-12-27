@@ -159,10 +159,13 @@ def test_reschedule_request_and_answer(pworld: PlanningWorld, api: TestClient, p
     assert again.status_code == 409 and again.json() == {"detail": "already_answered"}
 
 
-def test_no_check_in_route_exists_yet() -> None:
-    # cotraining-D8: the manual check-in (start, end) is W7's slice wp5-manual-checkin-api.
+def test_the_check_in_routes_are_the_check_in_router_s() -> None:
+    # cotraining-D8: the manual check-in (start, end, approve, dispute) landed in W7's slice
+    # wp5-manual-checkin-api, in its own router; the planning router has none of them.
     from cotraining.http import app
 
     paths = app.openapi()["paths"]
-    assert not [p for p in paths if p.startswith("/v1/sessions/") and "check" in p]
-    assert not [p for p in paths if p.endswith(("/start", "/end"))]
+    actions = ("/start", "/end", "/approve", "/dispute")
+    found = sorted(p for p in paths if p.endswith(actions))
+    assert found == sorted(f"/v1/sessions/{{session_id}}{a}" for a in actions)
+    assert all(paths[p]["post"]["tags"] == ["checkin"] for p in found)

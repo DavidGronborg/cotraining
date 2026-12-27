@@ -534,6 +534,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{session_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Session
+         * @description The partner approves the submitted session: ``verified``. Never the owner (AC-5.1).
+         */
+        post: operations["approveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{session_id}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispute Session
+         * @description The partner disputes the submitted session with a reason: ``disputed`` (one re-proof
+         *     left) or, the second time, ``missed``. Never the owner (AC-5.1).
+         */
+        post: operations["disputeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{session_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Session
+         * @description The owner ends the live session: ``submitted`` for the partner to verify, or ``missed``
+         *     below ``session_min_minutes``.
+         */
+        post: operations["endSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{session_id}/reschedule": {
         parameters: {
             query?: never;
@@ -570,6 +632,27 @@ export interface paths {
          *     original start stands (AC-3.4).
          */
         post: operations["respondReschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{session_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Session
+         * @description The owner starts the session by hand, from its slot start until its day ends: ``live``,
+         *     marked ``manual`` with no snap. On a disputed session it is the one re-proof (AC-4.15).
+         */
+        post: operations["startSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -637,6 +720,14 @@ export interface components {
             platform: string;
             /** Supports Simultaneous Capture */
             supports_simultaneous_capture: boolean;
+        };
+        /**
+         * DisputeBody
+         * @description The partner's reason for disputing the session; a blank reason is refused (409).
+         */
+        DisputeBody: {
+            /** Reason */
+            reason: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -930,6 +1021,12 @@ export interface components {
         };
         /** SessionResponse */
         SessionResponse: {
+            /** Check In Mode */
+            check_in_mode: string | null;
+            /** Dispute Reason */
+            dispute_reason: string | null;
+            /** Ended At */
+            ended_at: string | null;
             /**
              * Id
              * Format: uuid
@@ -937,6 +1034,8 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /** Missed Reason */
+            missed_reason: string | null;
             /**
              * Pact Id
              * Format: uuid
@@ -947,6 +1046,8 @@ export interface components {
              * Format: uuid
              */
             pact_week_id: string;
+            /** Reproof Count */
+            reproof_count: number;
             reschedule: components["schemas"]["RescheduleResponse"] | null;
             /** Rescheduled From */
             rescheduled_from: string | null;
@@ -960,6 +1061,10 @@ export interface components {
              * Format: date-time
              */
             slot_start_at: string;
+            /** Snap Count */
+            snap_count: number;
+            /** Started At */
+            started_at: string | null;
             /** Status */
             status: string;
             /** Tags */
@@ -969,6 +1074,10 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+            /** Verdict Source */
+            verdict_source: string | null;
+            /** Verified At */
+            verified_at: string | null;
             /**
              * Week Start
              * Format: date
@@ -1022,6 +1131,8 @@ export interface components {
         };
         /** WeekResponse */
         WeekResponse: {
+            /** Closed At */
+            closed_at: string | null;
             /** Locked At */
             locked_at: string | null;
             /**
@@ -1038,6 +1149,8 @@ export interface components {
             plans: components["schemas"]["MemberPlanResponse"][];
             /** Status */
             status: string;
+            /** Streak */
+            streak: number | null;
             /** Week Id */
             week_id: string | null;
             /**
@@ -2450,6 +2563,187 @@ export interface operations {
             };
         };
     };
+    approveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the session state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    disputeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the session state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    endSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the session state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     requestReschedule: {
         parameters: {
             query?: never;
@@ -2552,6 +2846,65 @@ export interface operations {
                 content?: never;
             };
             /** @description the planning state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such session for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the session state refuses it; detail is the code */
             409: {
                 headers: {
                     [name: string]: unknown;

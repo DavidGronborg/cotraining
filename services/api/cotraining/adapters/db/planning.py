@@ -7,7 +7,11 @@ ORM. Runs as ``ct_api`` for the member commands and as ``ct_jobs`` for the tick'
 named below, insert weeks, plans and sessions and update a week's ``status`` and ``locked_at``;
 only ``ct_api`` updates plans, sessions and reschedule requests, and only it deletes sessions.
 ``lock_week`` is ``SELECT ... FOR UPDATE`` on ``pact_weeks``: a member's plan and the tick's
-auto-plan and lock of the same week serialise on that row.
+auto-plan and lock of the same week serialise on that row. Revision 0006 (W7, the manual
+check-in) adds the session's check-in columns, which both roles update
+(``update_session_progress``), a week's ``closed_at`` and ``streak_after`` and the
+``forfeit_entries`` rows, which only ``ct_jobs`` writes (the tick's week close), and
+``pacts.forfeit_text``, which both read.
 """
 
 from __future__ import annotations
@@ -16,10 +20,11 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import ARRAY, Date, DateTime, RowMapping, Text, Uuid, bindparam, text
+from sqlalchemy import ARRAY, Date, DateTime, Integer, RowMapping, Text, Uuid, bindparam, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from cotraining.app.ports import (
+    ForfeitEntryRecord,
     PactWeekRecord,
     PlannedSessionRecord,
     PlanningMember,
@@ -30,11 +35,12 @@ from cotraining.app.ports import (
 
 _TS = DateTime(timezone=True)
 
-_PACT = text(
-    "SELECT id, status, timezone, starts_on, ends_at FROM pacts WHERE id = :id"
-).bindparams(bindparam("id", type_=Uuid()))
+_PACT_COLUMNS = "id, status, timezone, starts_on, ends_at, forfeit_text"
+_PACT = text(f"SELECT {_PACT_COLUMNS} FROM pacts WHERE id = :id").bindparams(  # noqa: S608 - constant column list
+    bindparam("id", type_=Uuid())
+)
 _ACTIVE = text(
-    "SELECT id, status, timezone, starts_on, ends_at FROM pacts WHERE status = 'active' ORDER BY id"
+    f"SELECT {_PACT_COLUMNS} FROM pacts WHERE status = 'active' ORDER BY id"  # noqa: S608 - constant column list
 )
 _MEMBERS = text(
     "SELECT m.user_id, m.weekly_target, u.display_name, u.timezone, u.locale "
@@ -42,7 +48,9 @@ _MEMBERS = text(
     "WHERE m.pact_id = :pact_id AND m.left_at IS NULL ORDER BY m.user_id"
 ).bindparams(bindparam("pact_id", type_=Uuid()))
 
-_WEEK_COLUMNS = "id, pact_id, week_start, status, locks_at, locked_at, created_at"
+_WEEK_COLUMNS = (
+    "id, pact_id, week_start, status, locks_at, locked_at, created_at, closed_at, streak_after"
+)
 _INSERT_WEEK = text(
     "INSERT INTO pact_weeks (id, pact_id, week_start, status, locks_at, locked_at, created_at) "
     "VALUES (:id, :pact_id, :week_start, :status, :locks_at, :locked_at, :created_at) "
@@ -68,6 +76,23 @@ _LOCK_WEEK = text(
 _SET_WEEK_STATUS = text(
     "UPDATE pact_weeks SET status = :status, locked_at = :locked_at WHERE id = :id"
 ).bindparams(bindparam("id", type_=Uuid()), bindparam("locked_at", type_=_TS))
+_CLOSE_WEEK = text(
+    "UPDATE pact_weeks SET status = :status, closed_at = :closed_at, "
+    "streak_after = :streak_after WHERE id = :id"
+).bindparams(
+    bindparam("id", type_=Uuid()),
+    bindparam("closed_at", type_=_TS),
+    bindparam("streak_after", type_=Integer()),
+)
+_LOCKED_WEEKS = text(
+    "SELECT w.id, w.pact_id, w.week_start, w.status, w.locks_at, w.locked_at, w.created_at, "
+    "w.closed_at, w.streak_after FROM pact_weeks w JOIN pacts p ON p.id = w.pact_id "
+    "WHERE w.status = 'locked' AND p.status = 'active' ORDER BY w.week_start, w.id"
+)
+_PACT_WEEKS = text(
+    f"SELECT {_WEEK_COLUMNS} FROM pact_weeks WHERE pact_id = :pact_id "  # noqa: S608 - constant column list
+    "ORDER BY week_start"
+).bindparams(bindparam("pact_id", type_=Uuid()))
 
 _PLAN_COLUMNS = "pact_week_id, user_id, source, target, placed, planned_at"
 _PLAN_BINDS = (
@@ -87,10 +112,16 @@ _UPDATE_PLAN = text(
     "planned_at = :planned_at WHERE pact_week_id = :pact_week_id AND user_id = :user_id"
 ).bindparams(*_PLAN_BINDS)
 
-_SESSION_COLUMNS = (
+_SESSION_INSERT_COLUMNS = (
     "id, pact_week_id, user_id, scheduled_day, slot_start_at, label, tags, status, "
     "rescheduled_from, created_at"
 )
+# The check-in columns (revision 0006, W7).
+_PROGRESS_COLUMNS = (
+    "started_at, ended_at, missed_at, missed_reason, reproof_count, check_in_mode, snap_count, "
+    "verdict_source, verified_by, verified_at, dispute_reason, disputed_at"
+)
+_SESSION_COLUMNS = f"{_SESSION_INSERT_COLUMNS}, {_PROGRESS_COLUMNS}"
 _SESSIONS = text(
     f"SELECT {_SESSION_COLUMNS} FROM planned_sessions WHERE pact_week_id = :week_id "  # noqa: S608 - constant column list
     "AND (CAST(:user_id AS uuid) IS NULL OR user_id = :user_id) ORDER BY slot_start_at, id"
@@ -99,8 +130,9 @@ _SESSION = text(
     f"SELECT {_SESSION_COLUMNS} FROM planned_sessions WHERE id = :id"  # noqa: S608 - constant column list
 ).bindparams(bindparam("id", type_=Uuid()))
 _INSERT_SESSION = text(
-    f"INSERT INTO planned_sessions ({_SESSION_COLUMNS}) VALUES (:id, :pact_week_id, :user_id, "  # noqa: S608 - constant column list
-    ":scheduled_day, :slot_start_at, :label, :tags, :status, :rescheduled_from, :created_at)"
+    f"INSERT INTO planned_sessions ({_SESSION_INSERT_COLUMNS}) VALUES (:id, :pact_week_id, "  # noqa: S608 - constant column list
+    ":user_id, :scheduled_day, :slot_start_at, :label, :tags, :status, :rescheduled_from, "
+    ":created_at)"
 ).bindparams(
     bindparam("id", type_=Uuid()),
     bindparam("pact_week_id", type_=Uuid()),
@@ -123,6 +155,60 @@ _MOVE_SESSION = text(
     bindparam("scheduled_day", type_=Date()),
     bindparam("rescheduled_from", type_=_TS),
 )
+
+_UPDATE_SESSION_PROGRESS = text(
+    "UPDATE planned_sessions SET status = :status, started_at = :started_at, "
+    "ended_at = :ended_at, missed_at = :missed_at, missed_reason = :missed_reason, "
+    "reproof_count = :reproof_count, check_in_mode = :check_in_mode, snap_count = :snap_count, "
+    "verdict_source = :verdict_source, verified_by = :verified_by, verified_at = :verified_at, "
+    "dispute_reason = :dispute_reason, disputed_at = :disputed_at WHERE id = :id"
+).bindparams(
+    bindparam("id", type_=Uuid()),
+    bindparam("started_at", type_=_TS),
+    bindparam("ended_at", type_=_TS),
+    bindparam("missed_at", type_=_TS),
+    bindparam("missed_reason", type_=Text()),
+    bindparam("reproof_count", type_=Integer()),
+    bindparam("check_in_mode", type_=Text()),
+    bindparam("snap_count", type_=Integer()),
+    bindparam("verdict_source", type_=Text()),
+    bindparam("verified_by", type_=Uuid()),
+    bindparam("verified_at", type_=_TS),
+    bindparam("dispute_reason", type_=Text()),
+    bindparam("disputed_at", type_=_TS),
+)
+_OPEN_SESSIONS = text(
+    "SELECT s.id, s.pact_week_id, s.user_id, s.scheduled_day, s.slot_start_at, s.label, s.tags, "
+    "s.status, s.rescheduled_from, s.created_at, s.started_at, s.ended_at, s.missed_at, "
+    "s.missed_reason, s.reproof_count, s.check_in_mode, s.snap_count, s.verdict_source, "
+    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at "
+    "FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
+    "JOIN pacts p ON p.id = w.pact_id "
+    "WHERE w.status = 'locked' AND p.status = 'active' AND s.status = ANY(:statuses) "
+    "ORDER BY s.slot_start_at, s.id"
+).bindparams(bindparam("statuses", type_=ARRAY(Text())))
+_HAS_LIVE = text(
+    "SELECT EXISTS (SELECT 1 FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
+    "WHERE w.pact_id = :pact_id AND s.status = 'live')"
+).bindparams(bindparam("pact_id", type_=Uuid()))
+
+_FORFEIT_COLUMNS = "id, pact_id, pact_week_id, user_id, creditor_id, forfeit_text, created_at"
+_INSERT_FORFEIT = text(
+    f"INSERT INTO forfeit_entries ({_FORFEIT_COLUMNS}) VALUES (:id, :pact_id, :pact_week_id, "  # noqa: S608 - constant column list
+    ":user_id, :creditor_id, :forfeit_text, :created_at)"
+).bindparams(
+    bindparam("id", type_=Uuid()),
+    bindparam("pact_id", type_=Uuid()),
+    bindparam("pact_week_id", type_=Uuid()),
+    bindparam("user_id", type_=Uuid()),
+    bindparam("creditor_id", type_=Uuid()),
+    bindparam("forfeit_text", type_=Text()),
+    bindparam("created_at", type_=_TS),
+)
+_FORFEITS = text(
+    f"SELECT {_FORFEIT_COLUMNS} FROM forfeit_entries WHERE pact_week_id = :id "  # noqa: S608 - constant column list
+    "ORDER BY user_id"
+).bindparams(bindparam("id", type_=Uuid()))
 
 _RESCHEDULE_COLUMNS = (
     "id, planned_session_id, requested_by, new_start_at, status, requested_at, responded_by, "
@@ -164,6 +250,8 @@ def _week(row: RowMapping) -> PactWeekRecord:
         locks_at=row["locks_at"],
         created_at=row["created_at"],
         locked_at=row["locked_at"],
+        closed_at=row["closed_at"],
+        streak_after=None if row["streak_after"] is None else int(row["streak_after"]),
     )
 
 
@@ -190,6 +278,30 @@ def _session(row: RowMapping) -> PlannedSessionRecord:
         status=row["status"],
         created_at=row["created_at"],
         rescheduled_from=row["rescheduled_from"],
+        started_at=row["started_at"],
+        ended_at=row["ended_at"],
+        missed_at=row["missed_at"],
+        missed_reason=row["missed_reason"],
+        reproof_count=int(row["reproof_count"]),
+        check_in_mode=row["check_in_mode"],
+        snap_count=int(row["snap_count"]),
+        verdict_source=row["verdict_source"],
+        verified_by=row["verified_by"],
+        verified_at=row["verified_at"],
+        dispute_reason=row["dispute_reason"],
+        disputed_at=row["disputed_at"],
+    )
+
+
+def _forfeit(row: RowMapping) -> ForfeitEntryRecord:
+    return ForfeitEntryRecord(
+        id=row["id"],
+        pact_id=row["pact_id"],
+        pact_week_id=row["pact_week_id"],
+        user_id=row["user_id"],
+        creditor_id=row["creditor_id"],
+        forfeit_text=row["forfeit_text"],
+        created_at=row["created_at"],
     )
 
 
@@ -230,6 +342,7 @@ class SqlPlanningStore:
                 )
                 for m in members.all()
             ),
+            forfeit_text=row["forfeit_text"],
         )
 
     async def pact(self, pact_id: UUID) -> PlanningPact | None:
@@ -381,3 +494,69 @@ class SqlPlanningStore:
                 "responded_at": responded_at,
             },
         )
+
+    # --- check-in (W7, revision 0006) ----------------------------------------------------------
+
+    async def update_session_progress(self, session: PlannedSessionRecord) -> None:
+        await self._connection.execute(
+            _UPDATE_SESSION_PROGRESS,
+            {
+                "id": session.id,
+                "status": session.status,
+                "started_at": session.started_at,
+                "ended_at": session.ended_at,
+                "missed_at": session.missed_at,
+                "missed_reason": session.missed_reason,
+                "reproof_count": session.reproof_count,
+                "check_in_mode": session.check_in_mode,
+                "snap_count": session.snap_count,
+                "verdict_source": session.verdict_source,
+                "verified_by": session.verified_by,
+                "verified_at": session.verified_at,
+                "dispute_reason": session.dispute_reason,
+                "disputed_at": session.disputed_at,
+            },
+        )
+
+    async def open_sessions(self, statuses: Sequence[str]) -> Sequence[PlannedSessionRecord]:
+        params = {"statuses": list(statuses)}
+        rows = (await self._connection.execute(_OPEN_SESSIONS, params)).mappings().all()
+        return [_session(row) for row in rows]
+
+    async def locked_weeks(self) -> Sequence[PactWeekRecord]:
+        rows = (await self._connection.execute(_LOCKED_WEEKS)).mappings().all()
+        return [_week(row) for row in rows]
+
+    async def pact_weeks(self, pact_id: UUID) -> Sequence[PactWeekRecord]:
+        rows = (await self._connection.execute(_PACT_WEEKS, {"pact_id": pact_id})).mappings()
+        return [_week(row) for row in rows.all()]
+
+    async def close_week(
+        self, week_id: UUID, status: str, closed_at: datetime, streak_after: int
+    ) -> None:
+        await self._connection.execute(
+            _CLOSE_WEEK,
+            {"id": week_id, "status": status, "closed_at": closed_at, "streak_after": streak_after},
+        )
+
+    async def insert_forfeit(self, entry: ForfeitEntryRecord) -> None:
+        await self._connection.execute(
+            _INSERT_FORFEIT,
+            {
+                "id": entry.id,
+                "pact_id": entry.pact_id,
+                "pact_week_id": entry.pact_week_id,
+                "user_id": entry.user_id,
+                "creditor_id": entry.creditor_id,
+                "forfeit_text": entry.forfeit_text,
+                "created_at": entry.created_at,
+            },
+        )
+
+    async def forfeits(self, week_id: UUID) -> Sequence[ForfeitEntryRecord]:
+        rows = (await self._connection.execute(_FORFEITS, {"id": week_id})).mappings().all()
+        return [_forfeit(row) for row in rows]
+
+    async def has_live_session(self, pact_id: UUID) -> bool:
+        result = await self._connection.execute(_HAS_LIVE, {"pact_id": pact_id})
+        return bool(result.scalar())

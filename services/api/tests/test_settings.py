@@ -107,6 +107,9 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "plan_label_max_chars": (int, 80),
     "plan_tags_max": (int, 5),
     "plan_tag_max_chars": (int, 32),
+    # Check-in (W7, wp5-manual-checkin-api)
+    "reproof_limit": (int, 1),
+    "dispute_reason_max_chars": (int, 200),
 }
 
 
@@ -114,8 +117,8 @@ def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
-    # + 6 outbox keys + 3 planning keys
-    assert len(names) == 83
+    # + 6 outbox keys + 3 planning keys + 2 check-in keys
+    assert len(names) == 85
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

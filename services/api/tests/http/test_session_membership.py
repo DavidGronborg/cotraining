@@ -30,6 +30,11 @@ SESSION_ROUTES = {
     ("GET", "/v1/sessions/{session_id}"),
     ("POST", "/v1/sessions/{session_id}/reschedule"),
     ("POST", "/v1/sessions/{session_id}/reschedule/respond"),
+    # The manual check-in (W7, wp5-manual-checkin-api).
+    ("POST", "/v1/sessions/{session_id}/start"),
+    ("POST", "/v1/sessions/{session_id}/end"),
+    ("POST", "/v1/sessions/{session_id}/approve"),
+    ("POST", "/v1/sessions/{session_id}/dispute"),
 }
 
 

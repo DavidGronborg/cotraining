@@ -154,6 +154,10 @@ class Settings:
     plan_tags_max: int = 5  # W6 decision 9: preset tags per planned session (proposal)
     plan_tag_max_chars: int = 32  # W6 decision 9: one tag's length cap (proposal)
 
+    # --- Check-in (W7, wp5-manual-checkin-api): see docs/DECISIONS.md W7 (wp5); proposals ---
+    reproof_limit: int = 1  # AC-4.15: re-proofs a disputed session gets (W7 decision 9)
+    dispute_reason_max_chars: int = 200  # W7 decision 9: a dispute reason's length cap (proposal)
+
 
 DEFAULTS = Settings()
 

@@ -26,9 +26,11 @@ from cotraining.adapters.db.config import database_configured
 from cotraining.adapters.db.engine import create_engine_from_env
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
+from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
+from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.identity.commands import IdentityService
 from cotraining.app.outbox import OutboxDrainer
-from cotraining.app.pact.commands import NoLiveSession, PactService
+from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import PushSender
@@ -55,6 +57,7 @@ class Container:
     provider_configured: Callable[[str], bool]
     pacts: PactService
     planning: PlanningService
+    checkin: CheckInService
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -86,16 +89,24 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         link_base_url=config.magic_link_base_url(),
         dev_gate=DevSignInPolicy(config.dev_signin(), config.environment(), settings),
     )
-    # No session exists before W6 and W8, so no pact is ever live yet (W4 decision 9).
+    # A pact is live while one of its sessions is live: the manual check-in (W7) starts them
+    # (AC-2.4; this replaces W4's NoLiveSession, decision 9).
     pacts = PactService(
         uow_factory=lambda: SqlUnitOfWork(engine),
         clock=clock,
         ids=ids,
         settings=settings,
-        live_sessions=NoLiveSession(),
+        live_sessions=PlanningLiveSessions(lambda: SqlUnitOfWork(engine)),
     )
     planning = PlanningService(
         uow_factory=lambda: SqlUnitOfWork(engine), clock=clock, ids=ids, settings=settings
+    )
+    checkin = CheckInService(
+        uow_factory=lambda: SqlUnitOfWork(engine),
+        clock=clock,
+        ids=ids,
+        settings=settings,
+        planning=planning,
     )
     return Container(
         identity=identity,
@@ -103,6 +114,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         provider_configured=verifier.configured,
         pacts=pacts,
         planning=planning,
+        checkin=checkin,
     )
 
 
@@ -140,6 +152,24 @@ def build_planning_tick(settings: Settings = DEFAULTS) -> PlanningTick | None:
     engine = create_engine_from_env()
     clock = SystemClock()
     return PlanningTick(
+        uow_factory=lambda: SqlUnitOfWork(engine),
+        clock=clock,
+        ids=Uuid7Ids(clock),
+        settings=settings,
+    )
+
+
+def build_checkin_tick(settings: Settings = DEFAULTS) -> CheckInTick | None:
+    """The tick job's check-in steps (auto-end, expire-dispute, mark-missed, auto-approve, week
+    close), or ``None`` without a database, as ``build_planning_tick`` (W7). With
+    ``COTRAINING_DATABASE_URL`` the steps connect as the tick's login, ``ct_jobs``. Never a
+    seeded random source (T7).
+    """
+    if not database_configured():
+        return None
+    engine = create_engine_from_env()
+    clock = SystemClock()
+    return CheckInTick(
         uow_factory=lambda: SqlUnitOfWork(engine),
         clock=clock,
         ids=Uuid7Ids(clock),

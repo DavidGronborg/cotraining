@@ -489,6 +489,7 @@ class PlanningPact:
     starts_on: date | None
     ends_at: datetime | None
     members: tuple[PlanningMember, ...]
+    forfeit_text: str | None = None  # copied into a forfeit entry at week close (W7)
 
     def member(self, user_id: UUID) -> PlanningMember | None:
         return next((m for m in self.members if m.id == user_id), None)
@@ -505,6 +506,8 @@ class PactWeekRecord:
     locks_at: datetime
     created_at: datetime
     locked_at: datetime | None = None
+    closed_at: datetime | None = None  # the week close (W7)
+    streak_after: int | None = None  # the pact's streak once this week closed (W7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -521,7 +524,12 @@ class WeekPlanRecord:
 
 @dataclass(frozen=True, slots=True)
 class PlannedSessionRecord:
-    """A ``planned_sessions`` row. ``status`` is a ``SessionStatus`` value."""
+    """A ``planned_sessions`` row. ``status`` is a ``SessionStatus`` value.
+
+    The check-in columns (revision 0006, W7): ``check_in_mode`` is a ``CheckInMode`` value once
+    the owner started it (``manual`` for cotraining-D8), ``verdict_source`` a ``VerdictSource``
+    value once verified (``verified_by`` is ``None`` for the automatic approval), and
+    ``missed_reason`` a ``SessionMissedReason`` value once missed."""
 
     id: UUID
     pact_week_id: UUID
@@ -533,6 +541,18 @@ class PlannedSessionRecord:
     status: str
     created_at: datetime
     rescheduled_from: datetime | None = None
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    missed_at: datetime | None = None
+    missed_reason: str | None = None
+    reproof_count: int = 0
+    check_in_mode: str | None = None
+    snap_count: int = 0
+    verdict_source: str | None = None
+    verified_by: UUID | None = None
+    verified_at: datetime | None = None
+    dispute_reason: str | None = None
+    disputed_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -547,6 +567,21 @@ class RescheduleRecord:
     requested_at: datetime
     responded_by: UUID | None = None
     responded_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ForfeitEntryRecord:
+    """A ``forfeit_entries`` row: one per member who missed target in a closed week (AC-5.8).
+
+    ``creditor_id`` is the other current member; ``forfeit_text`` is the pact's, copied."""
+
+    id: UUID
+    pact_id: UUID
+    pact_week_id: UUID
+    user_id: UUID
+    creditor_id: UUID | None
+    forfeit_text: str | None
+    created_at: datetime
 
 
 class PlanningStore(Protocol):
@@ -615,9 +650,41 @@ class PlanningStore(Protocol):
         self, request_id: UUID, status: str, responded_by: UUID, responded_at: datetime
     ) -> None: ...
 
+    # --- check-in (W7, wp5-manual-checkin-api) ---------------------------------------------
+
+    async def update_session_progress(self, session: PlannedSessionRecord) -> None:
+        """Write the session's ``status`` and its check-in columns, by id."""
+        ...
+
+    async def open_sessions(self, statuses: Sequence[str]) -> Sequence[PlannedSessionRecord]:
+        """Sessions in ``statuses`` of ``locked`` weeks of ``active`` pacts, by start, then id."""
+        ...
+
+    async def locked_weeks(self) -> Sequence[PactWeekRecord]:
+        """The ``locked`` weeks of ``active`` pacts, by week start, then id."""
+        ...
+
+    async def pact_weeks(self, pact_id: UUID) -> Sequence[PactWeekRecord]:
+        """Every week row of the pact, by week start."""
+        ...
+
+    async def close_week(
+        self, week_id: UUID, status: str, closed_at: datetime, streak_after: int
+    ) -> None: ...
+
+    async def insert_forfeit(self, entry: ForfeitEntryRecord) -> None: ...
+
+    async def forfeits(self, week_id: UUID) -> Sequence[ForfeitEntryRecord]:
+        """The week's forfeit entries, by user id."""
+        ...
+
+    async def has_live_session(self, pact_id: UUID) -> bool:
+        """Whether one of the pact's sessions is ``live`` (AC-2.4)."""
+        ...
+
 
 class LiveSessionProbe(Protocol):
-    """Whether a pact has a live session now (AC-2.4). Sessions arrive in W6 and W8."""
+    """Whether a pact has a live session now (AC-2.4): a manual check-in since W7."""
 
     async def is_live(self, pact_id: UUID) -> bool: ...
 

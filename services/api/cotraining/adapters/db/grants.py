@@ -24,7 +24,11 @@ before its lock); ``ct_jobs`` reads and inserts weeks, plans and sessions, updat
 ``status`` and ``locked_at``, reads the pact, member and user columns the tick's planning steps
 need, and inserts into the outbox with ``SELECT (dedupe_key)`` for its ``ON CONFLICT`` (amending
 W5 decision 6); ``ct_readonly`` reads every planning column except a session's ``label`` and
-``tags``.
+``tags``. The check-in (revision 0006, W7 wp5-manual-checkin-api): ``ct_api`` and ``ct_jobs``
+update a session's ``status`` and its check-in columns; ``ct_jobs`` also updates a week's
+``closed_at`` and ``streak_after``, reads ``pacts.forfeit_text`` and reads and inserts
+``forfeit_entries``; ``ct_readonly`` reads every new column except the free text
+(``planned_sessions.dispute_reason``, ``forfeit_entries.forfeit_text``).
 """
 
 from __future__ import annotations
@@ -58,6 +62,26 @@ def _api(*, update: set[str] | None = None, delete: bool = False) -> RoleGrant:
     table = {"SELECT", "INSERT"} | ({"DELETE"} if delete else set())
     columns = {"UPDATE": frozenset(update)} if update else {}
     return RoleGrant(table_privileges=frozenset(table), column_privileges=columns)
+
+
+# The session columns the check-in commands and steps write (revision 0006, W7).
+_CHECKIN_UPDATE: frozenset[str] = frozenset(
+    {
+        "status",
+        "started_at",
+        "ended_at",
+        "missed_at",
+        "missed_reason",
+        "reproof_count",
+        "check_in_mode",
+        "snap_count",
+        "verdict_source",
+        "verified_by",
+        "verified_at",
+        "dispute_reason",
+        "disputed_at",
+    }
+)
 
 
 def _readonly(*columns: str) -> RoleGrant:
@@ -139,10 +163,13 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 "renewed_at",
             }
         ),
-        # The tick's planning steps read which pacts are active, their zone and their weeks (W6).
+        # The tick's planning steps read which pacts are active, their zone and their weeks (W6);
+        # week close copies the forfeit text into a forfeit entry (W7).
         JOBS: RoleGrant(
             column_privileges={
-                "SELECT": frozenset({"id", "status", "timezone", "starts_on", "ends_at"})
+                "SELECT": frozenset(
+                    {"id", "status", "timezone", "starts_on", "ends_at", "forfeit_text"}
+                )
             }
         ),
         READONLY: _readonly(
@@ -222,9 +249,18 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     # The planning tables (revision 0005, W6 wp3-planning-api).
     "pact_weeks": {
         API: _api(update={"status", "locked_at"}),
-        JOBS: _api(update={"status", "locked_at"}),
+        # Week close writes the outcome, its instant and the streak (W7).
+        JOBS: _api(update={"status", "locked_at", "closed_at", "streak_after"}),
         READONLY: _readonly(
-            "id", "pact_id", "week_start", "status", "locks_at", "locked_at", "created_at"
+            "id",
+            "pact_id",
+            "week_start",
+            "status",
+            "locks_at",
+            "locked_at",
+            "created_at",
+            "closed_at",
+            "streak_after",
         ),
     },
     "week_plans": {
@@ -233,9 +269,12 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
         READONLY: _readonly("pact_week_id", "user_id", "source", "target", "placed", "planned_at"),
     },
     "planned_sessions": {
-        API: _api(update={"scheduled_day", "slot_start_at", "rescheduled_from"}, delete=True),
-        JOBS: _api(),
-        # Not label or tags: a session's free text (W6).
+        API: _api(
+            update={"scheduled_day", "slot_start_at", "rescheduled_from", *_CHECKIN_UPDATE},
+            delete=True,
+        ),
+        JOBS: _api(update=set(_CHECKIN_UPDATE)),
+        # Not label, tags or dispute_reason: a session's free text (W6, W7).
         READONLY: _readonly(
             "id",
             "pact_week_id",
@@ -245,6 +284,17 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "status",
             "rescheduled_from",
             "created_at",
+            "started_at",
+            "ended_at",
+            "missed_at",
+            "missed_reason",
+            "reproof_count",
+            "check_in_mode",
+            "snap_count",
+            "verdict_source",
+            "verified_by",
+            "verified_at",
+            "disputed_at",
         ),
     },
     "reschedule_requests": {
@@ -258,6 +308,14 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "requested_at",
             "responded_by",
             "responded_at",
+        ),
+    },
+    # The forfeit entries (revision 0006, W7): written by week close; no update, no delete.
+    "forfeit_entries": {
+        JOBS: _api(),
+        # Not forfeit_text: the pact's free text.
+        READONLY: _readonly(
+            "id", "pact_id", "pact_week_id", "user_id", "creditor_id", "created_at"
         ),
     },
 }

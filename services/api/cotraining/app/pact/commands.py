@@ -66,7 +66,8 @@ from cotraining.settings import Settings
 
 
 class NoLiveSession:
-    """The ``LiveSessionProbe`` until sessions exist (W6, W8): no pact is ever live."""
+    """A ``LiveSessionProbe`` for which no pact is ever live: tests only since W7, whose
+    production probe is ``cotraining.app.checkin.commands.PlanningLiveSessions``."""
 
     async def is_live(self, pact_id: UUID) -> bool:
         return False

@@ -62,3 +62,6 @@ Credential = Annotated[str, Field(min_length=1, max_length=DEFAULTS.credential_f
 # A planned session's label and one of its preset tags (W6 decision 9).
 SlotLabel = Annotated[str, Field(min_length=1, max_length=DEFAULTS.plan_label_max_chars)]
 SlotTag = Annotated[str, Field(min_length=1, max_length=DEFAULTS.plan_tag_max_chars)]
+# The partner's dispute reason (W7 decision 9): no minimum here, so a blank reason reaches the
+# session machine, which refuses it ``reason_required`` (AC-5.1).
+DisputeReason = Annotated[str, Field(max_length=DEFAULTS.dispute_reason_max_chars)]

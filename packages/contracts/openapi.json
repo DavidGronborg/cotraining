@@ -173,6 +173,22 @@
         "title": "DeviceResponse",
         "type": "object"
       },
+      "DisputeBody": {
+        "additionalProperties": false,
+        "description": "The partner's reason for disputing the session; a blank reason is refused (409).",
+        "properties": {
+          "reason": {
+            "maxLength": 200,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "DisputeBody",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -992,6 +1008,40 @@
       },
       "SessionResponse": {
         "properties": {
+          "check_in_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Mode"
+          },
+          "dispute_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1000,6 +1050,17 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "missed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed Reason"
           },
           "pact_id": {
             "format": "uuid",
@@ -1010,6 +1071,10 @@
             "format": "uuid",
             "title": "Pact Week Id",
             "type": "string"
+          },
+          "reproof_count": {
+            "title": "Reproof Count",
+            "type": "integer"
           },
           "reschedule": {
             "anyOf": [
@@ -1043,6 +1108,22 @@
             "title": "Slot Start At",
             "type": "string"
           },
+          "snap_count": {
+            "title": "Snap Count",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1058,6 +1139,29 @@
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "verdict_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Source"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
           },
           "week_start": {
             "format": "date",
@@ -1077,7 +1181,16 @@
           "label",
           "tags",
           "rescheduled_from",
-          "reschedule"
+          "reschedule",
+          "started_at",
+          "ended_at",
+          "check_in_mode",
+          "snap_count",
+          "verdict_source",
+          "verified_at",
+          "missed_reason",
+          "dispute_reason",
+          "reproof_count"
         ],
         "title": "SessionResponse",
         "type": "object"
@@ -1186,6 +1299,18 @@
       },
       "WeekResponse": {
         "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
           "locked_at": {
             "anyOf": [
               {
@@ -1219,6 +1344,17 @@
             "title": "Status",
             "type": "string"
           },
+          "streak": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Streak"
+          },
           "week_id": {
             "anyOf": [
               {
@@ -1244,7 +1380,9 @@
           "status",
           "locks_at",
           "locked_at",
-          "plans"
+          "plans",
+          "closed_at",
+          "streak"
         ],
         "title": "WeekResponse",
         "type": "object"
@@ -2724,6 +2862,199 @@
         ]
       }
     },
+    "/v1/sessions/{session_id}/approve": {
+      "post": {
+        "description": "The partner approves the submitted session: ``verified``. Never the owner (AC-5.1).",
+        "operationId": "approveSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session for this caller"
+          },
+          "409": {
+            "description": "the session state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Approve Session",
+        "tags": [
+          "checkin"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/dispute": {
+      "post": {
+        "description": "The partner disputes the submitted session with a reason: ``disputed`` (one re-proof\nleft) or, the second time, ``missed``. Never the owner (AC-5.1).",
+        "operationId": "disputeSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session for this caller"
+          },
+          "409": {
+            "description": "the session state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Dispute Session",
+        "tags": [
+          "checkin"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/end": {
+      "post": {
+        "description": "The owner ends the live session: ``submitted`` for the partner to verify, or ``missed``\nbelow ``session_min_minutes``.",
+        "operationId": "endSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session for this caller"
+          },
+          "409": {
+            "description": "the session state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "End Session",
+        "tags": [
+          "checkin"
+        ]
+      }
+    },
     "/v1/sessions/{session_id}/reschedule": {
       "post": {
         "description": "Ask the partner to move one of the caller's sessions of a locked week: before it starts,\nat most ``reschedules_per_user_per_week``, to a future start in the same week (AC-3.4).",
@@ -2863,6 +3194,67 @@
         "summary": "Respond Reschedule",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/start": {
+      "post": {
+        "description": "The owner starts the session by hand, from its slot start until its day ends: ``live``,\nmarked ``manual`` with no snap. On a disputed session it is the one re-proof (AC-4.15).",
+        "operationId": "startSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session for this caller"
+          },
+          "409": {
+            "description": "the session state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Start Session",
+        "tags": [
+          "checkin"
         ]
       }
     }

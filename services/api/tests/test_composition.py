@@ -16,6 +16,7 @@ import pytest
 
 from cotraining import composition
 from cotraining.adapters.auth.providers import HttpsJwks
+from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.planning.commands import PlanningService
 from cotraining.composition import LazyContainer, ServiceUnavailable, build_container
 from cotraining.settings import DEFAULTS
@@ -175,3 +176,16 @@ def test_the_verifier_refreshes_through_the_same_key_set_client(
     fetch = verifier._jwks_for  # type: ignore[attr-defined]  # noqa: SLF001
     assert isinstance(fetch, HttpsJwks)
     assert verifier._refresh_jwks == fetch.refresh  # type: ignore[attr-defined]  # noqa: SLF001
+
+
+def test_the_graph_wires_the_check_in_and_the_session_backed_live_probe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # W7: live sessions exist, so the pact service asks the sessions (AC-2.4).
+    monkeypatch.setattr(composition, "create_engine_from_env", lambda: object())
+    monkeypatch.setenv(
+        "COTRAINING_JWT_SIGNING_KEY", secrets.token_urlsafe(DEFAULTS.signing_key_min_bytes)
+    )
+    container = build_container()
+    assert isinstance(container.checkin, CheckInService)
+    assert isinstance(container.pacts._live, PlanningLiveSessions)  # noqa: SLF001 - wiring under test

@@ -22,7 +22,9 @@ between a send and its commit sends that message again. ``last_error`` holds one
 codes below, never an exception's text, a token or a body.
 
 The first trigger that enqueues is ``plan_locked``, from the tick's plan-lock step (W6,
-``wp3-planning-api``: ``cotraining.app.planning.tick``); the other triggers are W16's
+``wp3-planning-api``: ``cotraining.app.planning.tick``); the manual check-in (W7,
+``wp5-manual-checkin-api``: ``cotraining.app.checkin``) enqueues ``session_finished``,
+``proof_approved`` and ``proof_disputed``; the other triggers are W16's
 (``wp7-triggers-nudges``). No ``PushSender`` adapter exists before the WP4 gate (D6, W5 decision
 7): the tick job runs the drain only when one is injected, so a queued message is never sent.
 """

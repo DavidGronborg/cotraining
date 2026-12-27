@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Self
 
 from cotraining.app.ports import (
     DeviceRecord,
+    ForfeitEntryRecord,
     IdentityTaken,
     InvalidProviderToken,
     InviteRecord,
@@ -305,12 +306,14 @@ class InMemoryPactStore:
 
 @dataclass
 class PlanningTables:
-    """The in-memory planning rows (revision 0005)."""
+    """The in-memory planning rows (revisions 0005 and 0006)."""
 
     weeks: dict[uuid.UUID, PactWeekRecord] = field(default_factory=dict)
     plans: dict[tuple[uuid.UUID, uuid.UUID], WeekPlanRecord] = field(default_factory=dict)
     sessions: dict[uuid.UUID, PlannedSessionRecord] = field(default_factory=dict)
     reschedules: dict[uuid.UUID, RescheduleRecord] = field(default_factory=dict)
+    # Keyed by (pact_week_id, user_id): uq_forfeit_entries_week_member (W7).
+    forfeits: dict[tuple[uuid.UUID, uuid.UUID], ForfeitEntryRecord] = field(default_factory=dict)
 
 
 class InMemoryPlanningStore:
@@ -353,6 +356,7 @@ class InMemoryPlanningStore:
             starts_on=pact.starts_on,
             ends_at=pact.ends_at,
             members=tuple(sorted(members, key=lambda m: m.id)),
+            forfeit_text=pact.forfeit_text,
         )
 
     async def pact(self, pact_id: uuid.UUID) -> PlanningPact | None:
@@ -493,6 +497,81 @@ class InMemoryPlanningStore:
         row = self.tables.reschedules[request_id]
         self.tables.reschedules[request_id] = replace(
             row, status=status, responded_by=responded_by, responded_at=responded_at
+        )
+
+    # --- check-in (W7, revision 0006) ----------------------------------------------------------
+
+    async def update_session_progress(self, session: PlannedSessionRecord) -> None:
+        row = self.tables.sessions[session.id]
+        self.tables.sessions[session.id] = replace(
+            row,
+            status=session.status,
+            started_at=session.started_at,
+            ended_at=session.ended_at,
+            missed_at=session.missed_at,
+            missed_reason=session.missed_reason,
+            reproof_count=session.reproof_count,
+            check_in_mode=session.check_in_mode,
+            snap_count=session.snap_count,
+            verdict_source=session.verdict_source,
+            verified_by=session.verified_by,
+            verified_at=session.verified_at,
+            dispute_reason=session.dispute_reason,
+            disputed_at=session.disputed_at,
+        )
+
+    def _active_pact(self, pact_id: uuid.UUID) -> bool:
+        pact = self._pacts.tables.pacts.get(pact_id)
+        return pact is not None and pact.status == "active"
+
+    async def locked_weeks(self) -> Sequence[PactWeekRecord]:
+        rows = [
+            w
+            for w in self.tables.weeks.values()
+            if w.status == "locked" and self._active_pact(w.pact_id)
+        ]
+        return sorted(rows, key=lambda w: (w.week_start, w.id))
+
+    async def open_sessions(self, statuses: Sequence[str]) -> Sequence[PlannedSessionRecord]:
+        weeks = {w.id for w in await self.locked_weeks()}
+        wanted = set(statuses)
+        rows = [
+            s
+            for s in self.tables.sessions.values()
+            if s.pact_week_id in weeks and s.status in wanted
+        ]
+        return sorted(rows, key=lambda s: (s.slot_start_at, s.id))
+
+    async def pact_weeks(self, pact_id: uuid.UUID) -> Sequence[PactWeekRecord]:
+        rows = [w for w in self.tables.weeks.values() if w.pact_id == pact_id]
+        return sorted(rows, key=lambda w: w.week_start)
+
+    async def close_week(
+        self, week_id: uuid.UUID, status: str, closed_at: datetime, streak_after: int
+    ) -> None:
+        if streak_after < 0:
+            raise ConstraintViolation("ck_pact_weeks_closed")
+        self.tables.weeks[week_id] = replace(
+            self.tables.weeks[week_id],
+            status=status,
+            closed_at=closed_at,
+            streak_after=streak_after,
+        )
+
+    async def insert_forfeit(self, entry: ForfeitEntryRecord) -> None:
+        key = (entry.pact_week_id, entry.user_id)
+        if key in self.tables.forfeits:
+            raise ConstraintViolation("uq_forfeit_entries_week_member")
+        self.tables.forfeits[key] = entry
+
+    async def forfeits(self, week_id: uuid.UUID) -> Sequence[ForfeitEntryRecord]:
+        rows = [f for f in self.tables.forfeits.values() if f.pact_week_id == week_id]
+        return sorted(rows, key=lambda f: f.user_id)
+
+    async def has_live_session(self, pact_id: uuid.UUID) -> bool:
+        weeks = {w.id for w in self.tables.weeks.values() if w.pact_id == pact_id}
+        return any(
+            s.pact_week_id in weeks and s.status == "live" for s in self.tables.sessions.values()
         )
 
 

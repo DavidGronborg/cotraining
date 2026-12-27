@@ -94,7 +94,7 @@ async def test_upgrade_creates_the_planning_tables_owned_by_ct_owner(fresh_db: T
             f"SELECT tableowner FROM pg_tables WHERE tablename = '{table}'",  # noqa: S608 - constant names
         )
         assert owner == OWNER, table
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0005"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0006"
 
 
 async def test_a_week_starts_on_a_monday_and_is_unique_per_pact(fresh_db: TestDb) -> None:
@@ -182,7 +182,9 @@ async def test_ct_jobs_reads_only_what_the_tick_needs(fresh_db: TestDb) -> None:
     await _seeded(fresh_db)
     assert await _scalar(fresh_db, "SELECT count(timezone) FROM pacts", user=JOBS) == 1
     assert await _scalar(fresh_db, "SELECT count(locale) FROM users", user=JOBS) == 1
-    await _refused(fresh_db, JOBS, "SELECT forfeit_text FROM pacts")
+    # Since revision 0006 ct_jobs reads pacts.forfeit_text: week close copies it into a forfeit
+    # entry (AC-5.8, W7). It still reads no other pact column the tick does not need.
+    await _refused(fresh_db, JOBS, "SELECT created_by FROM pacts")
     await _refused(fresh_db, JOBS, "SELECT email FROM users")
     await _refused(fresh_db, JOBS, "SELECT joined_at FROM pact_members")
     await _refused(fresh_db, JOBS, "SELECT created_at FROM notification_outbox")
@@ -216,4 +218,4 @@ async def test_downgrade_to_0004_drops_the_planning_tables_and_the_jobs_grants(
     assert await _scalar(fresh_db, "SELECT count(*) FROM pacts") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0005"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0006"

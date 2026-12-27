@@ -74,11 +74,13 @@ class _Candidate:
     members: tuple[UUID, ...]
 
 
-def _lang(member: PlanningMember) -> Lang:
+def recipient_lang(member: PlanningMember) -> Lang:
+    """The push language of a recipient: English for ``en``, else Danish."""
     return "en" if member.locale == "en" else "da"
 
 
-def _partner_name(partner: PlanningMember | None, lang: Lang) -> str:
+def partner_name(partner: PlanningMember | None, lang: Lang) -> str:
+    """The partner's display name in a push, or ``PARTNER_FALLBACK`` without one."""
     name = None if partner is None else partner.display_name
     return name if name is not None and name.split() else PARTNER_FALLBACK[lang]
 
@@ -265,7 +267,7 @@ class PlanningTick:
             await store.set_week_status(week.id, locked.state.status.value, now)
             for member in pact.members:
                 partner = next((m for m in pact.members if m.id != member.id), None)
-                lang = _lang(member)
+                lang = recipient_lang(member)
                 await enqueue_push(
                     uow,
                     message_id=self._ids.new_id(),
@@ -274,7 +276,7 @@ class PlanningTick:
                     recipient=member,
                     lang=lang,
                     variant_index=0,
-                    partner_first_name=_partner_name(partner, lang),
+                    partner_first_name=partner_name(partner, lang),
                     due_at=now,
                     policy=QuietPolicy.hold,
                     now=now,

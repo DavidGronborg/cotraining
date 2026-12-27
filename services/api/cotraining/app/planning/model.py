@@ -58,7 +58,11 @@ class RescheduleView:
 
 @dataclass(frozen=True, slots=True)
 class SessionView:
-    """One planned session, addressable by id (cotraining-D8: the manual check-in extends it)."""
+    """One planned session, addressable by id, with its check-in (cotraining-D8, W7).
+
+    ``check_in_mode`` is ``manual`` once the owner started it by hand, ``verdict_source``
+    ``partner`` or ``auto`` once verified; ``dispute_reason`` is the partner's text, shown to
+    both members."""
 
     id: UUID
     pact_id: UUID
@@ -72,6 +76,15 @@ class SessionView:
     tags: Sequence[str]
     rescheduled_from: datetime | None
     reschedule: RescheduleView | None  # the latest request on it, if any
+    started_at: datetime | None
+    ended_at: datetime | None
+    check_in_mode: str | None
+    snap_count: int
+    verdict_source: str | None
+    verified_at: datetime | None
+    missed_reason: str | None
+    dispute_reason: str | None
+    reproof_count: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,7 +105,8 @@ class MemberPlanView:
 
 @dataclass(frozen=True, slots=True)
 class WeekView:
-    """A pact week: ``week_id`` is ``None`` while nobody has planned it yet."""
+    """A pact week: ``week_id`` is ``None`` while nobody has planned it yet; ``closed_at`` and
+    ``streak`` (the pact's streak once this week closed) are ``None`` until it closes (W7)."""
 
     pact_id: UUID
     week_id: UUID | None
@@ -101,3 +115,5 @@ class WeekView:
     locks_at: datetime
     locked_at: datetime | None
     plans: Sequence[MemberPlanView]
+    closed_at: datetime | None
+    streak: int | None

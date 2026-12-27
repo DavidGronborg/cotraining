@@ -1,4 +1,5 @@
-"""An app on the fakes: the identity, pact and planning services of ``tests.app``, no database."""
+"""An app on the fakes: the identity, pact, planning and check-in services of ``tests.app``, no
+database."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.composition import Container
@@ -40,6 +42,20 @@ def _planning(world: World) -> PlanningService:
     )
 
 
+def _checkin(world: World) -> CheckInService:
+    """The world's check-in service; any other ``World`` gets one on its own fakes."""
+    found = getattr(world, "checkin", None)
+    if isinstance(found, CheckInService):
+        return found
+    return CheckInService(
+        uow_factory=world.uow,
+        clock=world.clock,
+        ids=world.ids,
+        settings=world.settings,
+        planning=_planning(world),
+    )
+
+
 def container_for(world: World, *, google: bool = True) -> Container:
     configured = {"apple", "google"} if google else {"apple"}
     return Container(
@@ -48,6 +64,7 @@ def container_for(world: World, *, google: bool = True) -> Container:
         provider_configured=lambda provider: provider in configured,
         pacts=_pacts(world),
         planning=_planning(world),
+        checkin=_checkin(world),
     )
 
 

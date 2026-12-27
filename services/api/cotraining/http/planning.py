@@ -5,7 +5,8 @@ Every route needs a bearer token (router dependency ``current_user``, AC-X8). Th
 ``/v1/sessions/{session_id}...`` routes on ``require_session_member``; both answer 404 with one
 body before the request body is read (AC-X7). A refused command answers 409 with its stable code
 as ``detail``. A planned session is addressable by id (``GET /v1/sessions/{session_id}``) for
-cotraining-D8's manual check-in, whose start and end routes are W7's: none is here.
+cotraining-D8's manual check-in, whose start, end, approve and dispute routes are
+``cotraining.http.checkin`` (W7); the session and week responses here carry its fields.
 """
 
 from __future__ import annotations
@@ -113,6 +114,16 @@ class SessionResponse(BaseModel):
     tags: list[str]
     rescheduled_from: datetime | None
     reschedule: RescheduleResponse | None
+    # The check-in (cotraining-D8, W7): ``check_in_mode`` is ``manual`` once started by hand.
+    started_at: datetime | None
+    ended_at: datetime | None
+    check_in_mode: str | None
+    snap_count: int
+    verdict_source: str | None
+    verified_at: datetime | None
+    missed_reason: str | None
+    dispute_reason: str | None
+    reproof_count: int
 
 
 class MemberPlanResponse(BaseModel):
@@ -135,6 +146,8 @@ class WeekResponse(BaseModel):
     locks_at: datetime
     locked_at: datetime | None
     plans: list[MemberPlanResponse]
+    closed_at: datetime | None
+    streak: int | None
 
 
 def _reschedule(view: RescheduleView | None) -> RescheduleResponse | None:
@@ -165,6 +178,15 @@ def session_response(view: SessionView) -> SessionResponse:
         tags=list(view.tags),
         rescheduled_from=view.rescheduled_from,
         reschedule=_reschedule(view.reschedule),
+        started_at=view.started_at,
+        ended_at=view.ended_at,
+        check_in_mode=view.check_in_mode,
+        snap_count=view.snap_count,
+        verdict_source=view.verdict_source,
+        verified_at=view.verified_at,
+        missed_reason=view.missed_reason,
+        dispute_reason=view.dispute_reason,
+        reproof_count=view.reproof_count,
     )
 
 
@@ -189,6 +211,8 @@ def week_response(view: WeekView) -> WeekResponse:
         locks_at=view.locks_at,
         locked_at=view.locked_at,
         plans=[_plan(p) for p in view.plans],
+        closed_at=view.closed_at,
+        streak=view.streak,
     )
 
 
