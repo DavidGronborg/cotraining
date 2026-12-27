@@ -25,3 +25,12 @@ export const DIMMED = 0.45;
 
 /** A full circle for any square side (half the side or more). */
 export const ROUND = 999;
+
+/** The at-risk ring's peak scale while it pulses (UX-SPEC 10: at risk "runs a ring"); its rest scale is 1. */
+export const PULSE_SCALE = 1.08;
+
+/** The milestone halo's scale before it springs in once (DESIGN-SYSTEM streak states: milestone halo). */
+export const HALO_START_SCALE = 0.6;
+
+/** The band's opacity at the start of a state change; it fades to 1 (UX-SPEC 12 motion). */
+export const ENTER_OPACITY = 0;

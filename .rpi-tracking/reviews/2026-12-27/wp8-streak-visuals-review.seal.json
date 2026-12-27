@@ -1,0 +1,125 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp8-streak-visuals",
+  "run": "wf-wave-wp0-hosted-jobs-db",
+  "label": "review:wp8-streak-visuals",
+  "sealedAt": "2026-12-27T12:21:50.437Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-27/wp8-streak-visuals-review.md",
+    "sha256": "365a53299fc312f5b76bd5a5174ec552dfe5b28f71f2fe58501320c7e1ebd98f"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6"
+  },
+  "head": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "54010d602541b01496063eebb2e2e90e29b04581e028f6f22b11d793fe5d9d6a",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/components/PactBand.test.tsx",
+      "sha256": "3095391dd3c1cfe642023ed4029a81655f48750c635e6abe971a91122670af3f",
+      "delta": "bc7940082e2c5d0657ca02c0ecdd92f4f83e9747175945a7ecc9310d27185dba"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/PactBand.tsx",
+      "sha256": "ef296690a85027773c34c5f789fba417c2e5c5b9462bfe295c37dd2f962c764a",
+      "delta": "6b2575a691711797f9e3985a4252654f673478141b37fe8887f86bc8028728c5"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/metrics.ts",
+      "sha256": "31ceb5236ab8be6fe51c5c595cb68d89401aa00e016fad52b137e1d8244895b3",
+      "delta": "a87195514b82d233321172b69b662acf6734e00ae592d116aefbfcc79a82f863"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/streak-motion.test.tsx",
+      "sha256": "993d3ce3ba8eed61dc705960b522130c4232086ebe76b2b9dd8ca0dc348875d7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/components/streak-motion.tsx",
+      "sha256": "2218c02fdddc8a67a0219a9c515b032b9fa87ac0a13765c73e15332dec14786f",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/useReducedMotion.test.ts",
+      "sha256": "aba70ef00ada14891240fb3b31a0e93e2d24bf0fda21f5c249e6ad9b4399c09d",
+      "delta": "8250e5fcc76c59e367934fcf5312dd94cca26cdddf04f74467c020b4e544b910"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/useReducedMotion.ts",
+      "sha256": "88705c887cdbf0b69953ebf65d97491378b3d91c300db970eadfc438424c8af3",
+      "delta": "17c5206a93442be6b86a08d64229130153e0f35c9a72921a437aca38f6bfb329"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp8-streak-visuals-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp8-streak-visuals.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp8-streak-visuals-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp8-streak-visuals-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp8-streak-visuals-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -2,19 +2,28 @@
 // (`streak_state`); this component only draws them. Each state has its own shape and words, never colour
 // alone (UX-SPEC 12): building glows, at risk dims the band and runs a ring with the hours left, rescued
 // carries a repair mark, lost is grey and struck through with "Nobody's fault", milestone is a solid chip
-// with a halo. No flame, no daily count (pact rule 1). No animation ships here: the milestone halo and the
-// glow are still, which is also their reduced-motion branch (AC-8.9); the motion work adds the movement.
+// with a halo. No flame, no daily count (pact rule 1). The movement (the at-risk ring's pulse, the milestone
+// halo springing in once, the fade on a state change) lives in streak-motion.tsx; the still render here is
+// its reduced-motion branch and carries the same marks and words (E8-7, AC-8.9).
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { edgeSm, hairline, radius, space, themes, type } from '../lib/tokens';
 import { DIMMED, ROUND } from './metrics';
+import { useStreakMotion } from './streak-motion';
 
 // Light theme until a useTheme() hook switches themes (W2 decision 7).
 const c = themes.light;
 
 export type StreakState = 'building' | 'at_risk' | 'rescued' | 'lost' | 'milestone';
+
+/** Every `streak_state` the domain names (services/api/cotraining/domain/streak.py), in its order. */
+export const STREAK_STATES = ['building', 'at_risk', 'rescued', 'lost', 'milestone'] as const satisfies readonly StreakState[];
+
+// A state added to the union without a place in STREAK_STATES fails here.
+const everyStateListed: StreakState extends (typeof STREAK_STATES)[number] ? true : never = true;
+void everyStateListed;
 
 /** At risk always says how many hours are left (`streak_risk_hours`); the other states take none. */
 export type StreakProps =
@@ -41,10 +50,15 @@ function useStreakWords(props: StreakProps): { state: string; weeks: string; hou
 /** The band object itself: a bar with the state's mark. Decorative; the chip carries the words. */
 function Band({ state }: { state: StreakState }): ReactElement {
   const l = look[state];
+  const motion = useStreakMotion(state);
   return (
-    <View accessible={false} style={styles.bandBox}>
-      {state === 'milestone' && <View testID="pact-halo" style={[styles.halo, { borderColor: l.edge }]} />}
-      {state === 'at_risk' && <View testID="pact-ring" style={[styles.ring, { borderColor: l.edge }]} />}
+    <Animated.View accessible={false} testID={`streak-visual-${state}`} style={[styles.bandBox, motion.band]}>
+      {state === 'milestone' && (
+        <Animated.View testID="pact-halo" style={[styles.halo, { borderColor: l.edge }, motion.halo]} />
+      )}
+      {state === 'at_risk' && (
+        <Animated.View testID="pact-ring" style={[styles.ring, { borderColor: l.edge }, motion.ring]} />
+      )}
       <View
         testID="pact-band"
         style={[
@@ -60,7 +74,7 @@ function Band({ state }: { state: StreakState }): ReactElement {
         </View>
       )}
       {state === 'lost' && <View testID="pact-strike" style={[styles.strike, { backgroundColor: l.ink }]} />}
-    </View>
+    </Animated.View>
   );
 }
 
