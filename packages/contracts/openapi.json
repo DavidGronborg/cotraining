@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "BadgeResponse": {
+        "properties": {
+          "awarded_at": {
+            "format": "date-time",
+            "title": "Awarded At",
+            "type": "string"
+          },
+          "badge": {
+            "title": "Badge",
+            "type": "string"
+          }
+        },
+        "required": [
+          "badge",
+          "awarded_at"
+        ],
+        "title": "BadgeResponse",
+        "type": "object"
+      },
       "DevSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -187,6 +206,103 @@
           "reason"
         ],
         "title": "DisputeBody",
+        "type": "object"
+      },
+      "ForfeitResponse": {
+        "description": "A ledger entry: the pact's forfeit text owed to the creditor; never an amount (E6-4).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creditor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creditor Id"
+          },
+          "forfeit_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Text"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pact_week_id": {
+            "format": "uuid",
+            "title": "Pact Week Id",
+            "type": "string"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "settled_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled By"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Start"
+          }
+        },
+        "required": [
+          "id",
+          "pact_week_id",
+          "week_start",
+          "user_id",
+          "creditor_id",
+          "forfeit_text",
+          "created_at",
+          "settled_at",
+          "settled_by"
+        ],
+        "title": "ForfeitResponse",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -529,6 +645,51 @@
         "title": "MemberPlanResponse",
         "type": "object"
       },
+      "MemberRecapResponse": {
+        "properties": {
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "reliability": {
+            "title": "Reliability",
+            "type": "integer"
+          },
+          "rescued": {
+            "title": "Rescued",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "target",
+          "verified",
+          "missed",
+          "reliability"
+        ],
+        "title": "MemberRecapResponse",
+        "type": "object"
+      },
       "MemberResponse": {
         "properties": {
           "display_name": {
@@ -597,6 +758,33 @@
           "left_at"
         ],
         "title": "MemberResponse",
+        "type": "object"
+      },
+      "MemberStatsResponse": {
+        "properties": {
+          "badges": {
+            "items": {
+              "$ref": "#/components/schemas/BadgeResponse"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "reliability": {
+            "title": "Reliability",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "reliability",
+          "badges"
+        ],
+        "title": "MemberStatsResponse",
         "type": "object"
       },
       "PactCreate": {
@@ -794,6 +982,69 @@
           "weekly_target"
         ],
         "title": "PactSign",
+        "type": "object"
+      },
+      "PactStatsResponse": {
+        "description": "The pact's stats: computed from the projection rows when read (AC-6.6, AC-6.7).",
+        "properties": {
+          "badges": {
+            "items": {
+              "$ref": "#/components/schemas/BadgeResponse"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberStatsResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "milestone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone"
+          },
+          "pact_id": {
+            "format": "uuid",
+            "title": "Pact Id",
+            "type": "string"
+          },
+          "streak": {
+            "title": "Streak",
+            "type": "integer"
+          },
+          "streak_state": {
+            "title": "Streak State",
+            "type": "string"
+          },
+          "xp": {
+            "title": "Xp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pact_id",
+          "xp",
+          "level",
+          "streak",
+          "streak_state",
+          "milestone",
+          "badges",
+          "members"
+        ],
+        "title": "PactStatsResponse",
         "type": "object"
       },
       "PlanRequest": {
@@ -1307,6 +1558,78 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeekRecapResponse": {
+        "description": "One week's recap (AC-6.5 without the snap).",
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "forfeits": {
+            "items": {
+              "$ref": "#/components/schemas/ForfeitResponse"
+            },
+            "title": "Forfeits",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRecapResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "pact_id": {
+            "format": "uuid",
+            "title": "Pact Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "streak": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Streak"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "xp": {
+            "title": "Xp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pact_id",
+          "week_start",
+          "status",
+          "closed_at",
+          "streak",
+          "xp",
+          "members",
+          "forfeits"
+        ],
+        "title": "WeekRecapResponse",
         "type": "object"
       },
       "WeekResponse": {
@@ -2183,6 +2506,139 @@
         ]
       }
     },
+    "/v1/pacts/{pact_id}/forfeits": {
+      "get": {
+        "description": "The pact's forfeit ledger, oldest first (AC-6.4).",
+        "operationId": "listForfeits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ForfeitResponse"
+                  },
+                  "title": "Response Listforfeits",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact or week for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Forfeits",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/forfeits/{entry_id}/settle": {
+      "post": {
+        "description": "The creditor marks the entry settled, once (AC-6.4); it moves no money.",
+        "operationId": "settleForfeit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForfeitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact or forfeit entry for this caller"
+          },
+          "409": {
+            "description": "the ledger refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Settle Forfeit",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/v1/pacts/{pact_id}/invites": {
       "post": {
         "description": "A single-use invite code for the partner, valid ``invite_days``.",
@@ -2613,6 +3069,64 @@
         ]
       }
     },
+    "/v1/pacts/{pact_id}/stats": {
+      "get": {
+        "description": "The pact's XP, level, shared streak and ``streak_state``, badges and members'\nreliability; both members see the same answer (AC-6.7).",
+        "operationId": "getPactStats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactStatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact or week for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Pact Stats",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/v1/pacts/{pact_id}/weeks/current": {
       "get": {
         "description": "The pact's current week: its first week until it starts, then the week holding now.",
@@ -2820,6 +3334,74 @@
         "summary": "Put Week Plan",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/weeks/{week_start}/recap": {
+      "get": {
+        "description": "One week (its local Monday): each member's target, verified, missed and rescued sessions\nand reliability, the week's outcome and streak, the XP it earned (its rescues' included) and\nits forfeit entries.",
+        "operationId": "getWeekRecap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekRecapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact or week for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Week Recap",
+        "tags": [
+          "stats"
         ]
       }
     },

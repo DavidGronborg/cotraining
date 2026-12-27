@@ -43,6 +43,11 @@ MEMBER_ROUTES = {
     ("GET", "/v1/pacts/{pact_id}/weeks/current"),
     ("GET", "/v1/pacts/{pact_id}/weeks/{week_start}"),
     ("PUT", "/v1/pacts/{pact_id}/weeks/{week_start}/plan"),
+    # The game projections and the forfeit ledger (W7, wp6-projections-stats-api).
+    ("GET", "/v1/pacts/{pact_id}/stats"),
+    ("GET", "/v1/pacts/{pact_id}/weeks/{week_start}/recap"),
+    ("GET", "/v1/pacts/{pact_id}/forfeits"),
+    ("POST", "/v1/pacts/{pact_id}/forfeits/{entry_id}/settle"),
 }
 
 

@@ -39,9 +39,9 @@ def _rescue(
     )
 
 
-async def test_head_is_0007_and_a_planned_row_reads_rescue_of_null(fresh_db: TestDb) -> None:
+async def test_head_is_0008_and_a_planned_row_reads_rescue_of_null(fresh_db: TestDb) -> None:
     await _seeded(fresh_db)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
     assert await _scalar(fresh_db, "SELECT rescue_of IS NULL FROM planned_sessions") is True
 
 
@@ -85,7 +85,7 @@ async def test_the_downgrade_refuses_while_rescue_rows_exist(fresh_db: TestDb) -
     await _exec(fresh_db, _rescue())
     with pytest.raises(DBAPIError, match="rescue sessions exist"):
         await asyncio.to_thread(downgrade, fresh_db.name, "0006")
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
     assert await _scalar(fresh_db, "SELECT count(*) FROM planned_sessions") == 2
 
 
@@ -108,4 +108,4 @@ async def test_the_downgrade_restores_0006(fresh_db: TestDb) -> None:
         await _exec(fresh_db, _session(uuid.UUID(int=62)))
     assert await _scalar(fresh_db, "SELECT count(*) FROM planned_sessions") == 1
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"

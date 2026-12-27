@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.app.planning.commands import PlanningService
+from cotraining.app.stats.service import StatsService
 from cotraining.composition import Container
 from cotraining.http import create_app
 from tests.app.identity_support import World
@@ -56,6 +57,14 @@ def _checkin(world: World) -> CheckInService:
     )
 
 
+def _stats(world: World) -> StatsService:
+    """The world's stats service; any other ``World`` gets one on its own fakes."""
+    found = getattr(world, "stats", None)
+    if isinstance(found, StatsService):
+        return found
+    return StatsService(uow_factory=world.uow, clock=world.clock, settings=world.settings)
+
+
 def container_for(world: World, *, google: bool = True) -> Container:
     configured = {"apple", "google"} if google else {"apple"}
     return Container(
@@ -65,6 +74,7 @@ def container_for(world: World, *, google: bool = True) -> Container:
         pacts=_pacts(world),
         planning=_planning(world),
         checkin=_checkin(world),
+        stats=_stats(world),
     )
 
 

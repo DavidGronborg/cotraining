@@ -4,7 +4,8 @@ Runs as ``ct_api`` or ``ct_jobs``, which hold ``INSERT`` on the five content col
 ``SELECT (seq)`` on ``domain_events`` and nothing else there (``cotraining.adapters.db.grants``).
 Projection writes go through ``identity``, ``pacts``, ``outbox`` (W5) and ``planning`` (W6) on the
 same connection,
-so they share the transaction.
+so they share the transaction; so do the game projections through ``stats`` (W7), built with the
+unit's ``Settings`` because the projection hook folds with them.
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ from cotraining.adapters.db.identity import SqlIdentityStore
 from cotraining.adapters.db.outbox import SqlOutboxStore
 from cotraining.adapters.db.pacts import SqlPactStore
 from cotraining.adapters.db.planning import SqlPlanningStore
+from cotraining.adapters.db.stats import SqlStatsStore
 from cotraining.app.events import NewEvent
+from cotraining.settings import DEFAULTS, Settings
 
 _INSERT_EVENT = text(
     "INSERT INTO domain_events (pact_id, actor_id, type, payload, occurred_at) "
@@ -37,8 +40,9 @@ _INSERT_EVENT = text(
 class SqlUnitOfWork:
     """Implements ``cotraining.app.ports.UnitOfWork`` on an ``AsyncEngine``."""
 
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(self, engine: AsyncEngine, settings: Settings = DEFAULTS) -> None:
         self._engine = engine
+        self._settings = settings
         self._connection: AsyncConnection | None = None
         self._transaction: AsyncTransaction | None = None
 
@@ -68,6 +72,11 @@ class SqlUnitOfWork:
     def planning(self) -> SqlPlanningStore:
         """The planning projection over this transaction's connection (W6)."""
         return SqlPlanningStore(self.connection)
+
+    @property
+    def stats(self) -> SqlStatsStore:
+        """The game projections over this transaction's connection (W7)."""
+        return SqlStatsStore(self.connection, self._settings)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()

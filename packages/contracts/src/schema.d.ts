@@ -312,6 +312,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pacts/{pact_id}/forfeits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Forfeits
+         * @description The pact's forfeit ledger, oldest first (AC-6.4).
+         */
+        get: operations["listForfeits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pacts/{pact_id}/forfeits/{entry_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Forfeit
+         * @description The creditor marks the entry settled, once (AC-6.4); it moves no money.
+         */
+        post: operations["settleForfeit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pacts/{pact_id}/invites": {
         parameters: {
             query?: never;
@@ -452,6 +492,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pacts/{pact_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pact Stats
+         * @description The pact's XP, level, shared streak and ``streak_state``, badges and members'
+         *     reliability; both members see the same answer (AC-6.7).
+         */
+        get: operations["getPactStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pacts/{pact_id}/weeks/current": {
         parameters: {
             query?: never;
@@ -507,6 +568,28 @@ export interface paths {
          *     of sessions, in the future, inside the local week, one per day (E3-1, AC-3.1).
          */
         put: operations["putWeekPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pacts/{pact_id}/weeks/{week_start}/recap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Week Recap
+         * @description One week (its local Monday): each member's target, verified, missed and rescued sessions
+         *     and reliability, the week's outcome and streak, the XP it earned (its rescues' included) and
+         *     its forfeit entries.
+         */
+        get: operations["getWeekRecap"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -686,6 +769,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BadgeResponse */
+        BadgeResponse: {
+            /**
+             * Awarded At
+             * Format: date-time
+             */
+            awarded_at: string;
+            /** Badge */
+            badge: string;
+        };
         /** DevSignIn */
         DevSignIn: {
             /**
@@ -751,6 +844,42 @@ export interface components {
         DisputeBody: {
             /** Reason */
             reason: string;
+        };
+        /**
+         * ForfeitResponse
+         * @description A ledger entry: the pact's forfeit text owed to the creditor; never an amount (E6-4).
+         */
+        ForfeitResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Creditor Id */
+            creditor_id: string | null;
+            /** Forfeit Text */
+            forfeit_text: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Pact Week Id
+             * Format: uuid
+             */
+            pact_week_id: string;
+            /** Settled At */
+            settled_at: string | null;
+            /** Settled By */
+            settled_by: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Week Start */
+            week_start: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -871,6 +1000,24 @@ export interface components {
             /** Weekly Target */
             weekly_target: number | null;
         };
+        /** MemberRecapResponse */
+        MemberRecapResponse: {
+            /** Missed */
+            missed: number;
+            /** Reliability */
+            reliability: number;
+            /** Rescued */
+            rescued?: number;
+            /** Target */
+            target: number | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Verified */
+            verified: number;
+        };
         /** MemberResponse */
         MemberResponse: {
             /** Display Name */
@@ -891,6 +1038,18 @@ export interface components {
             user_id: string;
             /** Weekly Target */
             weekly_target: number | null;
+        };
+        /** MemberStatsResponse */
+        MemberStatsResponse: {
+            /** Badges */
+            badges: components["schemas"]["BadgeResponse"][];
+            /** Reliability */
+            reliability: number;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /**
          * PactCreate
@@ -954,6 +1113,31 @@ export interface components {
         PactSign: {
             /** Weekly Target */
             weekly_target: number;
+        };
+        /**
+         * PactStatsResponse
+         * @description The pact's stats: computed from the projection rows when read (AC-6.6, AC-6.7).
+         */
+        PactStatsResponse: {
+            /** Badges */
+            badges: components["schemas"]["BadgeResponse"][];
+            /** Level */
+            level: number;
+            /** Members */
+            members: components["schemas"]["MemberStatsResponse"][];
+            /** Milestone */
+            milestone: number | null;
+            /**
+             * Pact Id
+             * Format: uuid
+             */
+            pact_id: string;
+            /** Streak */
+            streak: number;
+            /** Streak State */
+            streak_state: string;
+            /** Xp */
+            xp: number;
         };
         /**
          * PlanRequest
@@ -1153,6 +1337,34 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WeekRecapResponse
+         * @description One week's recap (AC-6.5 without the snap).
+         */
+        WeekRecapResponse: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Forfeits */
+            forfeits: components["schemas"]["ForfeitResponse"][];
+            /** Members */
+            members: components["schemas"]["MemberRecapResponse"][];
+            /**
+             * Pact Id
+             * Format: uuid
+             */
+            pact_id: string;
+            /** Status */
+            status: string;
+            /** Streak */
+            streak: number | null;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Xp */
+            xp: number;
         };
         /** WeekResponse */
         WeekResponse: {
@@ -1947,6 +2159,118 @@ export interface operations {
             };
         };
     };
+    listForfeits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForfeitResponse"][];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact or week for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    settleForfeit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForfeitResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact or forfeit entry for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the ledger refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     issueInvite: {
         parameters: {
             query?: never;
@@ -2362,6 +2686,58 @@ export interface operations {
             };
         };
     };
+    getPactStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PactStatsResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact or week for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getCurrentWeek: {
         parameters: {
             query?: never;
@@ -2515,6 +2891,59 @@ export interface operations {
             };
             /** @description the planning state refuses it; detail is the code */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getWeekRecap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekRecapResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact or week for this caller */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

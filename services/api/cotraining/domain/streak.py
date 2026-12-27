@@ -58,7 +58,8 @@ class StreakInputs:
     ``last_close`` is the outcome of the last closed week (``None`` before the first close).
     ``verified_since_close`` is whether the current week has a verified session yet.
     ``owed_deadlines`` holds, for each session or rescue still owed in the current week, the
-    instant it stops being possible: the earlier of the week end and that item's rescue window.
+    instant it stops being possible: the week end for a planned session, the later of the week
+    end and its rescue window for a rescue row, and the window end for an open rescue deadline.
     """
 
     count: int

@@ -87,7 +87,7 @@ async def test_upgrade_creates_the_outbox_owned_by_ct_owner(fresh_db: TestDb) ->
         "SELECT count(*) FROM pg_indexes WHERE indexname = 'notification_outbox_due_idx'",
     )
     assert index == 1
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
 
 
 async def test_a_duplicate_dedupe_key_is_refused(fresh_db: TestDb) -> None:
@@ -128,7 +128,7 @@ async def test_downgrade_to_0003_drops_the_outbox_and_the_token_grant(fresh_db: 
     assert await _scalar(fresh_db, "SELECT count(*) FROM devices") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
 
 
 async def test_ct_readonly_never_reads_the_push_text(fresh_db: TestDb) -> None:

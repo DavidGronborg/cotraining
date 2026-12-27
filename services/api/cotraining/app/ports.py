@@ -17,6 +17,10 @@ from uuid import UUID
 
 if TYPE_CHECKING:
     from cotraining.app.events import NewEvent
+    from cotraining.domain.badges import BadgeAward
+    from cotraining.domain.game_facts import GameFact
+    from cotraining.domain.xp import XpEntry
+    from cotraining.settings import Settings
 
 
 class Clock(Protocol):
@@ -77,6 +81,12 @@ class UnitOfWork(Protocol):
     @property
     def planning(self) -> PlanningStore:
         """The planning projection (weeks, plans, sessions, reschedules) in this unit (W6)."""
+        ...
+
+    @property
+    def stats(self) -> StatsStore:
+        """The game projections (facts, XP entries, badges, the forfeit ledger) in this unit;
+        ``run_command`` feeds them after the handler (W7, wp6-projections-stats-api)."""
         ...
 
     async def commit(self) -> None: ...
@@ -732,3 +742,96 @@ class DevSignInGate(Protocol):
     def available(self) -> bool: ...
 
     def check(self, email: str, passphrase: str) -> bool: ...
+
+
+# --- Game projections (W7, wp6-projections-stats-api) -----------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ForfeitRecord:
+    """A ``forfeit_entries`` row as the ledger reads it (AC-6.4).
+
+    It has no ``currency`` or ``amount_minor``: those columns are amount-ready and no code reads
+    them (E6-4). ``settled_at`` and ``settled_by`` are the creditor's settle, set together."""
+
+    id: UUID
+    pact_id: UUID
+    pact_week_id: UUID
+    user_id: UUID
+    creditor_id: UUID | None
+    forfeit_text: str | None
+    created_at: datetime
+    settled_at: datetime | None = None
+    settled_by: UUID | None = None
+
+
+class StatsStore(Protocol):
+    """The game projections, written in the command's own transaction (W7).
+
+    ``game_facts`` holds one fact per mapped event, keyed by the event's ``seq``; ``xp_entries``
+    and ``badge_awards`` are what the pure folds give over those facts, replaced whole per pact
+    (and per user for the user-owned badges) under an advisory transaction lock. No row holds a
+    counter (AC-6.6). ``settings`` are the numbers the folds read."""
+
+    @property
+    def settings(self) -> Settings: ...
+
+    async def lock_replay(self) -> None:
+        """Exclusive: the replay, before it reads the events, until the transaction ends.
+
+        Waits for every live projection writer holding ``lock_projection`` and holds each new
+        one off, so no fact commits between the replay's read and its clear (round 3, F-m3)."""
+        ...
+
+    async def lock_projection(self) -> None:
+        """Shared: every live projection writer, before the pact lock, until the transaction
+        ends. Live writers never wait for each other on it, only for a replay."""
+        ...
+
+    async def lock_pact(self, pact_id: str) -> None:
+        """Serialise the pact's rebuilds until the transaction ends (advisory lock)."""
+        ...
+
+    async def lock_user(self, user_id: str) -> None:
+        """Serialise the user's badge rebuilds until the transaction ends (advisory lock)."""
+        ...
+
+    async def insert_fact(self, fact: GameFact) -> bool:
+        """Insert the fact; false, and nothing written, when its ``seq`` is already stored."""
+        ...
+
+    async def facts_for_pact(self, pact_id: str) -> Sequence[GameFact]:
+        """Every fact of the pact, by ``seq``."""
+        ...
+
+    async def facts_for_user(self, user_id: str) -> Sequence[GameFact]:
+        """Every session fact the user owns or verified, across pacts, by ``seq``."""
+        ...
+
+    async def replace_xp(self, pact_id: str, entries: Sequence[XpEntry]) -> None: ...
+
+    async def replace_pact_badges(self, pact_id: str, awards: Sequence[BadgeAward]) -> None: ...
+
+    async def replace_user_badges(self, user_id: str, awards: Sequence[BadgeAward]) -> None: ...
+
+    async def xp_entries(self, pact_id: str) -> Sequence[XpEntry]:
+        """The pact's XP entries, by kind, then subject."""
+        ...
+
+    async def badges(self, owner_kind: str, owner_ids: Sequence[str]) -> Sequence[BadgeAward]:
+        """The badges of these owners of one kind, by owner, then badge."""
+        ...
+
+    async def forfeits(self, pact_id: UUID) -> Sequence[ForfeitRecord]:
+        """The pact's forfeit entries, oldest first, then by user id."""
+        ...
+
+    async def forfeit(self, entry_id: UUID) -> ForfeitRecord | None: ...
+
+    async def settle_forfeit(self, entry_id: UUID, by: UUID, at: datetime) -> bool:
+        """Mark the entry settled; true only when it was unsettled (race-safe single use)."""
+        ...
+
+    async def clear(self) -> None:
+        """Empty the three projection tables: the replay's first step (owner login only)."""
+        ...

@@ -18,6 +18,7 @@ from cotraining import composition
 from cotraining.adapters.auth.providers import HttpsJwks
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.planning.commands import PlanningService
+from cotraining.app.stats.service import StatsService
 from cotraining.composition import LazyContainer, ServiceUnavailable, build_container
 from cotraining.settings import DEFAULTS
 
@@ -188,4 +189,5 @@ def test_the_graph_wires_the_check_in_and_the_session_backed_live_probe(
     )
     container = build_container()
     assert isinstance(container.checkin, CheckInService)
+    assert isinstance(container.stats, StatsService)
     assert isinstance(container.pacts._live, PlanningLiveSessions)  # noqa: SLF001 - wiring under test

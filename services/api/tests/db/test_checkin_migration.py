@@ -41,7 +41,7 @@ async def test_upgrade_creates_forfeit_entries_owned_by_ct_owner(fresh_db: TestD
         fresh_db, "SELECT tableowner FROM pg_tables WHERE tablename = 'forfeit_entries'"
     )
     assert owner == OWNER
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
 
 
 async def test_a_0005_row_gets_the_defaults(fresh_db: TestDb) -> None:
@@ -157,4 +157,4 @@ async def test_downgrade_to_0005_drops_the_check_in_and_keeps_the_rows(fresh_db:
     assert await _scalar(fresh_db, "SELECT count(*) FROM pact_weeks") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0007"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"

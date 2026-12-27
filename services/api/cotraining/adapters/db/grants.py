@@ -28,7 +28,12 @@ W5 decision 6); ``ct_readonly`` reads every planning column except a session's `
 update a session's ``status`` and its check-in columns; ``ct_jobs`` also updates a week's
 ``closed_at`` and ``streak_after``, reads ``pacts.forfeit_text`` and reads and inserts
 ``forfeit_entries``; ``ct_readonly`` reads every new column except the free text
-(``planned_sessions.dispute_reason``, ``forfeit_entries.forfeit_text``).
+(``planned_sessions.dispute_reason``, ``forfeit_entries.forfeit_text``). The game projections
+(revision 0008, W7 wp6-projections-stats-api): ``ct_api`` and ``ct_jobs`` read and insert
+``game_facts`` and read, insert and delete ``xp_entries`` and ``badge_awards``; ``ct_api`` reads
+``forfeit_entries`` except ``currency`` and ``amount_minor`` and updates only ``settled_at`` and
+``settled_by``; ``ct_jobs`` keeps ``forfeit_entries`` SELECT and INSERT on 0006's seven columns
+only; ``ct_readonly`` reads the three tables and the four new ledger columns.
 """
 
 from __future__ import annotations
@@ -311,12 +316,73 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "responded_at",
         ),
     },
-    # The forfeit entries (revision 0006, W7): written by week close; no update, no delete.
+    # The forfeit entries (revision 0006, W7): written by week close; no delete. Revision 0008
+    # adds the amount-ready columns, which no code reads (E6-4), and the creditor's settle.
     "forfeit_entries": {
-        JOBS: _api(),
+        API: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset(
+                    {
+                        "id",
+                        "pact_id",
+                        "pact_week_id",
+                        "user_id",
+                        "creditor_id",
+                        "forfeit_text",
+                        "created_at",
+                        "settled_at",
+                        "settled_by",
+                    }
+                ),
+                "UPDATE": frozenset({"settled_at", "settled_by"}),
+            }
+        ),
+        # The week close writes and reads 0006's columns only; 0008 scopes it to them (E6-4).
+        JOBS: RoleGrant(
+            column_privileges={
+                privilege: frozenset(
+                    {
+                        "id",
+                        "pact_id",
+                        "pact_week_id",
+                        "user_id",
+                        "creditor_id",
+                        "forfeit_text",
+                        "created_at",
+                    }
+                )
+                for privilege in ("SELECT", "INSERT")
+            }
+        ),
         # Not forfeit_text: the pact's free text.
         READONLY: _readonly(
-            "id", "pact_id", "pact_week_id", "user_id", "creditor_id", "created_at"
+            "id",
+            "pact_id",
+            "pact_week_id",
+            "user_id",
+            "creditor_id",
+            "created_at",
+            "currency",
+            "amount_minor",
+            "settled_at",
+            "settled_by",
         ),
+    },
+    # The game projections (revision 0008, W7 wp6-projections-stats-api): rebuilt per pact by
+    # the projection hook, every row derived from domain_events (AC-6.6).
+    "game_facts": {
+        API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        JOBS: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    "xp_entries": {
+        API: _api(delete=True),
+        JOBS: _api(delete=True),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    "badge_awards": {
+        API: _api(delete=True),
+        JOBS: _api(delete=True),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
 }

@@ -40,3 +40,11 @@ def test_week_rescues_is_optional_in_the_contract() -> None:
     assert "rescues" in schema["properties"]
     assert "rescues" not in schema.get("required", [])
     assert "default" not in schema["properties"]["rescues"]
+
+
+def test_recap_rescued_is_optional_in_the_contract() -> None:
+    """MemberRecapResponse.rescued (wp6-projections-stats-api round 2) is optional like rescues."""
+    schema = json.loads(render())["components"]["schemas"]["MemberRecapResponse"]
+    assert "rescued" in schema["properties"]
+    assert "rescued" not in schema.get("required", [])
+    assert "default" not in schema["properties"]["rescued"]

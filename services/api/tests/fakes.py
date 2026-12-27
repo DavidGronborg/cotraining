@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Self
 from cotraining.app.ports import (
     DeviceRecord,
     ForfeitEntryRecord,
+    ForfeitRecord,
     IdentityTaken,
     InvalidProviderToken,
     InviteRecord,
@@ -35,6 +36,11 @@ from cotraining.app.ports import (
     VerifiedIdentity,
     WeekPlanRecord,
 )
+from cotraining.app.stats.mapper import StoredEvent
+from cotraining.domain.badges import BadgeAward, BadgeOwner
+from cotraining.domain.game_facts import GameFact, SessionMissedFact, SessionVerifiedFact
+from cotraining.domain.xp import XpEntry
+from cotraining.settings import DEFAULTS, Settings
 
 if TYPE_CHECKING:
     from cotraining.app.events import NewEvent
@@ -592,6 +598,176 @@ class InMemoryPlanningStore:
         )
 
 
+@dataclass
+class StatsTables:
+    """The in-memory game projection rows (revision 0007) and the ledger's settle columns."""
+
+    facts: dict[int, GameFact] = field(default_factory=dict)
+    xp: dict[str, tuple[XpEntry, ...]] = field(default_factory=dict)
+    badges: dict[tuple[str, str], tuple[BadgeAward, ...]] = field(default_factory=dict)
+    # forfeit_entries.settled_at and settled_by, by entry id; the rows are the planning store's.
+    settled: dict[uuid.UUID, tuple[datetime, uuid.UUID]] = field(default_factory=dict)
+
+
+class InMemoryStatsStore:
+    """``StatsStore`` over dicts. Tests only.
+
+    ``insert_fact`` is idempotent by ``seq`` as ``ON CONFLICT (seq) DO NOTHING``; the locks are
+    recorded no-ops (one event loop, no interleaving inside a unit). The forfeit ledger reads the
+    planning store's ``forfeit_entries`` rows it is given and keeps the settle columns itself."""
+
+    def __init__(
+        self, planning: InMemoryPlanningStore | None = None, settings: Settings = DEFAULTS
+    ) -> None:
+        self.tables = StatsTables()
+        self._planning = planning
+        self._settings = settings
+        self.locks: list[str] = []
+
+    @property
+    def settings(self) -> Settings:
+        return self._settings
+
+    def snapshot(self) -> StatsTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: StatsTables) -> None:
+        self.tables = saved
+
+    def rows(self) -> tuple[object, object, object]:
+        """The three projection tables as sorted rows, for a replay-equals-live comparison."""
+        facts = sorted(self.tables.facts.items())
+        xp = sorted(
+            (
+                (p, e.kind.value, e.subject_id, e.xp, e.earned_by or "")
+                for p, es in self.tables.xp.items()
+                for e in es
+            )
+        )
+        badges = sorted(
+            (a.badge.value, a.owner_kind.value, a.owner_id, a.at, a.seq)
+            for awards in self.tables.badges.values()
+            for a in awards
+        )
+        return [f for _, f in facts], xp, badges
+
+    async def lock_replay(self) -> None:
+        self.locks.append("replay")
+
+    async def lock_projection(self) -> None:
+        self.locks.append("projection")
+
+    async def lock_pact(self, pact_id: str) -> None:
+        self.locks.append(f"pact:{pact_id}")
+
+    async def lock_user(self, user_id: str) -> None:
+        self.locks.append(f"user:{user_id}")
+
+    async def insert_fact(self, fact: GameFact) -> bool:
+        if fact.seq in self.tables.facts:
+            return False
+        self.tables.facts[fact.seq] = fact
+        return True
+
+    async def facts_for_pact(self, pact_id: str) -> Sequence[GameFact]:
+        return [f for _, f in sorted(self.tables.facts.items()) if f.pact_id == pact_id]
+
+    async def facts_for_user(self, user_id: str) -> Sequence[GameFact]:
+        def touches(f: GameFact) -> bool:
+            if isinstance(f, SessionVerifiedFact):
+                return user_id in (f.owner_id, f.verifier_id)
+            return isinstance(f, SessionMissedFact) and f.owner_id == user_id
+
+        return [f for _, f in sorted(self.tables.facts.items()) if touches(f)]
+
+    async def replace_xp(self, pact_id: str, entries: Sequence[XpEntry]) -> None:
+        keys = [(e.kind, e.subject_id) for e in entries]
+        if len(keys) != len(set(keys)):
+            raise ConstraintViolation("pk_xp_entries")
+        if entries:
+            self.tables.xp[pact_id] = tuple(entries)
+        else:
+            self.tables.xp.pop(pact_id, None)
+
+    def _replace_badges(
+        self, owner_kind: BadgeOwner, owner_id: str, awards: Sequence[BadgeAward]
+    ) -> None:
+        key = (owner_kind.value, owner_id)
+        if awards:
+            self.tables.badges[key] = tuple(awards)
+        else:
+            self.tables.badges.pop(key, None)
+
+    async def replace_pact_badges(self, pact_id: str, awards: Sequence[BadgeAward]) -> None:
+        self._replace_badges(BadgeOwner.PACT, pact_id, awards)
+
+    async def replace_user_badges(self, user_id: str, awards: Sequence[BadgeAward]) -> None:
+        self._replace_badges(BadgeOwner.USER, user_id, awards)
+
+    async def xp_entries(self, pact_id: str) -> Sequence[XpEntry]:
+        return sorted(self.tables.xp.get(pact_id, ()), key=lambda e: (e.kind, e.subject_id))
+
+    async def badges(self, owner_kind: str, owner_ids: Sequence[str]) -> Sequence[BadgeAward]:
+        found = [
+            a
+            for (kind, owner), awards in self.tables.badges.items()
+            if kind == owner_kind and owner in owner_ids
+            for a in awards
+        ]
+        return sorted(found, key=lambda a: (a.owner_id, a.badge.value))
+
+    def _record(self, entry: ForfeitEntryRecord) -> ForfeitRecord:
+        settled = self.tables.settled.get(entry.id)
+        return ForfeitRecord(
+            id=entry.id,
+            pact_id=entry.pact_id,
+            pact_week_id=entry.pact_week_id,
+            user_id=entry.user_id,
+            creditor_id=entry.creditor_id,
+            forfeit_text=entry.forfeit_text,
+            created_at=entry.created_at,
+            settled_at=None if settled is None else settled[0],
+            settled_by=None if settled is None else settled[1],
+        )
+
+    def _entries(self) -> list[ForfeitEntryRecord]:
+        return [] if self._planning is None else list(self._planning.tables.forfeits.values())
+
+    async def forfeits(self, pact_id: uuid.UUID) -> Sequence[ForfeitRecord]:
+        rows = [self._record(e) for e in self._entries() if e.pact_id == pact_id]
+        return sorted(rows, key=lambda r: (r.created_at, r.user_id))
+
+    async def forfeit(self, entry_id: uuid.UUID) -> ForfeitRecord | None:
+        found = [e for e in self._entries() if e.id == entry_id]
+        return self._record(found[0]) if found else None
+
+    async def settle_forfeit(self, entry_id: uuid.UUID, by: uuid.UUID, at: datetime) -> bool:
+        if entry_id in self.tables.settled or not any(e.id == entry_id for e in self._entries()):
+            return False
+        self.tables.settled[entry_id] = (at, by)
+        return True
+
+    async def clear(self) -> None:
+        self.tables.facts.clear()
+        self.tables.xp.clear()
+        self.tables.badges.clear()
+
+
+class InMemoryEventLog:
+    """``domain_events`` for the fakes: one ``seq`` source shared by every unit of work given it,
+    and the committed rows as the replay reads them. ``seq`` has gaps on rollback, as a
+    PostgreSQL identity does."""
+
+    def __init__(self) -> None:
+        self._next = 1
+        self.rows: list[StoredEvent] = []
+
+    def next_seq(self) -> int:
+        seq = self._next
+        self._next += 1
+        return seq
+
+
 @dataclass(frozen=True, slots=True)
 class OutboxRow:
     """An in-memory ``notification_outbox`` row: the enqueued message and its delivery state."""
@@ -779,10 +955,12 @@ class FakeLiveSessions:
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity``, ``pacts``, ``outbox`` and ``planning`` are in-memory stores (shared when
-    passed in) whose
+    ``identity``, ``pacts``, ``outbox``, ``planning`` and ``stats`` are in-memory stores (shared
+    when passed in) whose
     writes are undone unless the unit of work commits. ``log``, when given, collects every
-    committed event, so a test can count events across the units of work of several commands.
+    committed event, so a test can count events across the units of work of several commands;
+    ``event_log``, when given, numbers every unit's ``seq`` from one source and keeps the
+    committed rows with their ``seq`` and instant, as the replay reads ``domain_events``.
     """
 
     def __init__(
@@ -792,24 +970,29 @@ class FakeUnitOfWork:
         pacts: InMemoryPactStore | None = None,
         outbox: InMemoryOutboxStore | None = None,
         planning: InMemoryPlanningStore | None = None,
+        stats: InMemoryStatsStore | None = None,
+        event_log: InMemoryEventLog | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
+        self._seqs: list[int] = []
         self.committed = False
         self.rolled_back = False
         self.entered = False
         self.exited = False
-        self._next_seq = 1
+        self._event_log = event_log if event_log is not None else InMemoryEventLog()
         self._identity = identity if identity is not None else InMemoryIdentityStore()
         self._pacts = pacts if pacts is not None else InMemoryPactStore()
         self._outbox = outbox if outbox is not None else InMemoryOutboxStore()
         self._planning = (
             planning if planning is not None else InMemoryPlanningStore(self._pacts, self._identity)
         )
+        self._stats = stats if stats is not None else InMemoryStatsStore(self._planning)
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
         self._saved_outbox: OutboxTables | None = None
         self._saved_planning: PlanningTables | None = None
+        self._saved_stats: StatsTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -827,12 +1010,17 @@ class FakeUnitOfWork:
     def planning(self) -> InMemoryPlanningStore:
         return self._planning
 
+    @property
+    def stats(self) -> InMemoryStatsStore:
+        return self._stats
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
         self._saved_pacts = self._pacts.snapshot()
         self._saved_outbox = self._outbox.snapshot()
         self._saved_planning = self._planning.snapshot()
+        self._saved_stats = self._stats.snapshot()
         return self
 
     async def __aexit__(
@@ -847,8 +1035,8 @@ class FakeUnitOfWork:
 
     async def append(self, event: NewEvent, occurred_at: datetime) -> int:
         self.appended.append((event, occurred_at))
-        seq = self._next_seq
-        self._next_seq += 1
+        seq = self._event_log.next_seq()
+        self._seqs.append(seq)
         return seq
 
     async def commit(self) -> None:
@@ -857,8 +1045,19 @@ class FakeUnitOfWork:
         self._saved_pacts = None
         self._saved_outbox = None
         self._saved_planning = None
+        self._saved_stats = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
+        for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
+            self._event_log.rows.append(
+                StoredEvent(
+                    seq=seq,
+                    type=event.type,
+                    pact_id=event.pact_id,
+                    payload=dict(event.payload),
+                    occurred_at=occurred_at,
+                )
+            )
 
     async def rollback(self) -> None:
         self.rolled_back = True
@@ -874,6 +1073,9 @@ class FakeUnitOfWork:
         if self._saved_planning is not None:
             self._planning.restore(self._saved_planning)
             self._saved_planning = None
+        if self._saved_stats is not None:
+            self._stats.restore(self._saved_stats)
+            self._saved_stats = None
 
 
 class SequentialIds:

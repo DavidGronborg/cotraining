@@ -8,7 +8,9 @@ which the view forwards from the unit of work, so they share the command's trans
 W2 decision 11). An outbox message is such a projection write, never a second event. The helper
 stamps the event with the injected clock, appends it and commits. A handler that returns no
 event, appends one itself, or commits or rolls back itself raises ``EventCountError``, and the
-transaction rolls back; so does any exception, projection writes included.
+transaction rolls back; so does any exception, projection writes included. After the append and
+before the commit, ``cotraining.app.stats.projector.project`` feeds the game projections from the
+event in the same transaction (W7, wp6-projections-stats-api); a handler never touches them.
 """
 
 from __future__ import annotations
@@ -26,8 +28,10 @@ from cotraining.app.ports import (
     OutboxStore,
     PactStore,
     PlanningStore,
+    StatsStore,
     UnitOfWork,
 )
+from cotraining.app.stats.projector import project
 
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 
@@ -73,6 +77,10 @@ class _HandlerView:
     def planning(self) -> PlanningStore:
         return self._uow.planning
 
+    @property
+    def stats(self) -> StatsStore:
+        return self._uow.stats  # the forfeit ledger's settle (W7); facts are run_command's
+
     async def __aenter__(self) -> Self:
         return self
 
@@ -117,6 +125,7 @@ async def run_command[T](
                     "a command writes exactly one event; the handler returned none"
                 )
             seq = await uow.append(event, occurred_at)
+            await project(uow, event, seq, occurred_at)
             await uow.commit()
         except BaseException:
             await uow.rollback()

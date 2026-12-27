@@ -34,6 +34,7 @@ from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import PushSender
+from cotraining.app.stats.service import StatsService
 from cotraining.settings import DEFAULTS, Settings
 
 
@@ -58,6 +59,7 @@ class Container:
     pacts: PactService
     planning: PlanningService
     checkin: CheckInService
+    stats: StatsService
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -79,7 +81,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
     )
     ids = Uuid7Ids(clock)
     identity = IdentityService(
-        uow_factory=lambda: SqlUnitOfWork(engine),
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
         ids=ids,
         settings=settings,
@@ -92,17 +94,17 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
     # A pact is live while one of its sessions is live: the manual check-in (W7) starts them
     # (AC-2.4; this replaces W4's NoLiveSession, decision 9).
     pacts = PactService(
-        uow_factory=lambda: SqlUnitOfWork(engine),
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
         ids=ids,
         settings=settings,
-        live_sessions=PlanningLiveSessions(lambda: SqlUnitOfWork(engine)),
+        live_sessions=PlanningLiveSessions(lambda: SqlUnitOfWork(engine, settings)),
     )
     planning = PlanningService(
-        uow_factory=lambda: SqlUnitOfWork(engine), clock=clock, ids=ids, settings=settings
+        uow_factory=lambda: SqlUnitOfWork(engine, settings), clock=clock, ids=ids, settings=settings
     )
     checkin = CheckInService(
-        uow_factory=lambda: SqlUnitOfWork(engine),
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
         ids=ids,
         settings=settings,
@@ -115,6 +117,9 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         pacts=pacts,
         planning=planning,
         checkin=checkin,
+        stats=StatsService(
+            uow_factory=lambda: SqlUnitOfWork(engine, settings), clock=clock, settings=settings
+        ),
     )
 
 
@@ -152,7 +157,7 @@ def build_planning_tick(settings: Settings = DEFAULTS) -> PlanningTick | None:
     engine = create_engine_from_env()
     clock = SystemClock()
     return PlanningTick(
-        uow_factory=lambda: SqlUnitOfWork(engine),
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
         ids=Uuid7Ids(clock),
         settings=settings,
@@ -170,7 +175,7 @@ def build_checkin_tick(settings: Settings = DEFAULTS) -> CheckInTick | None:
     engine = create_engine_from_env()
     clock = SystemClock()
     return CheckInTick(
-        uow_factory=lambda: SqlUnitOfWork(engine),
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
         ids=Uuid7Ids(clock),
         settings=settings,
