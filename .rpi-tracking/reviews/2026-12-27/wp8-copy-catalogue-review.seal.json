@@ -1,0 +1,125 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp8-copy-catalogue",
+  "run": "wf-wave-wp0-hosted-jobs-db",
+  "label": "review:wp8-copy-catalogue",
+  "sealedAt": "2026-12-27T12:37:55.530Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-27/wp8-copy-catalogue-review.md",
+    "sha256": "84328fa218fcf81eba56ca40a873fb0ef21d1566b841cac7cec057c0b9bb02c4"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6"
+  },
+  "head": "58b2d7a0a2070f2e4c952cab7da8329986d75cc6",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "daee5e0b9143fdeccd8591c95d868c82b5425099ec4ee8e9a299511695bb9b39",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactTermsScreen.test.tsx",
+      "sha256": "102536c27b9e5e6e58b300204251e6ac1f66dd27ac989954bf15eb4226c623e2",
+      "delta": "00ef4b61650046e23170f45293b6574867c974ec22106a6ac2c0182f9665cb2b"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/catalogues.test.ts",
+      "sha256": "bcf73796869c49154aba685922d5b109db0c1d17eb299e4cb89e3dc5ad585980",
+      "delta": "a3c0485bf8c915eeb4e6d4c5feb52a5ece7c83042e22139bf42d21842263c3b8"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "39972dcb7684803c98ac6b8186b3691e391878e0bdac74eb4df900b88aa718d1",
+      "delta": "e0b7687ab8f15a5bc67b5c9aaeb3b1ae3d25faeffb4bc61beb56e35d460488be"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "e075c460c64069f327dd3ec2b55477e2802f70b46df5c220cbcba0f5988aa217",
+      "delta": "6966aeca30b3dc63362792242587c84bcd46063bd9baff4be22ee703ac1e5432"
+    },
+    {
+      "status": "A",
+      "path": "apps/web/lib/copy.test.mjs",
+      "sha256": "1e902081f4e4a9a1c67c8eb5b2b4339f32aef120d5f198bfdcd004c623c4f8f2",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/web/package.json",
+      "sha256": "29d2db1998847c404ee235f0511b50225e8151d39c148bfbfdc162cfb2059381",
+      "delta": "43416c627afc1f9102b5c3cd7209864f0e139acb9e8ea9fb89bb877969d6f657"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check.mjs",
+      "sha256": "6cb2aeeaf41976c54a83df8a686aec13dedbe473e831bcf7f008148020bd5abb",
+      "delta": "04f06f59633756651e275dca7ab83cee6991989b58e8412d391390c1b4b0defa"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp8-copy-catalogue-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp8-copy-catalogue.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp8-copy-catalogue-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp8-copy-catalogue-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp8-copy-catalogue-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/web/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

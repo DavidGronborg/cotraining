@@ -23,7 +23,7 @@ The CoTraining static web site, workspace `@cotraining/web`: a Next.js static ex
 | --- | --- |
 | Framework | Next.js 16.5.x App Router, static export only; React 19.3.0 |
 | Lint and types | ESLint flat config from `eslint-config-next` (zero warnings); TypeScript 5.9.3 strict |
-| Tests | `node --test` for the two scripts and the invite logic (`scripts/verify-export.test.mjs`, which also checks the preview fields against `packages/contracts/openapi.json`) |
+| Tests | `node --test` for the two scripts and the invite logic (`scripts/verify-export.test.mjs`, which also checks the preview fields against `packages/contracts/openapi.json`), and the da/en parity of `lib/copy.ts` (`lib/copy.test.mjs`, AC-8.6) |
 | Hosting | Azure Static Web App free tier (deployed by David only) |
 
 ## Boundaries
@@ -43,7 +43,7 @@ Run from the repository root; `node scripts/check.mjs` runs all four as `web lin
 ```bash
 npm run lint -w @cotraining/web        # eslint . --max-warnings 0
 npm run typecheck -w @cotraining/web   # tsc --noEmit (strict)
-npm test -w @cotraining/web            # node --test: write-association, verify-export and the invite logic
+npm test -w @cotraining/web            # node --test: write-association, verify-export, the invite logic and lib/copy.test.mjs
 npm run build -w @cotraining/web       # next build, then write-association.mjs, then verify-export.mjs -> out/
 ```
 

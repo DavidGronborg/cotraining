@@ -47,7 +47,6 @@ export const da = {
     tabs: 'Hovedmenu',
   },
   auth: {
-    loading: 'Et øjeblik …',
     welcome: {
       title: 'Velkommen til CoTraining',
       lead: 'Log ind for at træne sammen med din makker.',

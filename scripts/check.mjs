@@ -106,7 +106,12 @@ const FAST = [
     'web test',
     spawnStep(
       process.execPath,
-      ['--test', join(WEB, 'scripts', 'write-association.test.mjs'), join(WEB, 'scripts', 'verify-export.test.mjs')],
+      [
+        '--test',
+        join(WEB, 'scripts', 'write-association.test.mjs'),
+        join(WEB, 'scripts', 'verify-export.test.mjs'),
+        join(WEB, 'lib', 'copy.test.mjs'),
+      ],
       WEB,
     ),
   ],

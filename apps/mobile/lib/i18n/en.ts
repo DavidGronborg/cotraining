@@ -48,7 +48,6 @@ export const en: typeof da = {
     tabs: 'Main menu',
   },
   auth: {
-    loading: 'One moment …',
     welcome: {
       title: 'Welcome to CoTraining',
       lead: 'Sign in to train together with your partner.',
@@ -163,7 +162,7 @@ export const en: typeof da = {
     snapsLabel: 'Snaps',
     snaps: '{{min}} or {{max}}, random',
     kept: 'Snaps are kept {{days}} days.',
-    screenshot: "{{partner}} can screenshot a snap. Only share what you'd be fine with them keeping.",
+    screenshot: "{{partner}} can screenshot a snap. Only share what you'd be fine with {{partnerAgain}} keeping.",
     consent: "Each of you receives automatic camera snaps from the other's sessions.",
     targetLabel: 'Your weekly target: {{min}} to {{max}} sessions',
     targetOption_one: '{{count}} session a week',

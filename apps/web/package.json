@@ -5,7 +5,7 @@
   "scripts": {
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test scripts/write-association.test.mjs scripts/verify-export.test.mjs",
+    "test": "node --test scripts/write-association.test.mjs scripts/verify-export.test.mjs lib/copy.test.mjs",
     "build": "next build && node scripts/write-association.mjs && node scripts/verify-export.mjs"
   },
   "dependencies": {

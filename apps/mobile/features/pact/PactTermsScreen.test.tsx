@@ -93,7 +93,7 @@ describe('PactTermsScreen (screen 4)', () => {
     const screenshot =
       locale === 'da'
         ? 'user-synthetic-b kan tage et skærmbillede af et snap. Del kun det, du er okay med, at user-synthetic-b beholder.'
-        : "user-synthetic-b can screenshot a snap. Only share what you'd be fine with them keeping.";
+        : "user-synthetic-b can screenshot a snap. Only share what you'd be fine with user-synthetic-b keeping.";
     expect(screen.getByText(screenshot)).toBeTruthy();
     expect(screen.getByRole('header', { name: cat.pactTerms.title })).toBeTruthy();
   });
