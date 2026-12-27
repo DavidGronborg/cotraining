@@ -1,6 +1,6 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
-// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), and `/rescue/[session]`, the rescue view (wp5-rescue-mobile). Also: an invite link opens its preview signed in, and after sign-in
+// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), `/rescue/[session]`, the rescue view (wp5-rescue-mobile), and `/streak` and `/recap/[week]` (wp6-streak-recap-mobile). Also: an invite link opens its preview signed in, and after sign-in
 // when it arrived signed out; sign-out forgets the pacts cache and a held code.
 import { userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -15,7 +15,9 @@ import PactTermsRoute from '../../app/pact/terms';
 import PlanRoute from '../../app/plan';
 import ProfileRoute from '../../app/profile';
 import RescueRoute from '../../app/rescue/[session]';
+import RecapRoute from '../../app/recap/[week]';
 import SettingsRoute from '../../app/settings';
+import StreakRoute from '../../app/streak';
 import VerifyRoute from '../../app/verify/[session]';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
@@ -25,11 +27,23 @@ import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
 import * as planning from '../../lib/api/planning';
 import * as rescueApi from '../../lib/api/rescue';
+import * as stats from '../../lib/api/stats';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { usePendingInvite } from '../../lib/pact/pending-invite';
 import { queryClient } from '../../lib/query-client';
-import { invitePreview, me, opaque, pact, session, twoMembers, USER_B, week } from '../../lib/testing/fixtures';
+import {
+  invitePreview,
+  me,
+  opaque,
+  pact,
+  pactStats,
+  session,
+  twoMembers,
+  USER_B,
+  week,
+  weekRecap,
+} from '../../lib/testing/fixtures';
 import { PACTS_KEY } from './queries';
 
 jest.setTimeout(60_000);
@@ -82,8 +96,16 @@ jest.mock('../../lib/api/checkin', () => ({
 // The rescue view (wp5-rescue-mobile) claims through the rescue api: mocked, so no case reaches a network.
 jest.mock('../../lib/api/rescue', () => ({ ...jest.requireActual('../../lib/api/rescue'), rescueSession: jest.fn() }));
 
+// The streak and the recap (wp6-streak-recap-mobile) read the stats api: mocked, so no case reaches a network.
+jest.mock('../../lib/api/stats', () => ({
+  ...jest.requireActual('../../lib/api/stats'),
+  getPactStats: jest.fn(),
+  getWeekRecap: jest.fn(),
+}));
+
 const mocked = api as jest.Mocked<typeof api>;
 const mockedRescue = rescueApi as jest.Mocked<typeof rescueApi>;
+const mockedStats = stats as jest.Mocked<typeof stats>;
 const mockedCheckin = checkin as jest.Mocked<typeof checkin>;
 const mockedPlanning = planning as jest.Mocked<typeof planning>;
 
@@ -99,6 +121,8 @@ const routes = {
   plan: PlanRoute,
   'verify/[session]': VerifyRoute,
   'rescue/[session]': RescueRoute,
+  streak: StreakRoute,
+  'recap/[week]': RecapRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
   'welcome/dev': DevRoute,
@@ -139,6 +163,8 @@ beforeEach(() => {
   // Today reads the week before for a pending verdict: outside the pact here.
   mockedPlanning.getWeek.mockRejectedValue(new ApiError('not-found', 'outside the pact', 404));
   mockedCheckin.getSession.mockResolvedValue(session({ id: 'synthetic-1', user_id: USER_B, status: 'submitted' }));
+  mockedStats.getPactStats.mockResolvedValue(stats.asPactStats(pactStats()));
+  mockedStats.getWeekRecap.mockResolvedValue(weekRecap({ week_start: '2027-03-15' }));
 });
 
 afterEach(() => {
@@ -223,6 +249,24 @@ describe('signed in with no pact (AC-8.5)', () => {
     expect(mockedRescue.rescueSession).not.toHaveBeenCalled();
   });
 
+  it('/streak does not exist: it lands on the invite path, never the streak (wp6-streak-recap-mobile)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/streak' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/streak');
+    expect(screen.queryByText(da.streak.title)).toBeNull();
+    expect(mockedStats.getPactStats).not.toHaveBeenCalled();
+  });
+
+  it('/recap/<week> does not exist: it lands on the invite path, never the recap (wp6-streak-recap-mobile)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/recap/2027-03-15' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/recap/2027-03-15');
+    expect(screen.queryByText(da.recap.title)).toBeNull();
+    expect(mockedStats.getWeekRecap).not.toHaveBeenCalled();
+  });
+
   it('/pact does not exist while the pacts list is still loading', async () => {
     signIn();
     mocked.listPacts.mockReturnValue(new Promise(() => {}));
@@ -291,6 +335,38 @@ describe('signed in with a pact', () => {
     expect(r.getPathname()).toBe('/rescue/synthetic-1');
     expect(mockedCheckin.getSession).toHaveBeenCalledWith('http://api.synthetic.test', opaque('access'), 'synthetic-1');
     await waitFor(() => expect(screen.getByTestId('rescue-take')).toBeTruthy());
+  });
+
+  it('/streak renders the streak with a pact (wp6-streak-recap-mobile)', async () => {
+    signIn();
+    const p = pact({ status: 'active', members: twoMembers() });
+    mocked.listPacts.mockResolvedValue([p]);
+    queryClient.setQueryData(PACTS_KEY, [p]);
+    const r = await renderRouter(routes, { initialUrl: '/streak' });
+    await waitFor(() => expect(screen.getByTestId('streak-building')).toBeTruthy());
+    expect(r.getPathname()).toBe('/streak');
+    expect(screen.getByText(da.streak.title)).toBeTruthy();
+  });
+
+  it('/recap/<week> renders the recap of a closed week with a pact (wp6-streak-recap-mobile)', async () => {
+    signIn();
+    const p = pact({ status: 'active', members: twoMembers() });
+    mocked.listPacts.mockResolvedValue([p]);
+    queryClient.setQueryData(PACTS_KEY, [p]);
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: '2027-03-15', status: 'succeeded' }));
+    const r = await renderRouter(routes, { initialUrl: '/recap/2027-03-15' });
+    await waitFor(() => expect(screen.getByTestId('recap')).toBeTruthy());
+    expect(r.getPathname()).toBe('/recap/2027-03-15');
+    expect(screen.getByText(da.recap.title)).toBeTruthy();
+  });
+
+  it("Today's streak chip opens the streak (wp6-streak-recap-mobile)", async () => {
+    signIn();
+    mocked.listPacts.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    await userEvent.setup().press(await screen.findByTestId('today-streak-building'));
+    await waitFor(() => expect(screen.getByTestId('streak-building')).toBeTruthy());
+    expect(r.getPathname()).toBe('/streak');
   });
 
   it("Today's Plan your week key opens Plan week (W7)", async () => {

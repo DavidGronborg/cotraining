@@ -12,11 +12,24 @@ import * as checkin from '../../lib/api/checkin';
 import { ApiError } from '../../lib/api/http';
 import { listPacts } from '../../lib/api/pact';
 import * as planning from '../../lib/api/planning';
+import * as stats from '../../lib/api/stats';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
-import { me, memberPlan, opaque, PACT_ID, pact, session, twoMembers, USER_A, USER_B, week } from '../../lib/testing/fixtures';
+import {
+  me,
+  memberPlan,
+  opaque,
+  PACT_ID,
+  pact,
+  pactStats,
+  session,
+  twoMembers,
+  USER_A,
+  USER_B,
+  week,
+} from '../../lib/testing/fixtures';
 import { nowMs } from '../plan/clock';
 import TodayScreen from './TodayScreen';
 
@@ -31,6 +44,9 @@ jest.mock('../../lib/api/planning', () => ({
   getWeek: jest.fn(),
 }));
 
+// Since wp6-streak-recap-mobile an active pact's chip reads the pact stats: mocked, so no case reaches a network.
+jest.mock('../../lib/api/stats', () => ({ ...jest.requireActual('../../lib/api/stats'), getPactStats: jest.fn() }));
+
 // Round 2: Today reads the clock (the verdict window, and End on a session still live from the week before).
 jest.mock('../plan/clock', () => ({ nowMs: jest.fn() }));
 jest.mock('../../lib/api/checkin', () => ({ ...jest.requireActual('../../lib/api/checkin'), endSession: jest.fn() }));
@@ -40,6 +56,7 @@ const mockedCheckin = checkin as jest.Mocked<typeof checkin>;
 const NOW = Date.parse('2027-03-23T09:00:00Z');
 const mockedList = listPacts as jest.MockedFunction<typeof listPacts>;
 const mockedPlanning = planning as jest.Mocked<typeof planning>;
+const mockedStats = stats as jest.Mocked<typeof stats>;
 const BASE = 'http://api.synthetic.test';
 const bearer = opaque('access');
 const realAuthed = useSession.getState().authed;
@@ -65,6 +82,7 @@ beforeEach(() => {
   mockedNow.mockReturnValue(NOW);
   mockedPlanning.getCurrentWeek.mockResolvedValue(week());
   mockedPlanning.getWeek.mockRejectedValue(new ApiError('not-found', 'before the pact', 404));
+  mockedStats.getPactStats.mockResolvedValue(stats.asPactStats(pactStats()));
 });
 
 afterEach(async () => {
@@ -116,13 +134,15 @@ describe('Today with a pact', () => {
     expect(screen.queryByTestId('today-none')).toBeNull();
   });
 
-  it('active: both people, the band, and Plan your week as the one key', async () => {
+  it('active: both people, the streak chip, and Plan your week as the one key', async () => {
     mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ signed_at: 'x' }, { signed_at: 'x' }) })]);
     await render(<TodayScreen />, { wrapper });
     await waitFor(() => expect(screen.getByTestId('cast')).toBeTruthy());
     expect(screen.getByText('user-synthetic-a')).toBeTruthy();
     expect(screen.getByText('user-synthetic-b')).toBeTruthy();
-    expect(screen.getByTestId('pact-band-block')).toBeTruthy();
+    // The chip reads the server's state (wp6-streak-recap-mobile) and is a link, not a second key.
+    expect(await screen.findByTestId('today-streak-building')).toBeTruthy();
+    expect(screen.getByTestId('streak-chip')).toBeTruthy();
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.props.accessibilityLabel)).toEqual([da.today.plan]);
     await userEvent.setup().press(buttons[0]);
@@ -145,6 +165,7 @@ describe('Today with a pact', () => {
     await waitFor(() => expect(screen.getByText(da.pactTerms.waitingJoin)).toBeTruthy());
     expect(screen.getByText(da.today.partner)).toBeTruthy();
     expect(screen.queryByTestId('pact-band-block')).toBeNull();
+    expect(screen.queryByTestId('streak-chip')).toBeNull();
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.props.accessibilityLabel)).toEqual([da.today.share]);
     expect(screen.queryByText(da.today.plan)).toBeNull();
@@ -178,6 +199,7 @@ describe('Today with a pact', () => {
     await waitFor(() => expect(screen.getByText(line)).toBeTruthy());
     expect(screen.getByTestId('cast')).toBeTruthy();
     expect(screen.queryByTestId('pact-band-block')).toBeNull();
+    expect(screen.queryByTestId('streak-chip')).toBeNull();
     expect(screen.queryByText(da.pactTerms.waitingJoin)).toBeNull();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
@@ -388,6 +410,32 @@ describe('Today: this week (wp5-manual-checkin-mobile)', () => {
     mockedPlanning.getCurrentWeek.mockRejectedValue(new ApiError('network', 'offline'));
     await render(<TodayScreen />, { wrapper });
     await waitFor(() => expect(screen.getByText(da.checkin.weekOffline)).toBeTruthy());
+  });
+
+  it("the chip shows the server's state and opens the streak (wp6-streak-recap-mobile)", async () => {
+    mockedStats.getPactStats.mockResolvedValue(stats.asPactStats(pactStats({ streak_state: 'milestone', streak: 8 })));
+    await render(<TodayScreen />, { wrapper });
+    expect(await screen.findByTestId('today-streak-milestone')).toBeTruthy();
+    expect(mockedStats.getPactStats).toHaveBeenCalledWith(BASE, bearer, PACT_ID);
+    await userEvent.setup().press(screen.getByTestId('today-streak-milestone'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/streak');
+  });
+
+  it.each(['succeeded', 'failed'])('a %s week before links to its recap (wp6-streak-recap-mobile)', async (status) => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], []));
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: '2027-03-15', status }));
+    await render(<TodayScreen />, { wrapper });
+    await userEvent.setup().press(await screen.findByTestId('recap-link'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/recap/2027-03-15');
+  });
+
+  it('a week before still open, or outside the pact, has no recap link', async () => {
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], []));
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: '2027-03-15', status: 'locked' }));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-week')).toBeTruthy());
+    await waitFor(() => expect(mockedPlanning.getWeek).toHaveBeenCalled());
+    expect(screen.queryByTestId('recap-link')).toBeNull();
   });
 
   it('a week before the pact (404) is no error', async () => {

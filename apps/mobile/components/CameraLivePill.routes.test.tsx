@@ -76,6 +76,17 @@ jest.mock('../lib/api/checkin', () => {
 // The rescue view (wp5-rescue-mobile) reads the same mocked session (a submitted one, not open to rescue) and claims
 // through the rescue api: mocked, so `/rescue/synthetic-1` renders without a network and nothing is claimed.
 jest.mock('../lib/api/rescue', () => ({ ...jest.requireActual('../lib/api/rescue'), rescueSession: jest.fn() }));
+// The streak and the recap (wp6-streak-recap-mobile) read the stats api: synthetic stats, so `/streak` draws its band;
+// `/recap/synthetic-1` is not a week, so the recap says not found and makes no call.
+jest.mock('../lib/api/stats', () => {
+  const actual = jest.requireActual('../lib/api/stats');
+  const { pactStats, weekRecap } = jest.requireActual('../lib/testing/fixtures');
+  return {
+    ...actual,
+    getPactStats: jest.fn(async () => actual.asPactStats(pactStats())),
+    getWeekRecap: jest.fn(async () => weekRecap()),
+  };
+});
 jest.mock('../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => null),
   saveTokens: jest.fn(async () => {}),
@@ -186,7 +197,7 @@ describe('the route enumeration', () => {
     expect(routes).toContain('/');
   });
 
-  it('finds the invite, pact, plan, verify, rescue, profile and settings routes (W5, W6, W7, W8)', () => {
+  it('finds the invite, pact, plan, verify, rescue, streak, recap, profile and settings routes (W5, W6, W7, W8)', () => {
     expect(routes).toEqual(
       expect.arrayContaining([
         '/',
@@ -197,7 +208,9 @@ describe('the route enumeration', () => {
         '/plan',
         '/profile',
         '/rescue/synthetic-1',
+        '/recap/synthetic-1',
         '/settings',
+        '/streak',
         '/verify/synthetic-1',
         '/welcome',
       ]),
@@ -233,6 +246,9 @@ describe.each(routes)('route %s through the real root layout (AC-4.11)', (route)
     if (route === '/verify/synthetic-1') expect(await screen.findByTestId('verify')).toBeTruthy();
     // `/rescue/<id>` renders the rescue view under the pill, not a loading state (wp5-rescue-mobile).
     if (route === '/rescue/synthetic-1') expect(await screen.findByTestId('rescue')).toBeTruthy();
+    // `/streak` draws its band, and `/recap/<not a week>` its not-found state, under the pill (wp6-streak-recap-mobile).
+    if (route === '/streak') expect(await screen.findByTestId('streak-building')).toBeTruthy();
+    if (route === '/recap/synthetic-1') expect(await screen.findByTestId('recap-not-found')).toBeTruthy();
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
     await act(async () => {
       await useLocaleStore.getState().setLocale('en');

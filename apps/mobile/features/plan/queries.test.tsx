@@ -6,6 +6,8 @@ import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { opaque, PACT_ID, session, week } from '../../lib/testing/fixtures';
+import { pactRecapKey } from '../recap/queries';
+import { statsKey } from '../streak/queries';
 import { pactPlanKey, useCurrentWeek, usePutPlan, useRequestReschedule, useRespondReschedule, useWeek } from './queries';
 
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
@@ -80,6 +82,17 @@ describe('the plan queries', () => {
     keysHoldNoBearer();
   });
 
+  it('a saved plan also reads the pact stats and recaps again (wp6-streak-recap-mobile)', async () => {
+    mocked.putWeekPlan.mockResolvedValue(week());
+    const spy = jest.spyOn(client, 'invalidateQueries');
+    const { result } = await renderHook(() => usePutPlan(PACT_ID, '2027-03-22'), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync([]);
+    });
+    expect(spy).toHaveBeenCalledWith({ queryKey: statsKey(PACT_ID) });
+    expect(spy).toHaveBeenCalledWith({ queryKey: pactRecapKey(PACT_ID) });
+  });
+
   it('asks for and answers a reschedule', async () => {
     mocked.requestReschedule.mockResolvedValue(session());
     mocked.respondReschedule.mockRejectedValue(new ApiError('http', 'x', 409, 'window_closed'));
@@ -94,7 +107,9 @@ describe('the plan queries', () => {
       await answer.result.current.mutateAsync({ sessionId: 's2', approve: true }).catch(() => undefined);
     });
     expect(mocked.respondReschedule).toHaveBeenCalledWith(BASE, bearer, 's2', true);
-    // Refused or not, the week is read again.
-    expect(spy).toHaveBeenCalledTimes(2);
+    // Refused or not, the week is read again (and, since wp6-streak-recap-mobile, the stats and recaps with it).
+    const weekReads = spy.mock.calls.filter(([f]) => JSON.stringify(f?.queryKey) === JSON.stringify(pactPlanKey(PACT_ID)));
+    expect(weekReads).toHaveLength(2);
+    expect(spy).toHaveBeenCalledWith({ queryKey: statsKey(PACT_ID) });
   });
 });

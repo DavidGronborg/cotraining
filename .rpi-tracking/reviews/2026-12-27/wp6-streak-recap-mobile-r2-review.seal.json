@@ -1,0 +1,328 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp6-streak-recap-mobile-r2",
+  "run": "wf-wave-wp6-streak-recap-mobile-r2",
+  "label": "review:wp6-streak-recap-mobile-r2",
+  "sealedAt": "2026-12-27T22:17:25.381Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-27/wp6-streak-recap-mobile-r2-review.md",
+    "sha256": "48cf031f26eebf2446e9b2fa4d32ddc85f7cbe4f9ca19d09daa4d7a1288acaac"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "d5c9e200515b60ffe5fadc575cd625226dde8258"
+  },
+  "head": "d5c9e200515b60ffe5fadc575cd625226dde8258",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "10cf3ca0ba02a31c4fc4042372ff4239f88cd1166a156b55ab346c0f372c0308",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "793a91e1bfa83032d10dbfe0e00886bdd7fadb22e02b4b48195198ba9fc34e51",
+      "delta": "56b1e521f935923163cc6197490298395d2cc9783baf64169c6ba827595075f4"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/recap/[week].tsx",
+      "sha256": "625d023451c60819b68162b022509f23c33c78417c80a7c7368eb79c4943691d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/streak.tsx",
+      "sha256": "ee5ccb15b0db7ebb4b644a6782f9b364c29a3d6d425a4ba0c3ccfbaf7a21f55b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "36a178f311757d82b79fd2a5f93f05ca21eba1b5e5b69074fe338612d1d46eb3",
+      "delta": "083dcbf6ca1853c2ce4aeba37c49c4783303a01408d1d7f57e9f5fb6dfc5d4ed"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/queries.test.tsx",
+      "sha256": "3459951bdf8cbbe6bab79e5b967440ec0147958c21dcb9e2e4dbdf130d8b3a30",
+      "delta": "e551961d3aafa3e2444a63cfdc8b2d9c9056bc13feb80784128744b5f40a77c4"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/checkin/queries.ts",
+      "sha256": "a099b295a3b05af15dc4fc600b93a314e352ba76102b01b68d6f262b7def58f6",
+      "delta": "ca18860ff1b2c700128357e7b3c86bd41558d5d9c1d57edddaa957307e54d8b9"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/routes.test.tsx",
+      "sha256": "ee5f7db26e397f8d8976710e50adb505bfa26a100ef39bc3d90135a4203b1c38",
+      "delta": "3232812bc5b02f7fc01aa6460eefd6596e3d0a76a426e225c8ea99bade41d9da"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/plan/PlanScreen.test.tsx",
+      "sha256": "d9480cdb602e0000f9b686d65e34c09263c5cbb3a6c673ff31eb1971681daaca",
+      "delta": "591ce2c7e3b360d2c611089e965ac2a0ccc0103ba00181412467ffd94c58e91b"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/plan/PlanScreen.tsx",
+      "sha256": "afd58950accc737addbc90d20158e664ce90ced89b9a05d26cda407e5a53fb1e",
+      "delta": "5dddf1d3804c6d261609703d7b7c59940d7b9fadb4171736bfbc8c409045bb87"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/plan/queries.test.tsx",
+      "sha256": "8d1362420167be63bfe68992f9bb1a1ab022fe92f50103556d5a356330cae81a",
+      "delta": "0c51ccde6a840c60a9f65fa65cd818fd03f70f3a9d2ba7ea719553d98c8425bf"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/plan/queries.ts",
+      "sha256": "89c894ea1248a1c4930c1709480a13a0b723a756ef9d94984fcb0bab9ed79537",
+      "delta": "88f395879aa6fc570bb737ee3b514d724de4b3c22984d0e7cc9e673bc39db6c9"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/RecapLink.test.tsx",
+      "sha256": "5eecf47f9017e10e2c1e7eb883cd70231bbcb04449f872fd0aa822c0d55dfd55",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/RecapLink.tsx",
+      "sha256": "7eb771797caf6672756f1c8b2d8a5a5f24f3d4ae10e0a525e8ee615cb3570510",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/RecapScreen.test.tsx",
+      "sha256": "ed885d44b1a49c04501cc6cd1ddde1fe4f10738b6c38a7742ca2152de5621e86",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/RecapScreen.tsx",
+      "sha256": "5809684bbff04213ad0a5ab3f391c4823889ff7c583fc9604bdb8ef5a765a822",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/queries.ts",
+      "sha256": "4561174814f5ed8c96c58501fb6a25fdf44f8ad9aa97646b839617a6ecf888af",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/view.test.ts",
+      "sha256": "1b4cb80dbb4fdcb77f24f819c2f8d8db79771308a3656f8546bca0534711415a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/recap/view.ts",
+      "sha256": "78c6d306b1e5956b926ab44b6d48c4aac66f55dc8db8cb336b955b44664ac5d4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/StreakScreen.test.tsx",
+      "sha256": "7b6e39fd1aaf03562387cf5823621838bb52beae7b955ca89f714d18cfe92bfa",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/StreakScreen.tsx",
+      "sha256": "0cf81dff1afe373ef4370402a852e25e6cfde90817bc884defd94f76a9ffc274",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/TodayStreak.test.tsx",
+      "sha256": "a79a30b13ebe848e04c74761415fb264032335f787cfb526909bb8fd24915b33",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/TodayStreak.tsx",
+      "sha256": "8217e4a2871f6410c995cef6cb974c0dec774030db480addb864d7bfe2c8c020",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/queries.ts",
+      "sha256": "1e2b74da2f307019500726929c6ce424da070b6e4efd416eb304f96b2ecc04d3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/rules.test.ts",
+      "sha256": "dea2d3369106e7261a2c071efc8c07a28ef1320d20aa818c948e640fada69701",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/rules.ts",
+      "sha256": "4693ba0799f9633884c629a92090a4cfe2a801b10e26c8aee5194e8feba3e2d0",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/useStreakView.ts",
+      "sha256": "af293e334595dd319661eaf61033efab743a46f58bd9e7dfdc402e675f48247e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/view.test.ts",
+      "sha256": "481cdc0f5e6a02b4106965cb2435f4fedd9856345c81cc07b6004a646445b8be",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/streak/view.ts",
+      "sha256": "467d64e8829a172eb938b2800588499a20dfd8c0ef4d2b481e6b07534a669849",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.test.tsx",
+      "sha256": "9b61791b5ef32559d3275a18438e4e354e31217b0c07854795c9d1ca5b6d3531",
+      "delta": "19b40b3bc01263c27eaec52db8ade277cd65638675c43c15b018fbe7a6c8e427"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.tsx",
+      "sha256": "c12c623e3e1cbbe1f2b0e6d46acb3c07e9f41bc21397df23678db39d48ef36fb",
+      "delta": "d39f92e71084f8238ea01be5d2dba77d1cfac6eb55d0c31ab65acc7d06b07dad"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/stats.test.ts",
+      "sha256": "0479572191e51d82d72ed38d09fa6eb32148f59dc07c0f4bdcc892caae00a30d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/stats.ts",
+      "sha256": "18850258b7645a7c53eeb957a81a7441e5b0a21c8dfcf3061367c01cfc3d6444",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "3e09764f84e8fa5fc1afbaa2a8a006a514c544a58131b7376912d8a566830a35",
+      "delta": "5452c9cfe7b23491234bb2daebb59d74e6898d782c1ec4c4e7ec2c6c32d0d7ea"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "4fec68a98c6321b6ab31ea79b9f1012ca4ce208d6f8f98e79b48ac0d92377a6a",
+      "delta": "30428743dadb10d7cb607efb811d169bb13e23a6c2753334e9a07bbb10263ce9"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/testing/fixtures.ts",
+      "sha256": "d99698ab0e8b96d836d71461d312717548e32f40e2600ff04545461223dfed07",
+      "delta": "e99f1f5b980a5ce091faa2980b0573eecaa8761cd57ff197008d20aabe9daeee"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp6-streak-recap-mobile-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp6-streak-recap-mobile-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp6-streak-recap-mobile-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp6-streak-recap-mobile.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp6-streak-recap-mobile-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp6-streak-recap-mobile-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp6-streak-recap-mobile-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp6-streak-recap-mobile-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp6-streak-recap-mobile-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp6-streak-recap-mobile-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp6-streak-recap-mobile-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp6-streak-recap-mobile-union-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

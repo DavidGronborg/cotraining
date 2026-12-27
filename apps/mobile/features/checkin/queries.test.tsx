@@ -7,6 +7,8 @@ import { ApiError } from '../../lib/api/http';
 import { useSession } from '../../lib/auth/session';
 import { opaque, PACT_ID, session, USER_B } from '../../lib/testing/fixtures';
 import { pactPlanKey } from '../plan/queries';
+import { pactRecapKey } from '../recap/queries';
+import { statsKey } from '../streak/queries';
 import {
   sessionKey,
   useApproveSession,
@@ -80,6 +82,9 @@ describe('the check-in queries', () => {
     expect(client.getQueryData(sessionKey(ID))).toEqual(approved);
     expect(spy).toHaveBeenCalledWith({ queryKey: pactPlanKey(PACT_ID) });
     expect(spy).toHaveBeenCalledWith({ queryKey: sessionKey(ID) });
+    // A verdict moves XP and the streak state: the stats and recaps are read again (wp6-streak-recap-mobile).
+    expect(spy).toHaveBeenCalledWith({ queryKey: statsKey(PACT_ID) });
+    expect(spy).toHaveBeenCalledWith({ queryKey: pactRecapKey(PACT_ID) });
     keysHoldNoBearer();
   });
 

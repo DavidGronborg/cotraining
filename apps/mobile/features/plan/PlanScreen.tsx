@@ -18,7 +18,8 @@
 // and an error with nothing cached each say so with Retry; a pact that is not active says when it can be planned;
 // an empty plan says so with the target; a refusal shows its plain words. Confirmations are inline text in a
 // polite live region, never a toast, sheet or Modal: the camera-live pill stays visible (it is mounted by the root
-// layout, not here). The clock ticks (useNow), so an open screen withdraws a move once its slot starts.
+// layout, not here). The clock ticks (useNow), so an open screen withdraws a move once its slot starts. Since
+// wp6-streak-recap-mobile a closed week before the current one links to its recap at the top (RecapLink).
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -29,12 +30,14 @@ import { type MemberPlan, planningErrorKind, type Slot, type Week } from '../../
 import { useSession } from '../../lib/auth/session';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { previousWeekStart } from '../checkin/verdict';
 import { WeekProgress } from '../checkin/WeekProgress';
 import { sides, useCurrentPact } from '../pact/queries';
 import { rescueOf, rescueOfferFor } from '../rescue/rescue';
 import { RescueRowItem } from '../rescue/RescueRowItem';
 import { RESCHEDULES_PER_USER_PER_WEEK } from '../pact/rules';
 import { Skeleton } from '../pact/Skeleton';
+import { RecapLink } from '../recap/RecapLink';
 import { useCurrentWeek, usePutPlan, useWeek } from './queries';
 import { refusalKey } from './refusal';
 import { SessionRow } from './SessionRow';
@@ -263,6 +266,9 @@ export default function PlanScreen(): ReactElement {
   const pact = current.pact;
   const active = pact?.status === 'active';
   const week = useCurrentWeek(pact?.id, active);
+  // The week before, for its recap link once it has closed (wp6-streak-recap-mobile; the key Today reads too).
+  const prevStart = week.data ? previousWeekStart(week.data.week_start) : undefined;
+  const previous = useWeek(pact?.id, prevStart, active && week.data !== undefined);
 
   if (current.isPending) {
     return (
@@ -326,6 +332,7 @@ export default function PlanScreen(): ReactElement {
     <View style={styles.fill}>
       <ScreenHeader title={t('plan.title')} underChrome />
       <ScrollView contentContainerStyle={styles.content} testID="plan">
+        <RecapLink week={previous.data} />
         <WeekSection title={t('plan.thisWeek')} week={shown} who={who} />
         {shown.status !== 'planning' && <NextWeek pactId={pact.id} weekStart={nextWeekStart(shown.week_start)} who={who} />}
       </ScrollView>

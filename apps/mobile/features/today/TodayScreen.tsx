@@ -1,6 +1,6 @@
 // Screen 5, Today (`/`). With no pact the only content is the invite path (AC-8.5): one heading, one line and
-// one key to `/invite`, nothing of a pact. With a pact: both people (Cast), the pact band once the pact is
-// active (a placeholder in `building` until W6 serves `streak_state`, docs/DECISIONS.md W5 decision 3) and the
+// one key to `/invite`, nothing of a pact. With a pact: both people (Cast), the streak chip once the pact is
+// active (the server's `streak_state`, a link to `/streak`, since wp6-streak-recap-mobile; TodayStreak) and the
 // one primary key that is owed (AC-8.3): Sign the terms, Share invite, or none; and the Plan your week key to `/plan`
 // once the pact is active. Since wp5-manual-checkin-mobile an active pact also reads this week and the week before
 // (W7 check-in-mobile decision 4, superseding plan-week decision 7 for Today): "This week" shows my progress, my
@@ -22,7 +22,6 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Cast } from '../../components/Cast';
-import { PactBand } from '../../components/PactBand';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import type { Pact } from '../../lib/api/pact';
 import { planningErrorKind } from '../../lib/api/planning';
@@ -41,6 +40,8 @@ import { slotText } from '../plan/week';
 import { isOpenRescue, myRescueRows, openOffersForMe } from '../rescue/rescue';
 import { RescueOffers } from '../rescue/RescueOffers';
 import { RescueRowItem } from '../rescue/RescueRowItem';
+import { RecapLink } from '../recap/RecapLink';
+import { TodayStreak } from '../streak/TodayStreak';
 import { PendingVerify } from '../verify/PendingVerify';
 
 function NoPact(): ReactElement {
@@ -105,6 +106,7 @@ function ThisWeek({ pact, myId, partnerName }: { pact: Pact; myId: string; partn
       <Text style={ui.body} accessibilityRole="header">
         {t('checkin.weekTitle')}
       </Text>
+      <RecapLink week={previous.data} />
       {mine !== undefined && <WeekProgress plan={mine} rescues={current.data.rescues} />}
       {shown.map((s) => (
         <VerdictLine key={s.id} session={s} prefix={at(s.slot_start_at)} />
@@ -202,7 +204,7 @@ export default function TodayScreen(): ReactElement {
           partner={{ name: partner?.display_name ?? t('today.partner') }}
         />
         {alone && <Text style={ui.body}>{t('pactTerms.waitingJoin')}</Text>}
-        {pact.status === 'active' && <PactBand state="building" weeks={0} />}
+        {pact.status === 'active' && <TodayStreak pact={pact} />}
         {pact.status === 'paused' && <Text style={ui.body}>{t('today.paused')}</Text>}
         {pact.status === 'completed' && <Text style={ui.body}>{t('today.completed')}</Text>}
         {unknownSide && (

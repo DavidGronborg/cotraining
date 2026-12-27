@@ -172,3 +172,54 @@ export function week(overrides: Partial<Schemas['WeekResponse']> = {}): Schemas[
     ...overrides,
   };
 }
+
+// Stats and recap (W8, wp6-streak-recap-mobile): the pact's stats and one week's recap, for the same synthetic pact
+// and members. The forfeit text is synthetic; a forfeit never carries an amount (E6-4).
+export function pactStats(overrides: Partial<Schemas['PactStatsResponse']> = {}): Schemas['PactStatsResponse'] {
+  return {
+    pact_id: PACT_ID,
+    xp: 120,
+    level: 2,
+    streak: 3,
+    streak_state: 'building',
+    milestone: null,
+    badges: [],
+    members: [
+      { user_id: USER_A, reliability: 90, badges: [] },
+      { user_id: USER_B, reliability: 80, badges: [] },
+    ],
+    ...overrides,
+  };
+}
+
+export function forfeit(overrides: Partial<Schemas['ForfeitResponse']> = {}): Schemas['ForfeitResponse'] {
+  return {
+    id: '00000000-0000-7000-8000-0000000000e1',
+    pact_week_id: '00000000-0000-7000-8000-0000000000b0',
+    user_id: USER_B,
+    creditor_id: USER_A,
+    forfeit_text: 'synthetic-forfeit: one coffee',
+    week_start: '2027-03-15',
+    created_at: '2027-03-22T00:00:00Z',
+    settled_at: null,
+    settled_by: null,
+    ...overrides,
+  };
+}
+
+export function weekRecap(overrides: Partial<Schemas['WeekRecapResponse']> = {}): Schemas['WeekRecapResponse'] {
+  return {
+    pact_id: PACT_ID,
+    week_start: '2027-03-15',
+    status: 'succeeded',
+    closed_at: '2027-03-22T00:00:00Z',
+    streak: 3,
+    xp: 60,
+    members: [
+      { user_id: USER_A, target: 3, verified: 2, missed: 0, reliability: 90, rescued: 1 },
+      { user_id: USER_B, target: 2, verified: 2, missed: 0, reliability: 80 },
+    ],
+    forfeits: [],
+    ...overrides,
+  };
+}

@@ -2,7 +2,7 @@
 // sign-out on a second); no hook reads the token store. Keys hold a session or pact id only, never a credential.
 //
 // Each command answers the session as it now stands: that answer is written into the session's key, and every week
-// of the pact is read again (`['plan', pactId]`), so Plan week, Today and the pact profile show the new state. A
+// of the pact is read again (`['plan', pactId]`), with the pact's stats and recaps, so Plan week, Today and the pact profile show the new state. A
 // refused command reads them again too, because a refusal usually means the session moved on (decided by the
 // partner, auto-approved, or missed by the tick). The invalidation is not awaited, so a command settles at once.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,8 @@ import { apiBaseUrl } from '../../lib/api/config';
 import type { PlannedSession } from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { pactPlanKey } from '../plan/queries';
+import { pactRecapKey } from '../recap/queries';
+import { statsKey } from '../streak/queries';
 
 export const sessionKey = (sessionId: string) => ['session', sessionId] as const;
 
@@ -46,6 +48,9 @@ function useCommand<V extends { sessionId: string }>(pactId: string, run: (beare
     onSettled: (_answer, _err, v) => {
       void client.invalidateQueries({ queryKey: pactPlanKey(pactId) });
       void client.invalidateQueries({ queryKey: sessionKey(v.sessionId) });
+      // A verdict moves XP, reliability and the streak state (wp6-streak-recap-mobile).
+      void client.invalidateQueries({ queryKey: statsKey(pactId) });
+      void client.invalidateQueries({ queryKey: pactRecapKey(pactId) });
     },
   });
 }

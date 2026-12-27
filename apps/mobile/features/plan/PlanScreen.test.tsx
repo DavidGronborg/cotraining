@@ -796,3 +796,28 @@ describe('Plan week: rescue (wp5-rescue-mobile)', () => {
     expect(within(screen.getByTestId(`progress-${USER_B}`)).getByText(progress)).toBeTruthy();
   });
 });
+
+describe('Plan week: the recap link (wp6-streak-recap-mobile)', () => {
+  it.each(['succeeded', 'failed'])('a %s week before links to its recap at the top', async (status) => {
+    api.getWeek.mockImplementation(async (_b, _t, _p, weekStart) => week({ week_start: weekStart, status }));
+    await render(<PlanScreen />, { wrapper });
+    await userEvent.setup().press(await screen.findByTestId('recap-link'));
+    expect(api.getWeek).toHaveBeenCalledWith(BASE, bearer, PACT_ID, '2027-03-15');
+    expect(mockRouter.push).toHaveBeenCalledWith('/recap/2027-03-15');
+  });
+
+  it('a week before still open has no recap link', async () => {
+    api.getWeek.mockImplementation(async (_b, _t, _p, weekStart) => week({ week_start: weekStart, status: 'locked' }));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(api.getWeek).toHaveBeenCalledWith(BASE, bearer, PACT_ID, '2027-03-15'));
+    await waitFor(() => expect(screen.getByTestId('plan')).toBeTruthy());
+    expect(screen.queryByTestId('recap-link')).toBeNull();
+  });
+
+  it('a week before the pact has no recap link', async () => {
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan')).toBeTruthy());
+    await waitFor(() => expect(api.getWeek).toHaveBeenCalled());
+    expect(screen.queryByTestId('recap-link')).toBeNull();
+  });
+});
