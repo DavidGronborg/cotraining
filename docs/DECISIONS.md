@@ -769,6 +769,17 @@ Found by the Design Forge audit of the mobile app (round 1, `delivery/cotraining
 
 1. **"Konsekvens" replaces "Indsats" as the Danish word for the forfeit** (David, 2026-12-28, on the Design Forge round 1 question). "Indsats" also reads as a betting stake and suggests money, which the product has none of before WP11. The app strings (`pact.terms.forfeit`, `noForfeit`, the recap's `forfeits` heading "Konsekvenser") and the web invite page's "Konsekvens ved brud" change; English keeps "forfeit". The legal drafts' "Pengeindsatser" names real money stakes and stays.
 
+## W9 decisions (slice wp4-s2-ws-dep, 2026-12-28)
+
+Wave W9d: the hosted api can serve spike S-2's WebSocket (`docs/spikes/S-2.md` precondition 5); nothing was deployed, measured or called (cotraining-D6). Each choice was made unattended and may be overturned by David.
+
+1. **`websockets==15.0.1` is a runtime dependency of `services/api`.** David's networked session added it with `uv add --project services/api "websockets==15.0.1"` (`pyproject.toml` one line, `uv.lock` one package block); this slice takes that change as given and did not re-lock (`uv lock --check --offline` resolves it unchanged). This closes W8 decision 3 and the "stays deferred" wording of W8 decisions 14 and 16.
+2. **`websockets`, not `wsproto`.** uvicorn's `ws="auto"` (the default `cotraining.entrypoints` keeps) prefers `websockets`; with it installed uvicorn 0.58 picks `WebSocketsSansIOProtocol`, which the hosted api now runs.
+3. **The proof is a real uvicorn on loopback** (`tests/http/test_spike_s2_uvicorn.py`): an in-process `uvicorn.Server` on `127.0.0.1`, port 0, and the `websockets` client; with the flag on it echoes a `synthetic-s2:` frame, with the flag unset or `off` the client sees HTTP 403. Starlette's `TestClient` passes without any WebSocket library, so it cannot prove this; the test's `ws_protocol_class` assertion separates a missing server library from a client failure. Every wait is bounded (no pytest-timeout plugin).
+4. **The image grows by the websockets wheel:** the cp312 manylinux wheel of 15.0.1, about 0.18 MB (the lock's wheel sizes are 175 to 183 KB), a pure addition; no other package changes.
+5. **uvicorn's ping defaults for the 2 h hold are not re-measured here.** W8 decision 11 recorded them (ping 20 s) when the library was open; the hosted `ws` run measures them with the sansio protocol.
+6. **Round 2 (re-review after the rebase onto 600ee3f and 503c803).** The integration was read and holds: precondition 4 is main's 600ee3f text and 5 is this slice's, open question 5 agrees, both earlier W9 sections are whole and this one follows them; nothing was lost.
+
 ## David's decisions
 
 - **O1, iOS bundle identifier: `dk.dsgit.cotraining`** (proposed 2026-12-21 and unopposed by David; he can still change it before the first build). It is permanent for the App Store record. Builds run under the Expo owner `dsgronborgs-team` and the Azure subscription `AgentFabrikken-Central`, resource group `rg-cotraining` in swedencentral. Per W1a mobile decision 3, these identifiers are set in the build environment (`COTRAINING_IOS_BUNDLE_ID`) and recorded here, not in the config.

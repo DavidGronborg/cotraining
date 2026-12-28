@@ -12,6 +12,7 @@ dependencies = [
     "tzdata==2026.6",
     "pyjwt[crypto]==2.15.1",
     "cryptography==51.0.1",
+    "websockets==15.0.1",
 ]
 
 [dependency-groups]

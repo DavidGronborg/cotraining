@@ -1,0 +1,111 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp4-s2-ws-dep",
+  "run": "wf-wave-wp4-s2-ws-dep",
+  "label": "union-review:wp4-s2-ws-dep",
+  "sealedAt": "2026-12-28T21:19:25.494Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-28/wf-wave-wp4-s2-ws-dep-union-review.md",
+    "sha256": "eb0cbe8ed5d856c92f3b9de64e72f1f854e8bb8fe26668428b17b122117ec35b"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "313dd99c18b6b73f0094da1f49a206d6bdc1ec14"
+  },
+  "head": "313dd99c18b6b73f0094da1f49a206d6bdc1ec14",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "94332fef9b5b0b5fe5049d3ad53157337d90bffd41ddedda3b45c777e13a4c6a",
+  "files": [
+    {
+      "status": "M",
+      "path": "services/api/pyproject.toml",
+      "sha256": "7b0af2394a6e94a94585d91045914d2e1b4dcbcc711ddd7ee321baf71a49c096",
+      "delta": "8cc467df3a4b26bd9f822629d9e6cc99a16dd79559e74045887cd23832acf503"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_spike_s2_uvicorn.py",
+      "sha256": "51e9c212c5246f650214bcc981252cc2d50dd2990089fae2bb78916e12a50391",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/uv.lock",
+      "sha256": "b2a485860137a3554ec3d96163d48ca0af549cdf94994e1c9ba8a56a18a1da77",
+      "delta": "56c2672460db44be216587a1be5b76e488116dd26c69ef5bf4329bba2ea09adc"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp4-s2-ws-dep-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp4-s2-ws-dep.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp4-s2-ws-dep-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp4-s2-ws-dep-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp4-s2-ws-dep-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp4-s2-ws-dep-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/spikes/S-2.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
