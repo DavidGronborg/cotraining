@@ -1,0 +1,119 @@
+[
+  {
+    "TimeGenerated": "2026-12-28T09:01:41Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-moment",
+    "ExecutionName_s": "caj-cotraining-moment-s2t01",
+    "ReplicaName_s": "caj-cotraining-moment-s2t01-r1",
+    "Reason_s": "PullingImage",
+    "Log_s": "Pulling image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:01:48Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-moment",
+    "ExecutionName_s": "caj-cotraining-moment-s2t01",
+    "ReplicaName_s": "caj-cotraining-moment-s2t01-r1",
+    "Reason_s": "ImagePulled",
+    "Log_s": "Successfully pulled image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4' in 7.25s"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:02:00Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-tick",
+    "ExecutionName_s": "caj-cotraining-tick-synthetic1",
+    "ReplicaName_s": "caj-cotraining-tick-synthetic1-r1",
+    "Reason_s": "PullingImage",
+    "Log_s": "Pulling image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:02:06Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-tick",
+    "ExecutionName_s": "caj-cotraining-tick-synthetic1",
+    "ReplicaName_s": "caj-cotraining-tick-synthetic1-r1",
+    "Reason_s": "ImagePulled",
+    "Log_s": "Successfully pulled image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4' in 5.5s"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:03:00Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-tick",
+    "ExecutionName_s": "caj-cotraining-tick-synthetic2",
+    "ReplicaName_s": "caj-cotraining-tick-synthetic2-r1",
+    "Reason_s": "PullingImage",
+    "Log_s": "Pulling image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:03:06Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-tick",
+    "ExecutionName_s": "caj-cotraining-tick-synthetic2",
+    "ReplicaName_s": "caj-cotraining-tick-synthetic2-r1",
+    "Reason_s": "ImagePulled",
+    "Log_s": "Successfully pulled image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4' in 5.5s"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:04:00Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-tick",
+    "ExecutionName_s": "caj-cotraining-tick-synthetic3",
+    "ReplicaName_s": "caj-cotraining-tick-synthetic3-r1",
+    "Reason_s": "PullingImage",
+    "Log_s": "Pulling image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:04:06Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-tick",
+    "ExecutionName_s": "caj-cotraining-tick-synthetic3",
+    "ReplicaName_s": "caj-cotraining-tick-synthetic3-r1",
+    "Reason_s": "ImagePulled",
+    "Log_s": "Successfully pulled image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4' in 5.5s"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:05:39Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-moment",
+    "ExecutionName_s": "caj-cotraining-moment-s2t02",
+    "ReplicaName_s": "caj-cotraining-moment-s2t02-r1",
+    "Reason_s": "PullingImage",
+    "Log_s": "Pulling image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:05:46Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-moment",
+    "ExecutionName_s": "caj-cotraining-moment-s2t02",
+    "ReplicaName_s": "caj-cotraining-moment-s2t02-r1",
+    "Reason_s": "ImagePulled",
+    "Log_s": "Successfully pulled image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4' in 6800ms"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:09:40Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-media",
+    "ExecutionName_s": "caj-cotraining-media-s2t01",
+    "ReplicaName_s": "caj-cotraining-media-s2t01-r1",
+    "Reason_s": "PullingImage",
+    "Log_s": "Pulling image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:09:49Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-media",
+    "ExecutionName_s": "caj-cotraining-media-s2t01",
+    "ReplicaName_s": "caj-cotraining-media-s2t01-r1",
+    "Reason_s": "ImagePulled",
+    "Log_s": "Successfully pulled image 'ghcr.io/synthetic-owner/cotraining-api:sha-1a2b3c4'"
+  },
+  {
+    "TimeGenerated": "2026-12-28T09:09:50Z",
+    "ContainerAppName_s": "",
+    "JobName_s": "caj-cotraining-media",
+    "ExecutionName_s": "caj-cotraining-media-s2t01",
+    "ReplicaName_s": "caj-cotraining-media-s2t01-r1",
+    "Reason_s": "ContainerStarted",
+    "Log_s": "Started container cotraining"
+  }
+]

@@ -2,7 +2,8 @@
 // Offline verification of the hosted-environment Bicep. Makes no cloud call.
 //
 //   node infra/verify.mjs              build main.bicep, build-params main.dev.bicepparam, secret-literal scan,
-//                                      template env scan, secret wiring, dev sign-in default, migrate job
+//                                      template env scan, secret wiring, dev sign-in default, spike S-2 flag,
+//                                      migrate job
 //   node infra/verify.mjs --self-test  run the scans and the input guard on in-memory texts only (they must still fire)
 //   node infra/verify.mjs --inputs     check the deploy inputs deploy.yml passes in the environment, before sign-in
 //
@@ -28,6 +29,9 @@
 //     job's database URL, the api's signing key and the migrate job's five role passwords);
 //   - DEV-SIGNIN: the dev sign-in not off by default in main.bicep, or turned on in the parameter file
 //     without every guard's input (synthetic @example.test emails, allow-hosted yes, a passphrase name);
+//   - SPIKE-S2: the S-2 spike flag (spikeS2) not off by default in main.bicep, its env entry not conditional on
+//     spikeS2 == 'on' or written more than once, or spikeS2 on in the parameter file (refused always: the
+//     runbook docs/spikes/S-2.md switches it on the running app, never in a committed file);
 //   - MIGRATE-JOB: no manually triggered caj-cotraining-migrate job running alembic;
 //   - TICK-JOB: the tick job without its own database URL secretRef (database-url-jobs, as ct_jobs, through
 //     tickSecretRefs and tickEnv), or the moment or media job with database access
@@ -210,6 +214,37 @@ export function devSigninProblems(templateText, paramText) {
   return problems;
 }
 
+/**
+ * The spike S-2 flag (docs/spikes/S-2.md): off by default in the template, its one env entry emitted only when
+ * spikeS2 == 'on', and never on in the committed parameter file (no allowance: the runbook turns it on the
+ * running app for the measurement window only).
+ */
+export function spikeS2Problems(templateText, paramText) {
+  const problems = [];
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  if (!/^\s*param\s+spikeS2\s+string\s*=\s*'off'\s*$/m.test(tpl)) problems.push("main.bicep: param spikeS2 must default to 'off'");
+  if (!spikeS2EntryGuarded(tpl)) problems.push("main.bicep: the COTRAINING_SPIKE_S2 env entry must be conditional on spikeS2 == 'on'");
+  if ((tpl.match(/name: 'COTRAINING_SPIKE_S2'/g) ?? []).length > 1) problems.push('main.bicep: COTRAINING_SPIKE_S2 must be one env entry only');
+  if (paramLiteral(paramText, 'spikeS2') === 'on') problems.push('spikeS2 is on in the committed parameter file');
+  return problems;
+}
+
+/**
+ * Whether the condition guards the entry, not merely appears somewhere (review RT33), on the template's tokens
+ * rather than its line layout (review RT15), so a harmless reformat still passes: with `//` comments removed
+ * and every run of whitespace folded to one space, the entry must sit inside `spikeS2 == 'on' ? [ { name:
+ * 'COTRAINING_SPIKE_S2' ... } ] : []` as the true branch's one object, and the condition must stand alone
+ * (opened by `(`, `,`, `=` or the start, never the right side of `||` or `&&`). A comment never counts.
+ */
+function spikeS2EntryGuarded(tpl) {
+  const flat = tpl
+    .replace(/(^|\s)\/\/.*$/gm, '$1')
+    .replace(/\s+/g, ' ');
+  const guarded =
+    /(?:^|[(,=])\s?spikeS2 ?== ?'on' ?\? ?\[ ?\{ ?name: ?'COTRAINING_SPIKE_S2'[^{}[\]]*\} ?,? ?\] ?: ?\[ ?\]/;
+  return guarded.test(flat);
+}
+
 /** The manually triggered migration job: present, Manual, running alembic. */
 export function migrateJobProblems(templateText) {
   const tpl = templateText.replace(/\r\n/g, '\n');
@@ -347,6 +382,8 @@ function selfTest() {
   const wired = [...REQUIRED_SECRET_ENV]
     .flatMap(([name, n]) => Array.from({ length: n }, () => env(name, 'secretRef: kvSomeName')))
     .join('\n');
+  // The spike flag in main.bicep's shape: the parameter, then its one conditional env entry.
+  const spikeTemplate = `@allowed(['off', 'on'])\nparam spikeS2 string = 'off'\nvar x = spikeS2 == 'on'\n  ? [\n${env('COTRAINING_SPIKE_S2', 'value: spikeS2')}\n  ]\n  : []\n`;
   const devTemplate = "@allowed(['off', 'on'])\nparam devSignin string = 'off'\n@allowed(['no', 'yes'])\nparam devSigninAllowHosted string = 'no'\n";
   const devOn = [
     `param devSignin = ${Q}on${Q}`,
@@ -414,6 +451,54 @@ function selfTest() {
     ['dev sign-in on with a non-synthetic address', devSigninProblems(devTemplate, devOn.replace('tester-b@example.test', 'tester-b@example.com')).length, 1],
     ['dev sign-in on, every input consistent', devSigninProblems(devTemplate, devOn).length, 0],
     ['dev sign-in on without allow-hosted', devSigninProblems(devTemplate, devOn.replace(`${Q}yes${Q}`, `${Q}no${Q}`)).length, 1],
+    ['spike S-2 default off, parameter off', spikeS2Problems(spikeTemplate, `param spikeS2 = ${Q}off${Q}`).length, 0],
+    ['spike S-2 default off, parameter file silent', spikeS2Problems(spikeTemplate, '').length, 0],
+    ['spike S-2 template default on', spikeS2Problems(spikeTemplate.replace("spikeS2 string = 'off'", "spikeS2 string = 'on'"), '').length, 1],
+    ['spike S-2 on in the parameter file', spikeS2Problems(spikeTemplate, `param spikeS2 = ${Q}on${Q}`).length, 1],
+    ['spike S-2 env entry unconditional', spikeS2Problems(spikeTemplate.replace("spikeS2 == 'on'", 'true'), '').length, 1],
+    ['spike S-2 env entry written twice', spikeS2Problems(`${spikeTemplate}${env('COTRAINING_SPIKE_S2', "value: 'on'")}\n`, '').length, 1],
+    // Review RT33: the condition's text stays (a comment, an unrelated expression), the entry sits outside it.
+    [
+      'spike S-2 env entry outside the conditional while the condition text remains',
+      spikeS2Problems(
+        `@allowed(['off', 'on'])\nparam spikeS2 string = 'off'\n// guarded by spikeS2 == 'on'\nvar spikeOn = spikeS2 == 'on' ? 1 : 0\nvar y = [\n${env('COTRAINING_SPIKE_S2', 'value: spikeS2')}\n]\n`,
+        '',
+      ).length,
+      1,
+    ],
+    // Review RT15: the guard is read on tokens, so another layout of the same expression passes, and a guard
+    // that is only a comment, or the right side of an ||, does not.
+    [
+      'spike S-2 guard reformatted onto one line',
+      spikeS2Problems(`@allowed(['off', 'on'])
+param spikeS2 string = 'off'
+var x = concat([], spikeS2 == 'on' ? [ { name: 'COTRAINING_SPIKE_S2', value: spikeS2 } ] : [])
+`, '').length,
+      0,
+    ],
+    [
+      'spike S-2 guard commented out',
+      spikeS2Problems(
+        `@allowed(['off', 'on'])
+param spikeS2 string = 'off'
+var x = [
+  // spikeS2 == 'on' ? [
+  {
+    name: 'COTRAINING_SPIKE_S2'
+    value: spikeS2
+  }
+  // ] : []
+]
+`,
+        '',
+      ).length,
+      1,
+    ],
+    [
+      'spike S-2 guard on the right of an ||',
+      spikeS2Problems(spikeTemplate.replace("var x = spikeS2 == 'on'", "var x = true || spikeS2 == 'on'"), '').length,
+      1,
+    ],
     ['name-only parameter holds a vault name', scanParams(`param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`, secure).length, 0],
     ['name-only parameter holds a secret-shaped value', scanParams(`param devSigninPassphraseSecretName = ${Q}Planted-not-a-real-1${Q}`, secure).length, 1],
     ['migrate job present', migrateJobProblems(job).length, 0],
@@ -546,6 +631,11 @@ const devProblems = devSigninProblems(templateText, paramText);
 for (const p of devProblems) console.log(`verify: DEV-SIGNIN ${p}`);
 console.log(`verify: dev sign-in ${devProblems.length ? 'FAIL' : 'ok'} (${devProblems.length} problem(s))`);
 if (devProblems.length) failed += 1;
+
+const spikeProblems = spikeS2Problems(templateText, paramText);
+for (const p of spikeProblems) console.log(`verify: SPIKE-S2 ${p}`);
+console.log(`verify: spike S-2 flag ${spikeProblems.length ? 'FAIL' : 'ok'} (${spikeProblems.length} problem(s))`);
+if (spikeProblems.length) failed += 1;
 
 const jobProblems = migrateJobProblems(templateText);
 for (const p of jobProblems) console.log(`verify: MIGRATE-JOB ${p}`);

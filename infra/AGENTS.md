@@ -20,6 +20,7 @@ The environments. `compose.yaml` is the local environment: api, tick, moment, me
 - **No deployment from here.** Nothing in this directory deploys; `deploy.yml` runs only when David starts it, after he creates the resource group, identity, variables and secret (`docs/DEPLOY.md`), and pushing, merging and deploying are David's. No agent runs `az login`, a what-if or any cloud call.
 - **No secret literal in `main.dev.bicepparam`.** Secret parameters are `@secure()` and read from an environment variable or Key Vault; `verify.mjs` fails on a literal assigned to one, and on any GUID-shaped literal (subscription and tenant ids are repository variables). Other secrets reach a container only as a Key Vault `secretRef`: the identity and database ones by fixed name in `main.bicep` (the api's, the tick job's and the migrate job's; moment and media get none; created by `scripts/hosting-secrets.ps1`), later slices' through `keyVaultSecretNames`. A container env entry never carries a secret literal, and a secret-named one is always a `secretRef`; `verify.mjs` checks both and the required wiring, including the tick job's own database URL reference (TICK-JOB).
 - **Dev sign-in (D8) is off** by default (`devSignin = 'off'`, `devSigninAllowHosted = 'no'`); turning it on is David's edit of four parameters (`docs/DEPLOY.md`). `verify.mjs` fails on another default or an incomplete "on".
+- **Spike S-2 flag is off** (`spikeS2`, default `off`, `@allowed` off|on): `COTRAINING_SPIKE_S2` reaches the api only when it is `on`, and `verify.mjs` (`spikeS2Problems`) refuses it on in `main.dev.bicepparam` with no allowance. The S-2 runbook (`docs/spikes/S-2.md`) switches it on the running app with `az containerapp update --set-env-vars` for the measurement window and removes it; a `deploy.yml` run restores the template.
 - **Compiled ARM JSON** goes to stdout or `.tmp/`, never beside the source.
 - Local data is synthetic; `down -v` removes the Postgres volume.
 
@@ -39,7 +40,7 @@ docker compose -f infra/compose.yaml down -v                 # stop and remove t
 The hosted environment, offline only:
 
 ```bash
-node infra/verify.mjs              # bicep build, build-params, secret-literal scans (parameter file, template env), secret wiring, dev sign-in default, migrate job, tick job database wiring; names the CLI it used
+node infra/verify.mjs              # bicep build, build-params, secret-literal scans (parameter file, template env), secret wiring, dev sign-in default, spike S-2 flag, migrate job, tick job database wiring; names the CLI it used
 node infra/verify.mjs --self-test  # proves the scans, the warning rule and the input guard still fire (in-memory texts only)
 node infra/verify.mjs --inputs     # deploy.yml's pre-sign-in guard: reads CT_MODE (what-if, deploy, migrate), CT_IMAGE, CT_IMAGE_TAG, PG_ADMIN_PASSWORD_SET; migrate checks the mode only
 ```

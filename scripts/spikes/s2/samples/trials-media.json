@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "insertionTime": "2026-12-28T09:00:00Z",
+    "timeNextVisible": "2026-12-28T09:01:30Z"
+  },
+  {
+    "n": 2,
+    "insertionTime": "2026-12-28T09:04:00Z",
+    "timeNextVisible": "2026-12-28T09:05:30Z"
+  },
+  {
+    "n": 3,
+    "insertionTime": "2026-12-28T09:08:00Z",
+    "timeNextVisible": "2026-12-28T09:09:30Z"
+  },
+  {
+    "n": 4,
+    "insertionTime": "2026-12-28T09:12:00Z",
+    "timeNextVisible": "2026-12-28T09:13:30Z"
+  },
+  {
+    "n": 5,
+    "insertionTime": "2026-12-28T09:16:00Z",
+    "timeNextVisible": "2026-12-28T09:17:30Z"
+  },
+  {
+    "n": 6,
+    "insertionTime": "2026-12-28T09:20:00Z",
+    "timeNextVisible": "2026-12-28T09:21:30Z"
+  },
+  {
+    "n": 7,
+    "insertionTime": "2026-12-28T09:24:00Z",
+    "timeNextVisible": "2026-12-28T09:25:30Z"
+  },
+  {
+    "n": 8,
+    "insertionTime": "2026-12-28T09:28:00Z",
+    "timeNextVisible": "2026-12-28T09:29:30Z"
+  },
+  {
+    "n": 9,
+    "insertionTime": "2026-12-28T09:32:00Z",
+    "timeNextVisible": "2026-12-28T09:33:30Z"
+  },
+  {
+    "n": 10,
+    "insertionTime": "2026-12-28T09:36:00Z",
+    "timeNextVisible": "2026-12-28T09:37:30Z"
+  }
+]

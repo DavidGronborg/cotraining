@@ -2,9 +2,10 @@
 // The one verification entry point for this repository.
 //
 //   node scripts/check.mjs              same as --fast
-//   node scripts/check.mjs --fast       secret scan (tracked tree + staged diff), scripts test, infra verify
-//                                       self-test, infra verify (Bicep build + secret-literal scan), lint, format,
-//                                       types, tests, clock/random guard + literal scan, contracts, mobile lint,
+//   node scripts/check.mjs --fast       secret scan (tracked tree + staged diff), scripts test (scripts/ and
+//                                       scripts/spikes/*/), infra verify self-test, infra verify (Bicep build +
+//                                       secret-literal scan), lint, format, types, tests, clock/random guard +
+//                                       literal scan, contracts, mobile lint,
 //                                       mobile typecheck, mobile test, web lint, web typecheck, web test, web build
 //                                       (static export, association files, export verify)
 //   node scripts/check.mjs --full       starts the compose postgres first and requires the database tests
@@ -19,7 +20,7 @@
 // through a shell. The mobile steps run the workspace's own eslint, tsc and jest bins the same way, and the
 // web steps its eslint, tsc and next bins, with Next's telemetry disabled.
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,11 +31,21 @@ const MOBILE = join(ROOT, 'apps', 'mobile');
 const WEB = join(ROOT, 'apps', 'web');
 const COMPOSE = join(ROOT, 'infra', 'compose.yaml');
 const API_HEALTH = 'http://127.0.0.1:4710/health';
-// Every scripts/*.test.mjs, found when the check starts, so a new scripts test runs without editing this file.
-const SCRIPT_TESTS = readdirSync(join(ROOT, 'scripts'))
-  .filter((f) => f.endsWith('.test.mjs'))
-  .sort()
-  .map((f) => join(ROOT, 'scripts', f));
+// Every scripts/*.test.mjs and scripts/spikes/<dir>/*.test.mjs (the spike harnesses, docs/spikes/), found when
+// the check starts, so a new scripts test runs without editing this file.
+const testsIn = (dir) =>
+  readdirSync(dir)
+    .filter((f) => f.endsWith('.test.mjs'))
+    .sort()
+    .map((f) => join(dir, f));
+const SPIKES = join(ROOT, 'scripts', 'spikes');
+const SPIKE_DIRS = existsSync(SPIKES)
+  ? readdirSync(SPIKES, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort()
+  : [];
+const SCRIPT_TESTS = [join(ROOT, 'scripts'), ...SPIKE_DIRS.map((d) => join(SPIKES, d))].flatMap(testsIn);
 
 const args = new Set(process.argv.slice(2));
 const known = new Set(['--fast', '--full', '--keep-going']);

@@ -43,3 +43,7 @@ param devSignin = 'on'
 param devSigninEmails = 'tester-synthetic-a@example.test,tester-synthetic-b@example.test'
 param devSigninAllowHosted = 'yes'
 param devSigninPassphraseSecretName = 'dev-signin-passphrase'
+
+// Spike S-2 (docs/spikes/S-2.md): stays off here; the runbook switches it on the running app, never in this
+// file (infra/verify.mjs).
+param spikeS2 = 'off'

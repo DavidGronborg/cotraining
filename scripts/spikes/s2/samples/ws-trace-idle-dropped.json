@@ -1,0 +1,260 @@
+[
+  {
+    "t": 0,
+    "phase": "cold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 30,
+    "phase": "cold",
+    "type": "replicas",
+    "count": 0
+  },
+  {
+    "t": 31,
+    "phase": "cold",
+    "type": "connect"
+  },
+  {
+    "t": 39,
+    "phase": "cold",
+    "type": "echo"
+  },
+  {
+    "t": 39,
+    "phase": "cold",
+    "type": "close",
+    "code": 1000,
+    "reason": "spike-s2 harness done"
+  },
+  {
+    "t": 48,
+    "phase": "idle",
+    "type": "connect"
+  },
+  {
+    "t": 109,
+    "phase": "idle",
+    "type": "idle-result",
+    "idleSeconds": 60,
+    "echoed": true,
+    "code": null
+  },
+  {
+    "t": 289,
+    "phase": "idle",
+    "type": "idle-result",
+    "idleSeconds": 180,
+    "echoed": true,
+    "code": null
+  },
+  {
+    "t": 530,
+    "phase": "idle",
+    "type": "close",
+    "code": 1006,
+    "reason": ""
+  },
+  {
+    "t": 589,
+    "phase": "idle",
+    "type": "idle-result",
+    "idleSeconds": 300,
+    "echoed": false,
+    "code": 1006
+  },
+  {
+    "t": 590,
+    "phase": "idle",
+    "type": "connect"
+  },
+  {
+    "t": 1489,
+    "phase": "idle",
+    "type": "idle-result",
+    "idleSeconds": 900,
+    "echoed": true,
+    "code": null
+  },
+  {
+    "t": 1490,
+    "phase": "idle",
+    "type": "close",
+    "code": 1000,
+    "reason": "spike-s2 harness done"
+  },
+  {
+    "t": 1491,
+    "phase": "hold",
+    "type": "connect"
+  },
+  {
+    "t": 1492,
+    "phase": "hold",
+    "type": "hold-start",
+    "targetSeconds": 7200
+  },
+  {
+    "t": 1492,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 1792,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 2092,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 2392,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 2692,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 2992,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 3292,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 3592,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 3892,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 4192,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 4492,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 4792,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 5092,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 5392,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 5692,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 5992,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 6292,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 6592,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 6892,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 7192,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 7492,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 7792,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 8092,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 8392,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 8692,
+    "phase": "hold",
+    "type": "replicas",
+    "count": 1
+  },
+  {
+    "t": 8692,
+    "phase": "hold",
+    "type": "hold-end"
+  },
+  {
+    "t": 8692,
+    "phase": "hold",
+    "type": "close",
+    "code": 1000,
+    "reason": "spike-s2 harness done"
+  }
+]

@@ -1,0 +1,336 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-spike-s2-hosted-r4",
+  "run": "wf-wave-wp4-spike-s2-hosted-r4",
+  "label": "review:wp4-spike-s2-hosted-r4",
+  "sealedAt": "2026-12-28T08:13:57.375Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-28/wp4-spike-s2-hosted-r4-review.md",
+    "sha256": "f27e9b893a56ba1c633ae1cd7aff9872ef0ba7cb986d3b0aed831ce85dc85592"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "b47c00b6997e3a09104ac54d77257ae81b42824c"
+  },
+  "head": "b47c00b6997e3a09104ac54d77257ae81b42824c",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "e227da9bd1c558a768ce0650f92c0ae576f2e72c7344c3377be79ef92519496b",
+  "files": [
+    {
+      "status": "M",
+      "path": "infra/main.bicep",
+      "sha256": "caa44d7dea3d1b0d803ae2ab13d85a2f6a93ba7a595b53d96162c1a75ef66daf",
+      "delta": "478eb0798070f3ed889b3f9646500df6c1cf1f3914bfba82920ceea66c5d2e94"
+    },
+    {
+      "status": "M",
+      "path": "infra/main.dev.bicepparam",
+      "sha256": "368d1a6f8d330c678b0919d41d86746dfc942431d5ae7dac4accf25ee4cfee7c",
+      "delta": "bac3fd9533c460d09a40d36aee9ec6f7ec4da2fc2b1cdf19887fc1d95a3fa495"
+    },
+    {
+      "status": "M",
+      "path": "infra/verify.mjs",
+      "sha256": "966c5d020b0737780d19bc1c495bd0f33519fa668bbd4b7776d3224b036605e2",
+      "delta": "c6bdc20877a45101620094742d236b022f79a9b553c1a589469e35b159660443"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check.mjs",
+      "sha256": "29c4d5a3bd08f7a05aae0a9dcba314a140680691ef8202a92ef8b2e60da6f25c",
+      "delta": "a4b48af4720cf52edd9bfd0f53260546f57268b19d51c13b1076d141ab9b4bbf"
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/lib.mjs",
+      "sha256": "a91b7164771d8d87fc477f28c6dca31375d55db6ab7f748805337e513cc4ba47",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/measure.mjs",
+      "sha256": "d756141dfe42811759618fe3e0678f96fc5b5d4a8f5c1382c5cd5842163767b2",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/s2.test.mjs",
+      "sha256": "091a32b0474b4262b4ef5462f5347357be1b7638f88b5dfd8d19fe69a6b3b96c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/executions-media.json",
+      "sha256": "a7e686e8ee597f6618650a2da3a1672d8c95fe71caece1b2afd8a9a60c303c40",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/executions-moment-late.json",
+      "sha256": "f1199b85671b9d32672dbf569db3be91ca093ab8c4566f1202764ee12d191655",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/executions-moment.json",
+      "sha256": "3371c7e96f3c8e609b20c1998d2e837dcab59320deb8d27ad22741ef946cfbae",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/pull-rows-tick.json",
+      "sha256": "750bb614d86048b2fe812d3354b7a0dc23cb639d83a310e783a9097726c10257",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/pull-rows.json",
+      "sha256": "cedcff7be5bf80f4910146fd3729ca60bf7ebec11866eb37761fc41ca9bc8489",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/queue-put.json",
+      "sha256": "b6d9fa7680c8f3c3d29c39b41bfdd8241098c695f314659948ab896bbee4efce",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/results-over.json",
+      "sha256": "b9d6a91b7ca24da359862a3947d7349992503134533e97a27378fd2a50a3af45",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/results-pass.json",
+      "sha256": "379ab56a98805d263555e0fd972ae16de7e9c817dc99745bffd14ebe9e85efc4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/trials-media.json",
+      "sha256": "cadee7fd9fe34feb201bd86b76ee3ed7a6218bc9180a82ace7cc4e24a5366d44",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/trials-moment.json",
+      "sha256": "742348bfe6bbebf2ee0681eebbb8f7474ad1ac55ab9c18cc371b6835c2cee586",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/ws-trace-cold-slow.json",
+      "sha256": "f44c2b18129eb5d1ebaf5d1a0808fa388b3bdd5361c114c7cc46323f880d32e3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/ws-trace-dropped.json",
+      "sha256": "0922bffe9815d00e1680243347ebcba838f28bcc8e6a700e8b4cb593d3ac07e4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/ws-trace-idle-dropped.json",
+      "sha256": "5e0292dd2bf3a7b2339dce38e318446ac8eb9513f311ec342f4665eaf818767a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/ws-trace-pass.json",
+      "sha256": "cc3239d81bfe50ae30dd2ff7805b71c7e93b0928bca900305469acc13a2524f8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "scripts/spikes/s2/samples/ws-trace-silent.json",
+      "sha256": "5dbd6f8d2855f6a658d36cb209648380dc23212a0340bb958edebce146af6be7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/spike.py",
+      "sha256": "68773f70e88df9bfce0a14032c6904091f24549d89230d9a6fa09f62243a1cb4",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "1664405281a37da83c80c74790eb53c70f4e7d1f3864d1e89b467c28b6cf10d9",
+      "delta": "62ae81e537a93db6c8860e04679f219798ec98dd3afee82e7432e833612c2e1d"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/spike_s2.py",
+      "sha256": "b1f6f558f88f5c59e8a5de86a24b30a20aca4630edccb9308db704a2ccc2a591",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "5621e4a39b98bd78c11832f9b46559932b7bd88fba7c4d2f5b85d2158b1379d7",
+      "delta": "21fbd5a747b87ef33df9c9c1d429433bbadd6ef9109fe42c0fc336afb63b3c9c"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_spike_s2.py",
+      "sha256": "102efaf928b5cbcc0c8e239ae42e80a6addc91c4ecdd52aa5a98d3fb7afb5afe",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "0b5a531cf895fbd03e4bfcdaf1e2acb4cf698294c79d5beda9d875c5a35977a2",
+      "delta": "a1b5ca9d5855ecd291f496c4ab9a291c8c84e082d48d5852e553d2492a73aabc"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp4-spike-s2-hosted-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-27/wp4-spike-s2-hosted-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp4-spike-s2-hosted-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp4-spike-s2-hosted-r4-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp4-spike-s2-hosted-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-27/wp4-spike-s2-hosted.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp4-spike-s2-hosted-r3.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp4-spike-s2-hosted-r4.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp4-spike-s2-hosted-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-27/wp4-spike-s2-hosted-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp4-spike-s2-hosted-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp4-spike-s2-hosted-r4-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp4-spike-s2-hosted-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-27/wp4-spike-s2-hosted-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp4-spike-s2-hosted-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp4-spike-s2-hosted-r4-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp4-spike-s2-hosted-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-27/wp4-spike-s2-hosted-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp4-spike-s2-hosted-r3-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp4-spike-s2-hosted-r4-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/spikes/S-2.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "infra/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

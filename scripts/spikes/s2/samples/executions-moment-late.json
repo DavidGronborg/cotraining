@@ -1,0 +1,541 @@
+[
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t50",
+    "name": "caj-cotraining-moment-s2t50",
+    "properties": {
+      "startTime": "2026-12-28T12:18:12Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t49",
+    "name": "caj-cotraining-moment-s2t49",
+    "properties": {
+      "startTime": "2026-12-28T12:14:05Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t48",
+    "name": "caj-cotraining-moment-s2t48",
+    "properties": {
+      "startTime": "2026-12-28T12:09:58Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t47",
+    "name": "caj-cotraining-moment-s2t47",
+    "properties": {
+      "startTime": "2026-12-28T12:05:51Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t46",
+    "name": "caj-cotraining-moment-s2t46",
+    "properties": {
+      "startTime": "2026-12-28T12:02:25Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t45",
+    "name": "caj-cotraining-moment-s2t45",
+    "properties": {
+      "startTime": "2026-12-28T11:58:18Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t44",
+    "name": "caj-cotraining-moment-s2t44",
+    "properties": {
+      "startTime": "2026-12-28T11:54:11Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t43",
+    "name": "caj-cotraining-moment-s2t43",
+    "properties": {
+      "startTime": "2026-12-28T11:50:04Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t42",
+    "name": "caj-cotraining-moment-s2t42",
+    "properties": {
+      "startTime": "2026-12-28T11:45:57Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t41",
+    "name": "caj-cotraining-moment-s2t41",
+    "properties": {
+      "startTime": "2026-12-28T11:41:50Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t40",
+    "name": "caj-cotraining-moment-s2t40",
+    "properties": {
+      "startTime": "2026-12-28T11:38:24Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t39",
+    "name": "caj-cotraining-moment-s2t39",
+    "properties": {
+      "startTime": "2026-12-28T11:34:17Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t38",
+    "name": "caj-cotraining-moment-s2t38",
+    "properties": {
+      "startTime": "2026-12-28T11:30:10Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t37",
+    "name": "caj-cotraining-moment-s2t37",
+    "properties": {
+      "startTime": "2026-12-28T11:26:03Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t36",
+    "name": "caj-cotraining-moment-s2t36",
+    "properties": {
+      "startTime": "2026-12-28T11:21:56Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t35",
+    "name": "caj-cotraining-moment-s2t35",
+    "properties": {
+      "startTime": "2026-12-28T11:18:30Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t34",
+    "name": "caj-cotraining-moment-s2t34",
+    "properties": {
+      "startTime": "2026-12-28T11:14:23Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t33",
+    "name": "caj-cotraining-moment-s2t33",
+    "properties": {
+      "startTime": "2026-12-28T11:10:16Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t32",
+    "name": "caj-cotraining-moment-s2t32",
+    "properties": {
+      "startTime": "2026-12-28T11:06:09Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t31",
+    "name": "caj-cotraining-moment-s2t31",
+    "properties": {
+      "startTime": "2026-12-28T11:02:02Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t30",
+    "name": "caj-cotraining-moment-s2t30",
+    "properties": {
+      "startTime": "2026-12-28T10:57:55Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t29",
+    "name": "caj-cotraining-moment-s2t29",
+    "properties": {
+      "startTime": "2026-12-28T10:54:29Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t28",
+    "name": "caj-cotraining-moment-s2t28",
+    "properties": {
+      "startTime": "2026-12-28T10:50:22Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t27",
+    "name": "caj-cotraining-moment-s2t27",
+    "properties": {
+      "startTime": "2026-12-28T10:46:15Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t26",
+    "name": "caj-cotraining-moment-s2t26",
+    "properties": {
+      "startTime": "2026-12-28T10:42:08Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t25",
+    "name": "caj-cotraining-moment-s2t25",
+    "properties": {
+      "startTime": "2026-12-28T10:38:01Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t24",
+    "name": "caj-cotraining-moment-s2t24",
+    "properties": {
+      "startTime": "2026-12-28T10:33:54Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t23",
+    "name": "caj-cotraining-moment-s2t23",
+    "properties": {
+      "startTime": "2026-12-28T10:30:28Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t22",
+    "name": "caj-cotraining-moment-s2t22",
+    "properties": {
+      "startTime": "2026-12-28T10:26:21Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t21",
+    "name": "caj-cotraining-moment-s2t21",
+    "properties": {
+      "startTime": "2026-12-28T10:22:14Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t20",
+    "name": "caj-cotraining-moment-s2t20",
+    "properties": {
+      "startTime": "2026-12-28T10:18:07Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t19",
+    "name": "caj-cotraining-moment-s2t19",
+    "properties": {
+      "startTime": "2026-12-28T10:14:00Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t18",
+    "name": "caj-cotraining-moment-s2t18",
+    "properties": {
+      "startTime": "2026-12-28T10:09:53Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t17",
+    "name": "caj-cotraining-moment-s2t17",
+    "properties": {
+      "startTime": "2026-12-28T10:06:27Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t16",
+    "name": "caj-cotraining-moment-s2t16",
+    "properties": {
+      "startTime": "2026-12-28T10:02:20Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t15",
+    "name": "caj-cotraining-moment-s2t15",
+    "properties": {
+      "startTime": "2026-12-28T09:58:13Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t14",
+    "name": "caj-cotraining-moment-s2t14",
+    "properties": {
+      "startTime": "2026-12-28T09:54:06Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t12",
+    "name": "caj-cotraining-moment-s2t12",
+    "properties": {
+      "startTime": "2026-12-28T09:45:52Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t11",
+    "name": "caj-cotraining-moment-s2t11",
+    "properties": {
+      "startTime": "2026-12-28T09:42:26Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t10",
+    "name": "caj-cotraining-moment-s2t10",
+    "properties": {
+      "startTime": "2026-12-28T09:38:19Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t09",
+    "name": "caj-cotraining-moment-s2t09",
+    "properties": {
+      "startTime": "2026-12-28T09:34:12Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t08",
+    "name": "caj-cotraining-moment-s2t08",
+    "properties": {
+      "startTime": "2026-12-28T09:30:05Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t07",
+    "name": "caj-cotraining-moment-s2t07",
+    "properties": {
+      "startTime": "2026-12-28T09:27:01Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t06",
+    "name": "caj-cotraining-moment-s2t06",
+    "properties": {
+      "startTime": "2026-12-28T09:21:51Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t05",
+    "name": "caj-cotraining-moment-s2t05",
+    "properties": {
+      "startTime": "2026-12-28T09:18:25Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t04",
+    "name": "caj-cotraining-moment-s2t04",
+    "properties": {
+      "startTime": "2026-12-28T09:14:18Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t03",
+    "name": "caj-cotraining-moment-s2t03",
+    "properties": {
+      "startTime": "2026-12-28T09:10:11Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t02",
+    "name": "caj-cotraining-moment-s2t02",
+    "properties": {
+      "startTime": "2026-12-28T09:06:04Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  },
+  {
+    "id": "/subscriptions/00000000-0000-4000-8000-000000000000/resourceGroups/rg-cotraining/providers/Microsoft.App/jobs/caj-cotraining-moment/executions/caj-cotraining-moment-s2t01",
+    "name": "caj-cotraining-moment-s2t01",
+    "properties": {
+      "startTime": "2026-12-28T09:01:57Z",
+      "endTime": null,
+      "status": "Stopped"
+    },
+    "resourceGroup": "rg-cotraining",
+    "type": "Microsoft.App/jobs/executions"
+  }
+]

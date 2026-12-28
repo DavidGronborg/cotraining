@@ -158,6 +158,11 @@ class Settings:
     reproof_limit: int = 1  # AC-4.15: re-proofs a disputed session gets (W7 decision 9)
     dispute_reason_max_chars: int = 200  # W7 decision 9: a dispute reason's length cap (proposal)
 
+    # --- Spike S-2 (W8, wp4-spike-s2-hosted): see docs/DECISIONS.md W8 (wp4-spike-s2-hosted) ---
+    spike_s2_frame_max_bytes: int = 256  # W8 spike-s2 decision 2: largest echoed frame, bytes
+    spike_s2_connections_max: int = 4  # W8 spike-s2 decision 2: open spike sockets per process
+    spike_s2_connection_max_seconds: int = 10800  # W8 spike-s2 decision 2: 3 h cap per socket
+
 
 DEFAULTS = Settings()
 

@@ -87,6 +87,17 @@ param devSigninAllowHosted string = 'no'
 @description('Name (not value) of the Key Vault secret holding the dev sign-in passphrase (COTRAINING_DEV_SIGNIN_PASSPHRASE); scripts/hosting-secrets.ps1 -DevPassphrase creates dev-signin-passphrase.')
 param devSigninPassphraseSecretName string = ''
 
+// Spike S-2 (docs/spikes/S-2.md): the api's synthetic WebSocket echo /spike/s2/ws. Off here and in the
+// committed parameter file, always (infra/verify.mjs refuses it on); the runbook switches it on the running
+// app with az containerapp update for the measurement window and a deploy.yml run restores this template.
+
+@description('COTRAINING_SPIKE_S2 on the api: on opens the synthetic WebSocket echo /spike/s2/ws (docs/spikes/S-2.md). Never on in a committed parameter file; infra/verify.mjs refuses it.')
+@allowed([
+  'off'
+  'on'
+])
+param spikeS2 string = 'off'
+
 var tags = {
   'af-project': 'cotraining'
   'af-env': 'demo'
@@ -470,6 +481,7 @@ var tickEnv = concat(
 // The api's env: shared names and hosts, then secrets by secretRef only (infra/verify.mjs refuses a
 // secret-named env entry with a value). An optional setting is emitted only when its parameter is set,
 // so the code default applies otherwise. With devSignin off no dev sign-in variable is set (route 404).
+// With spikeS2 off no spike variable is set (the S-2 handshake is refused).
 var apiEnv = concat(
   sharedEnv,
   [
@@ -555,6 +567,14 @@ var apiEnv = concat(
         {
           name: 'COTRAINING_DEV_SIGNIN_PASSPHRASE'
           secretRef: devSigninPassphraseSecretName
+        }
+      ]
+    : [],
+  spikeS2 == 'on'
+    ? [
+        {
+          name: 'COTRAINING_SPIKE_S2'
+          value: spikeS2
         }
       ]
     : []
