@@ -76,7 +76,7 @@ describe('InvitePreviewScreen (screen 3)', () => {
     await waitFor(() => expect(screen.getByText('user-synthetic-b')).toBeTruthy());
     expect(screen.getByText('Pålidelighed: 87 af 100')).toBeTruthy();
     expect(screen.getByText('Længde: 4 uger')).toBeTruthy();
-    expect(screen.getByText('Indsats: synthetic forfeit')).toBeTruthy();
+    expect(screen.getByText('Konsekvens: synthetic forfeit')).toBeTruthy();
     expect(screen.getByRole('button', { name: da.invite.preview.accept })).toBeTruthy();
   });
 

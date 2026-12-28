@@ -50,7 +50,7 @@ export const COPY: Record<Locale, Copy> = {
     inviteNoName: 'Du er inviteret til en aftale.',
     inviteReliability: 'Pålidelighed (0 til 100)',
     inviteLengthWeeks: 'Aftalens længde i uger',
-    inviteForfeit: 'Indsats ved brud',
+    inviteForfeit: 'Konsekvens ved brud',
     inviteOpenApp: 'Åbn i appen',
     inviteLinkLabel: 'Linket til denne invitation:',
     inviteGetApp: 'Hent appen',
