@@ -759,11 +759,19 @@ The three minors of round 4's review of `wp4-spike-s2-hosted` (`wp4-spike-s2-hos
 5. **The `interruptGrace` seam is removed (F-m3),** not documented: no test set it. `pendingInterrupt` is the `INTERRUPT_GRACE_MS` timer only.
 6. **Rework round 2 (the slice's own review).** A foreign trial that errored stays in the rows as a failed trial: an `az` error is a failure whatever else the window held, so the run still reads `fail` and `verdict` exits 1. The runbook's rerun advice says a moment run with any foreign trial is repeated whole: `verdict` reads one results file, `job-moment-fires` needs 50 measured trials in it, and a top-up reads only as its own run (a multi-file `verdict` would widen the harness; left for a later slice). The names a trial has logged as foreign live in a per-trial set in the `jobs` loop instead of a module-level `WeakMap`.
 
+## W9 decisions (slice wp6-pact-profile-streak, 2026-12-28)
+
+Found by the Design Forge audit of the mobile app (round 1, `delivery/cotraining/design-rounds/2026-12-28-mobile-redesign/AUDIT.md`): the pact profile drew "Båndet holder, 0 uger" for every active pact, whatever the server said.
+
+1. **The pact profile shows the server's streak, superseding W6 decision 2.** That decision drew the W5 placeholder band because the API served no streak; the stats API (W7, wp6-projections-stats-api) now does. The profile reads it through `useStreakView` (`features/streak/useStreakView.ts`), the hook Streak and Today's chip use, so the three surfaces cannot disagree: the band with the server's `streak_state` and weeks, "Jeres bånd starter med jeres første uge sammen." before the first streak week, and no band while the stats load or fail (the Streak screen owns those states and their Retry). No new copy. Negative control: both new cases in `PactProfileScreen.test.tsx` fail on the placeholder.
+
 ## David's decisions
 
 - **O1, iOS bundle identifier: `dk.dsgit.cotraining`** (proposed 2026-12-21 and unopposed by David; he can still change it before the first build). It is permanent for the App Store record. Builds run under the Expo owner `dsgronborgs-team` and the Azure subscription `AgentFabrikken-Central`, resource group `rg-cotraining` in swedencentral. Per W1a mobile decision 3, these identifiers are set in the build environment (`COTRAINING_IOS_BUNDLE_ID`) and recorded here, not in the config.
 - **Build identifiers in `eas.json`** (2026-12-21). The first EAS build failed in *Read app config*: the builder re-evaluates `app.config.ts`, and the ids were set only in the local shell. Both ids now sit in every `eas.json` profile's `env`. This replaces W1a mobile decision 3's "set in the build environment" for these two; the config guard is unchanged.
 - **Host now, before W3** (David, 2026-12-21, after the first TestFlight build): the hosted environment goes up now, so the TestFlight app reaches a real API and infrastructure problems surface early. With it David accepts Key Vault purge protection (W1a infra decision 4; the vault name stays reserved 7 days after a teardown) and PostgreSQL `Standard_B1ms` at about 15 USD a month. `decommissionDate` is 2027-03-21. Steps 1 to 3 of docs/DEPLOY.md are `scripts/hosting-setup.ps1`, which David runs; the image is built by the manual `image` workflow with the repository's own token. Creating the repository, pushing, and every deploy stay David's.
+
+- **Mobile redesign direction: Scenelys** (David, 2026-12-28). Design Forge round 2 (`delivery/cotraining/design-rounds/2026-12-28-mobile-redesign-r2/` in the platform) builds on David's six steps: visual hierarchy, an 8-point grid, a type scale, a full-bleed hero, layered glass and ambient light. It stays within The Duo (D4) and amends D4's "no glass imitation" invariant. Its other open decisions (PROPOSAL.md) are open until David answers them. No screen code changes until its slices are planned.
 
 ## Spec inconsistencies and their resolution
 

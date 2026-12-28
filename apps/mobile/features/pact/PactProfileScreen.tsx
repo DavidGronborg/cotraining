@@ -1,8 +1,8 @@
 // Screen 21, the pact profile (`/pact`). Read-only: the pact as the pacts list returns it (`useCurrentPact`, the
 // one pact source, docs/DECISIONS.md W5 decision 9): both people (Cast), each member's weekly target, the
-// status, the length, the dates and the forfeit. The API serves no streak yet, so an active pact shows the W5
-// placeholder band (`building`, 0 weeks, W5 decision 3) until the server serves `streak_state`; the app never
-// computes one. The route exists only with a pact (`hasPact` in app/_layout.tsx, AC-8.5). States per UX-SPEC 5:
+// status, the length, the dates and the forfeit. An active pact shows the server's streak through the band, read
+// with the Streak screen's `useStreakView` (the stats API, W9 decisions, slice wp6-pact-profile-streak); before the
+// first streak week it says so, and while the stats load or fail it shows no band. The app never computes a streak. The route exists only with a pact (`hasPact` in app/_layout.tsx, AC-8.5). States per UX-SPEC 5:
 // a skeleton while loading; offline or an error with nothing cached says so with Retry; an error over a cached
 // pact keeps it with "Couldn't refresh. Retry." and the last-updated time; a missing value shows its words.
 // No pact actions (leave, pause, renew: a later slice), and no Modal. Since wp5-manual-checkin-mobile an active pact
@@ -25,6 +25,7 @@ import { VerdictLine } from '../checkin/VerdictLine';
 import { WeekProgress } from '../checkin/WeekProgress';
 import { useCurrentWeek } from '../plan/queries';
 import { slotText } from '../plan/week';
+import { useStreakView } from '../streak/useStreakView';
 import { sides, useCurrentPact } from './queries';
 import { Skeleton } from './Skeleton';
 
@@ -167,6 +168,21 @@ function ThisWeek({ pact, myId, myName, partnerName }: { pact: Pact; myId: strin
   );
 }
 
+/** The server's streak for an active pact: the band, the empty line before the first streak week, else nothing. */
+function ProfileStreak({ pact }: { pact: Pact }): ReactElement | null {
+  const { t } = useTranslation();
+  const { view } = useStreakView(pact);
+  if (view === undefined) return null;
+  if (view.kind === 'empty') {
+    return (
+      <Text style={ui.body} testID="pact-streak-empty">
+        {t('streak.empty')}
+      </Text>
+    );
+  }
+  return <PactBand {...view.props} />;
+}
+
 export default function PactProfileScreen(): ReactElement {
   const { t, i18n } = useTranslation();
   const me = useSession((s) => s.me);
@@ -214,7 +230,7 @@ export default function PactProfileScreen(): ReactElement {
       <ScreenHeader title={title} underChrome />
       <ScrollView contentContainerStyle={styles.content} testID="pact-profile">
         <Cast you={{ name: myName }} partner={{ name: partnerName }} />
-        {pact.status === 'active' && <PactBand state="building" weeks={0} />}
+        {pact.status === 'active' && <ProfileStreak pact={pact} />}
         <View style={ui.block}>
           <Text style={ui.label} accessibilityRole="header">
             {t('pactProfile.members')}

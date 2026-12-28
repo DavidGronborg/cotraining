@@ -9,11 +9,12 @@ import { checkEachTest } from '../../lib/testing/a11y';
 import { ApiError } from '../../lib/api/http';
 import { listPacts } from '../../lib/api/pact';
 import * as planning from '../../lib/api/planning';
+import * as stats from '../../lib/api/stats';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
-import { me, memberPlan, opaque, pact, session, twoMembers, USER_B, week } from '../../lib/testing/fixtures';
+import { me, memberPlan, opaque, pact, pactStats, session, twoMembers, USER_B, week } from '../../lib/testing/fixtures';
 import PactProfileScreen, { formatDay, pactDays, statusKey } from './PactProfileScreen';
 import { PACTS_KEY } from './queries';
 
@@ -25,6 +26,13 @@ jest.mock('../../lib/api/planning', () => ({
   getCurrentWeek: jest.fn(),
   getWeek: jest.fn(),
 }));
+
+// Since wp6-pact-profile-streak an active pact reads the stats: mocked, through the real shape guard.
+jest.mock('../../lib/api/stats', () => ({ ...jest.requireActual('../../lib/api/stats'), getPactStats: jest.fn() }));
+const mockedStats = stats as jest.Mocked<typeof stats>;
+function answerStats(o: Parameters<typeof pactStats>[0]) {
+  mockedStats.getPactStats.mockImplementation(async () => stats.asPactStats(pactStats(o)));
+}
 
 const mockedList = listPacts as jest.MockedFunction<typeof listPacts>;
 const mockedPlanning = planning as jest.Mocked<typeof planning>;
@@ -57,6 +65,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useSession.setState({ status: 'signed-in', me: me(), authed: async (call) => call(opaque('access')) });
   mockedPlanning.getCurrentWeek.mockResolvedValue(week());
+  answerStats({ streak: 3, streak_state: 'building' });
 });
 
 afterEach(async () => {
@@ -124,10 +133,28 @@ describe('the pact profile (screen 21)', () => {
     // The first and the last day of the pact: Mon 7 Dec 2026 to Sun 3 Jan 2027 (W6 decision 11).
     expect(screen.getByText('Starter 7.12.2026 · Slutter 3.1.2027')).toBeTruthy();
     expect(screen.getByText('synthetic forfeit: buy the coffee')).toBeTruthy();
-    expect(screen.getByTestId('pact-band')).toBeTruthy();
+    expect(await screen.findByTestId('pact-band')).toBeTruthy();
     expect(screen.queryByTestId('streak-chip')).toBeNull();
     // Read-only: no pact actions.
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it("shows the server's streak, not a placeholder", async () => {
+    answerStats({ streak: 7, streak_state: 'rescued' });
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-band')).toBeTruthy());
+    expect(screen.getByText(da.pact.state.rescued)).toBeTruthy();
+    expect(screen.getByText('7 uger')).toBeTruthy();
+    expect(screen.queryByText('0 uger')).toBeNull();
+  });
+
+  it('before the first streak week it says so and draws no band', async () => {
+    answerStats({ streak: 0, streak_state: 'building' });
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-streak-empty')).toBeTruthy());
+    expect(screen.queryByTestId('pact-band')).toBeNull();
   });
 
   it('a missing target, date or forfeit shows its words, never a literal', async () => {
