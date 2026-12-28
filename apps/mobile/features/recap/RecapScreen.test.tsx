@@ -1,10 +1,13 @@
 // Screen 20, the week recap. Negative control 2 lives here: an open week (`planning`, `locked`) shows the not-closed
 // line, renders no recap content and never asks for the recap; a closed week (`succeeded`, `failed`) asks once and
 // shows sessions, streak change, XP and forfeit. A parameter that is not a Monday date makes neither call. No best-snap
-// block and no image ship before the camera loop (D6).
+// block and no image ship before the camera loop (D6). Since wp8-a11y-pass-2 the helper checks each test's end state,
+// each member's figures and the streak change are asserted as one described element (the task's negative control 2: a
+// recap status without its description fails here), and a Retry that brings the recap back is spoken once on iOS.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError } from '../../lib/api/http';
@@ -15,6 +18,7 @@ import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
+import { checkEachTest } from '../../lib/testing/a11y';
 import { forfeit, me, opaque, PACT_ID, pact, twoMembers, USER_A, week, weekRecap } from '../../lib/testing/fixtures';
 import RecapScreen from './RecapScreen';
 
@@ -58,6 +62,22 @@ function hostTypes(): string[] {
   return out;
 }
 
+type HostJson = { type: string; props: Record<string, unknown>; children: (HostJson | string)[] | null };
+
+/** The host children of the rendered element with this testID, in render (reading) order. */
+function hostChildren(testID: string): HostJson[] {
+  let found: HostJson | undefined;
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (found || !node || typeof node !== 'object' || !('props' in node)) return;
+    const n = node as HostJson;
+    if (n.props.testID === testID) found = n;
+    else walk(n.children);
+  };
+  walk(screen.toJSON());
+  return (found?.children ?? []).filter((c): c is HostJson => typeof c === 'object');
+}
+
 const CONTENT = ['recap', 'recap-sessions', 'recap-streak', 'recap-xp', 'recap-forfeits'];
 
 beforeEach(() => {
@@ -78,6 +98,7 @@ afterEach(async () => {
 });
 
 describe('an open week is not reachable (negative control 2)', () => {
+  checkEachTest();
   it.each(['planning', 'locked'])('a %s week says it is not over and never asks for the recap', async (status) => {
     mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status }));
     await render(<RecapScreen />, { wrapper });
@@ -98,6 +119,7 @@ describe('an open week is not reachable (negative control 2)', () => {
 });
 
 describe('a closed week shows its recap', () => {
+  checkEachTest();
   it('succeeded: a week met through a rescue reads met, the streak reached, XP and no forfeit', async () => {
     mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
     await render(<RecapScreen />, { wrapper });
@@ -116,6 +138,34 @@ describe('a closed week shows its recap', () => {
     expect(screen.getByTestId('recap-member-me')).toBeTruthy();
     expect(screen.getByText('user-synthetic-a')).toBeTruthy();
     expect(screen.getByText('user-synthetic-b')).toBeTruthy();
+  });
+
+  it('reads each member and the streak change as one element with its words (wp8-a11y-pass-2)', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    const described = (testID: string) => {
+      const n = screen.getByTestId(testID);
+      expect(n.props.accessible).toBe(true);
+      expect(n.props.accessibilityRole).toBe('text');
+      return n.props.accessibilityLabel;
+    };
+    expect(described('recap-member-me')).toBe('user-synthetic-a, 3 af 3 godkendt, 0 misset, 1 reddet');
+    expect(described('recap-member-partner')).toBe('user-synthetic-b, 2 af 2 godkendt, 0 misset');
+    expect(described('recap-streak-change')).toBe('Båndet holder, 3 uger, Båndet nåede 3 uger.');
+    // Reading order is render order: the streak header, then the one element it titles.
+    expect(hostChildren('recap-streak').map((c) => c.props.testID ?? c.props.accessibilityRole)).toEqual([
+      'header',
+      'recap-streak-change',
+    ]);
+  });
+
+  it('a streak that ended reads as one element, neutrally (wp8-a11y-pass-2)', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'failed' }));
+    mockedStats.getWeekRecap.mockResolvedValue(weekRecap({ status: 'failed', streak: 0 }));
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    expect(screen.getByTestId('recap-streak-change').props.accessibilityLabel).toBe(`Ingens skyld, 0 uger, ${da.recap.ended}`);
   });
 
   it('failed: the streak ended neutrally, and the forfeit plainly with no amount', async () => {
@@ -160,6 +210,7 @@ describe('a closed week shows its recap', () => {
 });
 
 describe('the recap states', () => {
+  checkEachTest();
   it('a skeleton while the week loads', async () => {
     mockedPlanning.getWeek.mockReturnValue(new Promise(() => {}));
     await render(<RecapScreen />, { wrapper });
@@ -192,6 +243,34 @@ describe('the recap states', () => {
     await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
     expect(await screen.findByTestId('recap')).toBeTruthy();
     expect(mockedStats.getWeekRecap).toHaveBeenCalledTimes(2);
+  });
+
+  it('on iOS, a Retry that brings the recap back speaks the refreshed line once, and nothing on mount (wp8-a11y-pass-2)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    mockedStats.getWeekRecap.mockRejectedValueOnce(new ApiError('shape', 'x'));
+    await render(<RecapScreen />, { wrapper });
+    expect(await screen.findByTestId('recap-error')).toBeTruthy();
+    expect(announce).not.toHaveBeenCalledWith(da.a11y.refreshed);
+    await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
+    expect(await screen.findByTestId('recap')).toBeTruthy();
+    await waitFor(() => expect(announce.mock.calls.filter(([m]) => m === da.a11y.refreshed)).toHaveLength(1));
+    announce.mockRestore();
+    os.restore();
+  });
+
+  it('on iOS, a loaded recap says no refreshed line', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear();
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    await render(<RecapScreen />, { wrapper });
+    expect(await screen.findByTestId('recap')).toBeTruthy();
+    expect(announce).not.toHaveBeenCalled();
+    announce.mockRestore();
+    os.restore();
   });
 
   it('offline says so', async () => {

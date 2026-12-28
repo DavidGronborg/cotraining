@@ -15,12 +15,15 @@
 // session is signed in but `me` is null) and a partner in a pending pact, nobody can tell whose signature is
 // owed, so Today says so with Retry and offers no primary key (never Share invite to a pair). States per UX-SPEC 5: a
 // skeleton of both people and the band while loading; an error with nothing cached says so with Retry; an
-// error over a cached pact keeps it, with "Couldn't refresh. Retry." and the last-updated time.
+// error over a cached pact keeps it, with "Couldn't refresh. Retry." and the last-updated time. Since wp8-a11y-pass-2
+// a Retry the user pressed that brings the data back says "Updated" on iOS (a11y.refreshed; never on mount and never
+// on a background refetch, so the camera route test's one announcement on `/` holds).
 import { useRouter } from 'expo-router';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { Cast } from '../../components/Cast';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import type { Pact } from '../../lib/api/pact';
@@ -75,6 +78,14 @@ function ThisWeek({ pact, myId, partnerName }: { pact: Pact; myId: string; partn
   const previous = useWeek(pact.id, prevStart, current.data !== undefined);
   const tz = pact.timezone;
   const at = (iso: string) => slotText(iso, tz, i18n.language);
+  // A Retry the user pressed keeps the error it answered (`errorUpdatedAt`): the read coming back from that error is
+  // spoken once on iOS; a later error and its background recovery are another error, so they say nothing (wp8-a11y-pass-2).
+  const [retriedWeek, setRetriedWeek] = useState<number | null>(null);
+  const [retriedPrevious, setRetriedPrevious] = useState<number | null>(null);
+  const weekBack = retriedWeek === current.errorUpdatedAt && current.data !== undefined && !current.isError;
+  const previousBack = retriedPrevious === previous.errorUpdatedAt && previous.data !== undefined && !previous.isError;
+  useAnnounce(weekBack ? t('a11y.refreshed') : null);
+  useAnnounce(previousBack ? t('a11y.refreshed') : null);
 
   if (current.isPending) {
     return (
@@ -88,7 +99,14 @@ function ThisWeek({ pact, myId, partnerName }: { pact: Pact; myId: string; partn
     return (
       <View style={ui.block} testID="today-week-error">
         <ErrorText>{t(offline ? 'checkin.weekOffline' : 'checkin.weekError')}</ErrorText>
-        <ActionButton label={t('retry')} onPress={() => void current.refetch()} secondary />
+        <ActionButton
+          label={t('retry')}
+          onPress={() => {
+            setRetriedWeek(current.errorUpdatedAt);
+            void current.refetch();
+          }}
+          secondary
+        />
       </View>
     );
   }
@@ -151,7 +169,14 @@ function ThisWeek({ pact, myId, partnerName }: { pact: Pact; myId: string; partn
       {prevFailed && (
         <View style={ui.block} testID="today-previous-error">
           <ErrorText>{t('checkin.weekError')}</ErrorText>
-          <ActionButton label={t('retry')} onPress={() => void previous.refetch()} secondary />
+          <ActionButton
+            label={t('retry')}
+            onPress={() => {
+              setRetriedPrevious(previous.errorUpdatedAt);
+              void previous.refetch();
+            }}
+            secondary
+          />
         </View>
       )}
     </View>
@@ -164,6 +189,13 @@ export default function TodayScreen(): ReactElement {
   const me = useSession((s) => s.me);
   const loadMe = useSession((s) => s.loadMe);
   const current = useCurrentPact();
+  // As in ThisWeek: the pact read a Retry brought back from the error it answered is spoken once on iOS.
+  const [retried, setRetried] = useState<number | null>(null);
+  useAnnounce(retried === current.errorUpdatedAt && current.data !== undefined && !current.isError ? t('a11y.refreshed') : null);
+  const retry = () => {
+    setRetried(current.errorUpdatedAt);
+    void current.refetch();
+  };
 
   if (current.isPending) {
     return (
@@ -181,7 +213,7 @@ export default function TodayScreen(): ReactElement {
         <ScreenHeader title={t('today.title')} underChrome />
         <View style={styles.content}>
           <ErrorText>{t('today.loadError')}</ErrorText>
-          <ActionButton label={t('retry')} onPress={() => void current.refetch()} secondary />
+          <ActionButton label={t('retry')} onPress={retry} secondary />
         </View>
       </View>
     );
@@ -217,7 +249,7 @@ export default function TodayScreen(): ReactElement {
           <View style={ui.block} testID="today-stale">
             <ErrorText>{t('today.refreshError')}</ErrorText>
             <Text style={ui.label}>{t('today.lastUpdated', { time })}</Text>
-            <ActionButton label={t('retry')} onPress={() => void current.refetch()} secondary />
+            <ActionButton label={t('retry')} onPress={retry} secondary />
           </View>
         )}
         {owesSignature && <ActionButton label={t('today.sign')} onPress={() => router.push('/pact/terms')} />}

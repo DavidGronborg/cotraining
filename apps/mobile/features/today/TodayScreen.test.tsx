@@ -2,10 +2,12 @@
 // invite path, nothing of a pact. It fails if Today renders the cast, the band, the streak chip or a terms key
 // for no pact (Step 7.2 checks that it does), and since W7 if it shows the Plan your week key without an active pact.
 // Since wp5-manual-checkin-mobile it also holds negative control 1 on Today: my own submitted session is never
-// offered to me for a verdict.
+// offered to me for a verdict. Since wp8-a11y-pass-2 every describe checks the state each test ends in with pass 1's
+// helper (checkEachTest), and its negative control lives here: an unlabelled pressable rendered beside Today fails it.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo, Platform, Pressable } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import * as checkin from '../../lib/api/checkin';
@@ -17,6 +19,7 @@ import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
+import { checkEachTest, expectAccessibleControls } from '../../lib/testing/a11y';
 import {
   me,
   memberPlan,
@@ -94,6 +97,7 @@ afterEach(async () => {
 });
 
 describe('Today with no pact (AC-8.5)', () => {
+  checkEachTest();
   it.each([
     ['no pacts', []],
     ['only an ended pact', [pact({ status: 'ended', members: twoMembers() })]],
@@ -127,6 +131,7 @@ describe('Today with no pact (AC-8.5)', () => {
 });
 
 describe('Today with a pact', () => {
+  checkEachTest();
   it('shows a skeleton of both people and the band while loading', async () => {
     mockedList.mockReturnValue(new Promise(() => {}));
     await render(<TodayScreen />, { wrapper });
@@ -260,9 +265,48 @@ describe('Today with a pact', () => {
     expect(screen.getByTestId('cast')).toBeTruthy();
     expect(screen.getByText(/^Sidst opdateret /)).toBeTruthy();
   });
+
+  it('on iOS, speaks the refreshed line once after a Retry brings the pact back, and nothing on mount (wp8-a11y-pass-2)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    mockedList.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByText(da.today.loadError)).toBeTruthy());
+    // The error line announces itself when it mounts (ErrorText); the refreshed line is not said yet.
+    expect(announce).not.toHaveBeenCalledWith(da.a11y.refreshed);
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
+    await waitFor(() => expect(screen.getByTestId('cast')).toBeTruthy());
+    await waitFor(() => expect(announce.mock.calls.filter(([m]) => m === da.a11y.refreshed)).toHaveLength(1));
+    announce.mockRestore();
+    os.restore();
+  });
+
+  it('on iOS, a background refetch that fails and recovers says no refreshed line (wp8-a11y-pass-2)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear();
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('cast')).toBeTruthy());
+    mockedList.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['pacts'] });
+    });
+    await waitFor(() => expect(screen.getByTestId('today-stale')).toBeTruthy());
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['pacts'] });
+    });
+    await waitFor(() => expect(screen.queryByTestId('today-stale')).toBeNull());
+    expect(announce).not.toHaveBeenCalledWith(da.a11y.refreshed);
+    announce.mockRestore();
+    os.restore();
+  });
 });
 
 describe('Today: this week (wp5-manual-checkin-mobile)', () => {
+  checkEachTest();
   const active = () => pact({ status: 'active', members: twoMembers({ signed_at: 'x', weekly_target: 3 }, { signed_at: 'x', weekly_target: 3 }) });
   const ended = (id: string, user: string, over: Partial<ReturnType<typeof session>> = {}) =>
     session({
@@ -406,6 +450,22 @@ describe('Today: this week (wp5-manual-checkin-mobile)', () => {
     await waitFor(() => expect(screen.getByTestId('today-week')).toBeTruthy());
   });
 
+  it('on iOS, a Retry that brings the week back speaks the refreshed line once (wp8-a11y-pass-2)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear();
+    mockedPlanning.getCurrentWeek.mockRejectedValue(new ApiError('http', 'x', 500));
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('today-week-error')).toBeTruthy());
+    expect(announce).not.toHaveBeenCalledWith(da.a11y.refreshed);
+    mockedPlanning.getCurrentWeek.mockResolvedValue(locked([], []));
+    await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
+    await waitFor(() => expect(screen.getByTestId('today-week')).toBeTruthy());
+    await waitFor(() => expect(announce.mock.calls.filter(([m]) => m === da.a11y.refreshed)).toHaveLength(1));
+    announce.mockRestore();
+    os.restore();
+  });
+
   it('offline says the week shows when back', async () => {
     mockedPlanning.getCurrentWeek.mockRejectedValue(new ApiError('network', 'offline'));
     await render(<TodayScreen />, { wrapper });
@@ -472,6 +532,7 @@ describe('Today: this week (wp5-manual-checkin-mobile)', () => {
 });
 
 describe('Today: rescue (wp5-rescue-mobile)', () => {
+  checkEachTest();
   const active = () => pact({ status: 'active', members: twoMembers({ signed_at: 'x', weekly_target: 3 }, { signed_at: 'x', weekly_target: 3 }) });
   const missed = (id: string, user: string) => session({ id, user_id: user, status: 'missed', missed_reason: 'day_ended' });
   const rescueRow = (id: string, user: string, of: string, over: Partial<ReturnType<typeof session>> = {}) =>
@@ -584,5 +645,22 @@ describe('Today: rescue (wp5-rescue-mobile)', () => {
     expect(screen.queryByTestId('checkin-start-their-rescue')).toBeNull();
     await userEvent.setup().press(screen.getByTestId('today-verify-their-rescue'));
     expect(mockRouter.push).toHaveBeenCalledWith('/verify/their-rescue');
+  });
+});
+
+// Negative control (task, wp8-a11y-pass-2): the helper the describes above run after each test fails on an unlabelled,
+// roleless pressable rendered on Today. Its own describe has no checkEachTest, so the throw is the assertion.
+describe('accessibility negative control', () => {
+  it('an unlabelled pressable on Today fails the helper', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ signed_at: 'x' }, { signed_at: 'x' }) })]);
+    await render(
+      <>
+        <TodayScreen />
+        <Pressable onPress={() => {}} testID="unlabelled" />
+      </>,
+      { wrapper },
+    );
+    await waitFor(() => expect(screen.getByTestId('today-week')).toBeTruthy());
+    expect(() => expectAccessibleControls()).toThrow(/testID=unlabelled .*no accessibilityLabel; no role/);
   });
 });

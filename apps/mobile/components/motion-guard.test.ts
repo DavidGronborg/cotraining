@@ -4,7 +4,7 @@
 // features this slice covers runs an Animated builder, makes an Animated.Value or uses LayoutAnimation, so new motion
 // cannot bypass the hook unnoticed. Rendering an Animated.View with values from the hook (PactBand) is allowed.
 // Not caught: a builder reached through a renamed import or a third-party animation library; review those by hand.
-// Slice wp8-a11y-pass-1; features/today, plan, streak and recap join the scan in pass 2.
+// Slice wp8-a11y-pass-1; features/today, plan, streak and recap joined the scan in pass 2 (wp8-a11y-pass-2).
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
 
@@ -18,6 +18,10 @@ const SCANNED = [
   'features/checkin',
   'features/verify',
   'features/rescue',
+  'features/today',
+  'features/plan',
+  'features/streak',
+  'features/recap',
 ];
 const MOTION_OWNER = 'components/streak-motion.tsx';
 const SOURCE = /\.tsx?$/;
@@ -48,6 +52,13 @@ describe('motion stays behind the reduced-motion hook', () => {
     expect(list).toContain(MOTION_OWNER);
     expect(list).toContain('features/auth/ui.tsx');
     expect(list).toContain('features/rescue/RescueScreen.tsx');
+    const pass2 = [
+      'features/today/TodayScreen.tsx',
+      'features/plan/PlanScreen.tsx',
+      'features/streak/StreakScreen.tsx',
+      'features/recap/RecapScreen.tsx',
+    ];
+    for (const f of pass2) expect(list).toContain(f);
   });
 
   it('the motion owner is the only file that starts motion', () => {

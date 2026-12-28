@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import '../lib/i18n';
 import { checkEachTest } from '../lib/testing/a11y';
@@ -84,6 +84,25 @@ describe.each([
     });
     await render(<Component state="lost" weeks={3} />);
     expect(screen.getByLabelText("Nobody's fault, 3 weeks")).toBeTruthy();
+  });
+});
+
+// Dynamic type with wrapping (AC-8.7, wp8-a11y-pass-2): jest has no layout engine, so the wrap is held by the style.
+describe('the words wrap at a large text size', () => {
+  checkEachTest({ header: false });
+  it('the chip row wraps and its words may shrink', async () => {
+    await render(<StreakChip state="at_risk" weeks={3} hoursLeft={5} />);
+    expect(StyleSheet.flatten(screen.getByTestId('streak-chip').props.style).flexWrap).toBe('wrap');
+    for (const words of ['I fare', '5 timer tilbage']) {
+      expect(StyleSheet.flatten(screen.getByText(words).props.style).flexShrink).toBe(1);
+    }
+  });
+
+  it("the band's word row wraps and its words may shrink", async () => {
+    await render(<PactBand state="building" weeks={3} />);
+    const state = screen.getByText('Båndet holder');
+    expect(StyleSheet.flatten(state.props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('pact-band-words').props.style).flexWrap).toBe('wrap');
   });
 });
 

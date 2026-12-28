@@ -4,7 +4,8 @@
 // carries a repair mark, lost is grey and struck through with "Nobody's fault", milestone is a solid chip
 // with a halo. No flame, no daily count (pact rule 1). The movement (the at-risk ring's pulse, the milestone
 // halo springing in once, the fade on a state change) lives in streak-motion.tsx; the still render here is
-// its reduced-motion branch and carries the same marks and words (E8-7, AC-8.9).
+// its reduced-motion branch and carries the same marks and words (E8-7, AC-8.9). The word rows wrap at a large text
+// size (wp8-a11y-pass-2): at the default size they fit on one line and nothing moves.
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, StyleSheet, Text, View } from 'react-native';
@@ -39,7 +40,8 @@ const look: Record<StreakState, { ground: string; ink: string; band: string; edg
   milestone: { ground: c.band, ink: c['on-band'], band: c['on-band'], edge: c['on-band'] },
 };
 
-function useStreakWords(props: StreakProps): { state: string; weeks: string; hours: string | null; label: string } {
+/** The chip's words and its spoken description (`state, weeks[, hours]`); the recap joins them with its own line. */
+export function useStreakWords(props: StreakProps): { state: string; weeks: string; hours: string | null; label: string } {
   const { t } = useTranslation();
   const state = t(`pact.state.${props.state}`);
   const weeks = t('pact.weeks', { count: props.weeks });
@@ -110,7 +112,7 @@ export function PactBand(props: StreakProps): ReactElement {
       style={[styles.block, { backgroundColor: l.ground }]}
     >
       <Band state={props.state} />
-      <View style={styles.row}>
+      <View style={styles.row} testID="pact-band-words">
         <Text style={[styles.state, { color: l.ink }]}>{words.state}</Text>
         <Text style={[styles.detail, { color: l.ink }]}>{words.weeks}</Text>
       </View>
@@ -124,15 +126,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    flexWrap: 'wrap',
     gap: space[2],
     paddingVertical: space[1],
     paddingHorizontal: space[3],
     borderRadius: radius.chip,
   },
   block: { gap: space[2], padding: space[4], borderRadius: radius.panel },
-  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space[2] },
-  state: { fontSize: type.fsLabel, fontWeight: '700' },
-  detail: { fontSize: type.fsLabel },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: space[2] },
+  state: { flexShrink: 1, fontSize: type.fsLabel, fontWeight: '700' },
+  detail: { flexShrink: 1, fontSize: type.fsLabel },
   bandBox: { minWidth: space[6], height: space[4], justifyContent: 'center' },
   band: { height: space[2], borderRadius: ROUND, borderWidth: hairline },
   halo: {

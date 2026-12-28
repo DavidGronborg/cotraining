@@ -19,11 +19,14 @@
 // an empty plan says so with the target; a refusal shows its plain words. Confirmations are inline text in a
 // polite live region, never a toast, sheet or Modal: the camera-live pill stays visible (it is mounted by the root
 // layout, not here). The clock ticks (useNow), so an open screen withdraws a move once its slot starts. Since
-// wp6-streak-recap-mobile a closed week before the current one links to its recap at the top (RecapLink).
+// wp6-streak-recap-mobile a closed week before the current one links to its recap at the top (RecapLink). Since
+// wp8-a11y-pass-2 a saved plan is spoken on iOS (Android reads the live region), and a locked week's sub-titles (yours,
+// your partner's, rescues) are headers; the reading order is the render order.
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import type { Pact } from '../../lib/api/pact';
 import { type MemberPlan, planningErrorKind, type Slot, type Week } from '../../lib/api/planning';
@@ -94,6 +97,7 @@ function PlanningWeek({ week, who }: { week: Week; who: Who }): ReactElement {
   const target = mine?.weekly_target ?? memberTarget ?? 0;
   const [choice, setChoice] = useState<Choice>(() => choiceOf(mine, tz));
   const [saved, setSaved] = useState(false);
+  useAnnounce(saved ? t('plan.saved') : null);
   const put = usePutPlan(pact.id, week.week_start);
   const count = Object.keys(choice).length;
 
@@ -183,7 +187,9 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
   return (
     <View style={ui.block} testID="plan-locked">
       <Text style={ui.label}>{t('plan.lockedNote')}</Text>
-      <Text style={ui.body}>{t('plan.yours')}</Text>
+      <Text style={ui.body} accessibilityRole="header">
+        {t('plan.yours')}
+      </Text>
       {mine !== undefined && <WeekProgress plan={mine} rescues={rescues} />}
       {own.length === 0 ? <Text style={ui.label}>{t('plan.noSessions')}</Text> : own.map(row)}
       {used >= RESCHEDULES_PER_USER_PER_WEEK && (
@@ -193,7 +199,9 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
       )}
       {theirs !== undefined && (
         <View style={ui.block} testID="plan-partner">
-          <Text style={ui.body}>{t('plan.partners', { name: partnerName })}</Text>
+          <Text style={ui.body} accessibilityRole="header">
+            {t('plan.partners', { name: partnerName })}
+          </Text>
           <WeekProgress plan={theirs} rescues={rescues} />
           {theirs.sessions.length === 0 ? <Text style={ui.label}>{t('plan.noSessions')}</Text> : theirs.sessions.map(row)}
           {typeof theirTarget === 'number' && theirPlaced < theirTarget && (
@@ -205,7 +213,9 @@ function LockedWeek({ week, who }: { week: Week; who: Who }): ReactElement {
       )}
       {rescues.length > 0 && (
         <View style={ui.block} testID="plan-rescues">
-          <Text style={ui.body}>{t('rescue.rescuesTitle')}</Text>
+          <Text style={ui.body} accessibilityRole="header">
+            {t('rescue.rescuesTitle')}
+          </Text>
           {rescues.map((r) => (
             <RescueRowItem
               key={r.id}

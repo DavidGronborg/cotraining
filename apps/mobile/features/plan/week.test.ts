@@ -16,6 +16,8 @@ import {
   slotIsFuture,
   timeChoices,
   weekDays,
+  weekdayLongText,
+  weekdayText,
 } from './week';
 
 const TZ = 'Europe/Copenhagen';
@@ -143,5 +145,35 @@ describe('the reschedule rules', () => {
     expect(days).toContain('2027-03-28');
     for (const t of targets) for (const time of t.times) expect(Date.parse(time.startAt)).toBeGreaterThan(now);
     expect(targets.flatMap((t) => t.times.map((x) => x.startAt))).not.toContain(mine.slot_start_at);
+  });
+});
+
+// A day chip's spoken name (wp8-a11y-pass-2): compared with Intl's own output for the same day, never a hard-coded
+// string, so a different ICU build cannot flake it; the device check reads the Danish (E8-6).
+describe('weekdayLongText', () => {
+  const DAY = '2027-03-22'; // a Monday
+  const noon = new Date('2027-03-22T12:00:00Z');
+  it.each(['da', 'en'])('names the day in full in %s: the long weekday, the day and the month', (language) => {
+    const long = weekdayLongText(DAY, language);
+    const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(language, { ...o, timeZone: 'UTC' }).format(noon);
+    expect(long).toContain(fmt({ weekday: 'long' }));
+    expect(long).toContain(fmt({ month: 'long' }));
+    expect(long).toMatch(/\b22\b/);
+  });
+
+  // Label in name (WCAG 2.5.3), as far as Intl allows: the visible short weekday ("man.", "Mon") begins the long
+  // weekday word in the name, and the visible day number is in it. Intl puts the number first in English ("22 Mon")
+  // and last in the long form ("Monday, March 22"), so the order is not kept (W9 decision 1).
+  it.each(['da', 'en'])('holds the visible weekday and day number inside the name (%s)', (language) => {
+    const long = weekdayLongText(DAY, language).toLowerCase();
+    const visible = weekdayText(DAY, language).toLowerCase();
+    const shortWeekday = visible.split(/[\s.,]+/).find((w) => /^\p{L}+$/u.test(w) && w !== 'den');
+    expect(shortWeekday).toBeDefined();
+    expect(long.split(/[\s.,]+/).some((w) => w.startsWith(shortWeekday ?? '-'))).toBe(true);
+    expect(long).toMatch(/\b22\b/);
+  });
+
+  it('keeps the day in every zone (the day at noon UTC)', () => {
+    expect(weekdayLongText('2027-03-28', 'en')).toContain('28');
   });
 });

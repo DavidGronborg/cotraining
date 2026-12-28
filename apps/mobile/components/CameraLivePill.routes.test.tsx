@@ -2,7 +2,10 @@
 // shows the camera-live indicator while a session is live, and none while idle. The routes are read
 // from the file system, so a route a later slice adds is covered without editing this test. The session is
 // seeded per route, because the root layout's guards decide which routes exist (see seed below). It lives
-// in components/, not app/, because expo-router turns every file under app/ into a route.
+// in components/, not app/, because expo-router turns every file under app/ into a route. Since wp8-a11y-pass-2 each
+// route is also checked, in the state each test ends in, for labelled, roled 44 pt controls and text that scales
+// (pass 1's helper; no header asked, since a route may end on its loading state); the one camera announcement on
+// `/` (1, then 2) is unchanged.
 import { readdirSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
 import { AccessibilityInfo, Platform } from 'react-native';
@@ -18,6 +21,7 @@ import { type SessionState, useSession } from '../lib/auth/session';
 import { da } from '../lib/i18n/da';
 import { en } from '../lib/i18n/en';
 import { useLocaleStore } from '../lib/i18n/locale-store';
+import { checkEachTest } from '../lib/testing/a11y';
 import { useLiveStore } from '../lib/live/live-store';
 import { queryClient } from '../lib/query-client';
 import { invitePreview, me, opaque, pact, twoMembers } from '../lib/testing/fixtures';
@@ -234,6 +238,7 @@ describe('the route enumeration', () => {
 });
 
 describe.each(routes)('route %s through the real root layout (AC-4.11)', (route) => {
+  checkEachTest({ header: false });
   beforeEach(() => seed(route));
 
   it('shows the indicator, named in da and en, while a session is live', async () => {

@@ -2,26 +2,41 @@
 // day by construction (a day holds one minute), never more chosen days than the target: once the target is
 // reached the other day chips are disabled and a tap on one does nothing. A day or a time already passed is
 // disabled. A tap on an unchosen day chooses it at its first future time and shows its time chips; a tap on a
-// chosen day shows its times; a second tap on the day shown unchooses it.
+// chosen day shows its times; a second tap on the day shown unchooses it. Since wp8-a11y-pass-2 a day chip's spoken
+// name is the day in full (weekdayLongText, with its time when chosen) while it shows the short form; a time chip's
+// name is its HH:MM (W9 decisions 1 and 5).
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../../lib/theme';
 import { styles as ui } from '../auth/ui';
-import { canAddSlot, clockText, localToInstant, slotIsFuture, timeChoices, weekDays, weekdayText } from './week';
+import {
+  canAddSlot,
+  clockText,
+  localToInstant,
+  slotIsFuture,
+  timeChoices,
+  weekDays,
+  weekdayLongText,
+  weekdayText,
+} from './week';
 
 /** The chosen slots: a local day (`YYYY-MM-DD`) to its minute of the day. */
 export type Choice = Record<string, number>;
 
 export function Chip({
   label,
+  name,
   selected,
   disabled,
   onPress,
   testID,
 }: {
   label: string;
+  /** The spoken name when it says more than the visible label (a day in full); it holds the label's weekday and
+   * day number. */
+  name?: string;
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
@@ -30,7 +45,7 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={name ?? label}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={disabled ? undefined : onPress}
@@ -87,11 +102,14 @@ export function SlotPicker({
         {weekDays(weekStart).map((day) => {
           const chosen = day in choice;
           const disabled = !chosen && (!canAddSlot(count, target) || firstFuture(day) === undefined);
-          const label = chosen ? `${weekdayText(day, i18n.language)} ${clockText(choice[day])}` : weekdayText(day, i18n.language);
+          const time = chosen ? ` ${clockText(choice[day])}` : '';
+          const label = `${weekdayText(day, i18n.language)}${time}`;
+          const name = `${weekdayLongText(day, i18n.language)}${time}`;
           return (
             <Chip
               key={day}
               label={label}
+              name={name}
               selected={chosen}
               disabled={disabled}
               onPress={() => pressDay(day)}

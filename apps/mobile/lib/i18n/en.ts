@@ -72,6 +72,11 @@ export const en: typeof da = {
     noForfeit: 'No forfeit this week.',
     link: "Last week's recap",
   },
+  // Spoken words that belong to no one screen (slice wp8-a11y-pass-2, W9 decision 2): refreshed is said on iOS once a
+  // Retry the user pressed brings the data back, on Today, its streak chip, the streak screen and the recap.
+  a11y: {
+    refreshed: 'Updated',
+  },
   cast: {
     label: 'You two',
     you: 'You',

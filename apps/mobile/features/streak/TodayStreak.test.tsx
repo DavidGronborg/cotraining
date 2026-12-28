@@ -1,9 +1,11 @@
 // Today's streak chip: the server's state on the chip for every member of STREAK_STATES, a link to /streak with a
-// 44 pt target, a still block while loading, and an error with Retry.
+// 44 pt target, a still block while loading, and an error with Retry. Since wp8-a11y-pass-2 the helper checks each test's
+// end state, the link's name and the chip's description are asserted per state (the task's negative control 2: a chip
+// without its description fails here), and a Retry that brings the stats back is spoken once on iOS.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import { MIN_TARGET } from '../../components/metrics';
 import { STREAK_STATES } from '../../components/PactBand';
@@ -12,6 +14,7 @@ import * as planning from '../../lib/api/planning';
 import * as stats from '../../lib/api/stats';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
+import { checkEachTest } from '../../lib/testing/a11y';
 import { opaque, pact, pactStats, twoMembers, week } from '../../lib/testing/fixtures';
 import { nowMs } from '../plan/clock';
 import { TodayStreak } from './TodayStreak';
@@ -53,6 +56,38 @@ afterEach(() => {
 });
 
 describe("Today's streak chip", () => {
+  checkEachTest({ header: false });
+
+  // At 17:00Z on 28 March the week of 22 March has five hours left (StreakScreen.test.tsx), so at risk says 5.
+  it.each(STREAK_STATES)('names the %s link with every word the chip shows, and the chip carries them too', async (state) => {
+    mockedStats.getPactStats.mockImplementation(async () => stats.asPactStats(pactStats({ streak_state: state, streak: 4 })));
+    await render(<TodayStreak pact={active} />, { wrapper });
+    const words = [da.pact.state[state], '4 uger', ...(state === 'at_risk' ? ['5 timer tilbage'] : [])].join(', ');
+    const open = da.streak.open.replace('{{state}}', da.pact.state[state]).replace('{{weeks}}', '4 uger');
+    const name = state === 'at_risk' ? `${open}, 5 timer tilbage` : open;
+    await waitFor(() => expect(screen.getByRole('link', { name })).toBeTruthy());
+    const chip = screen.getByTestId('streak-chip');
+    expect(chip.props.accessible).toBe(true);
+    expect(chip.props.accessibilityRole).toBe('text');
+    expect(chip.props.accessibilityLabel).toBe(words);
+  });
+
+  it('on iOS, a Retry that brings the stats back speaks the refreshed line once, and nothing on mount', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    mockedStats.getPactStats.mockResolvedValue(stats.asPactStats(pactStats({ streak_state: 'lost', streak: 0 })));
+    mockedStats.getPactStats.mockRejectedValueOnce(new ApiError('shape', 'x'));
+    await render(<TodayStreak pact={active} />, { wrapper });
+    expect(await screen.findByTestId('today-streak-error')).toBeTruthy();
+    expect(announce).not.toHaveBeenCalledWith(da.a11y.refreshed);
+    await userEvent.setup().press(screen.getByRole('button', { name: da.retry }));
+    expect(await screen.findByTestId('today-streak-lost')).toBeTruthy();
+    await waitFor(() => expect(announce.mock.calls.filter(([m]) => m === da.a11y.refreshed)).toHaveLength(1));
+    announce.mockRestore();
+    os.restore();
+  });
+
   it.each(STREAK_STATES)('shows the server state %s on the chip', async (state) => {
     mockedStats.getPactStats.mockImplementation(async () => stats.asPactStats(pactStats({ streak_state: state, streak: 4 })));
     await render(<TodayStreak pact={active} />, { wrapper });

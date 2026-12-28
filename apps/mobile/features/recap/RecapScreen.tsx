@@ -12,12 +12,17 @@
 //
 // States per UX-SPEC 5: a skeleton while loading; an error (or offline) says so with Retry; a week with no row says so
 // with a key to Today. Inline states only, no sheet and no Modal: the camera-live pill stays visible.
+//
+// Accessibility (wp8-a11y-pass-2, AC-8.7): each member's figures read as one element (name, approved, missed, rescued),
+// and so does the streak change (the chip's words, then its line), after their headers; a Retry that brings the recap
+// back says "Updated" on iOS.
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { StreakChip } from '../../components/PactBand';
+import { useAnnounce } from '../../components/announce';
+import { StreakChip, type StreakProps, useStreakWords } from '../../components/PactBand';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { planningErrorKind } from '../../lib/api/planning';
 import { statsErrorKind } from '../../lib/api/stats';
@@ -78,16 +83,41 @@ function Failed({ offline, onRetry }: { offline: boolean; onRetry: () => void })
 
 function Member({ line, name }: { line: MemberLine; name: string }): ReactElement {
   const { t } = useTranslation();
+  const counted =
+    line.target === null
+      ? t('recap.counted', { count: line.counted })
+      : t('recap.countedOf', { counted: line.counted, target: line.target });
+  const missed = t('recap.missed', { count: line.missed });
+  const rescued = line.rescued > 0 ? t('recap.rescued', { count: line.rescued }) : null;
   return (
-    <View style={ui.block} testID={`recap-member-${line.isMe ? 'me' : 'partner'}`}>
+    <View
+      style={ui.block}
+      testID={`recap-member-${line.isMe ? 'me' : 'partner'}`}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={[name, counted, missed, rescued].filter(Boolean).join(', ')}
+    >
       <Text style={ui.body}>{name}</Text>
-      <Text style={ui.label}>
-        {line.target === null
-          ? t('recap.counted', { count: line.counted })
-          : t('recap.countedOf', { counted: line.counted, target: line.target })}
-      </Text>
-      <Text style={ui.label}>{t('recap.missed', { count: line.missed })}</Text>
-      {line.rescued > 0 && <Text style={ui.label}>{t('recap.rescued', { count: line.rescued })}</Text>}
+      <Text style={ui.label}>{counted}</Text>
+      <Text style={ui.label}>{missed}</Text>
+      {rescued !== null && <Text style={ui.label}>{rescued}</Text>}
+    </View>
+  );
+}
+
+/** The streak change as one element: the chip's words, then the line that says what the week did to the streak. */
+function StreakChange({ chip, line }: { chip: StreakProps; line: string }): ReactElement {
+  const words = useStreakWords(chip);
+  return (
+    <View
+      style={ui.block}
+      testID="recap-streak-change"
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={[words.label, line].join(', ')}
+    >
+      <StreakChip {...chip} />
+      <Text style={ui.label}>{line}</Text>
     </View>
   );
 }
@@ -105,13 +135,29 @@ export default function RecapScreen(): ReactElement {
   const week = useWeek(pact?.id, weekStart, weekStart !== undefined);
   const closed = isClosedWeek(week.data?.status);
   const recap = useWeekRecap(pact?.id, weekStart, closed);
+  // The error a Retry answered (the week's or the recap's): the recap coming back from it is spoken once on iOS.
+  const [retriedWeek, setRetriedWeek] = useState<number | null>(null);
+  const [retriedRecap, setRetriedRecap] = useState<number | null>(null);
+  const shown = recap.data !== undefined && !recap.isError;
+  const back =
+    shown &&
+    ((retriedWeek === week.errorUpdatedAt && !week.isError) || retriedRecap === recap.errorUpdatedAt);
+  useAnnounce(back ? t('a11y.refreshed') : null);
 
   if (weekStart === undefined) return <NotFound />;
   if (week.data === undefined) {
     if (week.isPending) return <Loading />;
     const kind = planningErrorKind(week.error);
     if (kind === 'not-found') return <NotFound />;
-    return <Failed offline={kind === 'network'} onRetry={() => void week.refetch()} />;
+    return (
+      <Failed
+        offline={kind === 'network'}
+        onRetry={() => {
+          setRetriedWeek(week.errorUpdatedAt);
+          void week.refetch();
+        }}
+      />
+    );
   }
   if (!closed) {
     return (
@@ -126,7 +172,15 @@ export default function RecapScreen(): ReactElement {
     if (recap.isPending) return <Loading />;
     const kind = statsErrorKind(recap.error);
     if (kind === 'not-found') return <NotFound />;
-    return <Failed offline={kind === 'network'} onRetry={() => void recap.refetch()} />;
+    return (
+      <Failed
+        offline={kind === 'network'}
+        onRetry={() => {
+          setRetriedRecap(recap.errorUpdatedAt);
+          void recap.refetch();
+        }}
+      />
+    );
   }
 
   const view = recapView(recap.data, me?.id);
@@ -155,15 +209,12 @@ export default function RecapScreen(): ReactElement {
           {t('streak.title')}
         </Text>
         {view.change.kind === 'reached' ? (
-          <>
-            <StreakChip state="building" weeks={view.change.weeks} />
-            <Text style={ui.label}>{t('recap.reached', { count: view.change.weeks })}</Text>
-          </>
+          <StreakChange
+            chip={{ state: 'building', weeks: view.change.weeks }}
+            line={t('recap.reached', { count: view.change.weeks })}
+          />
         ) : (
-          <>
-            <StreakChip state="lost" weeks={0} />
-            <Text style={ui.label}>{t('recap.ended')}</Text>
-          </>
+          <StreakChange chip={{ state: 'lost', weeks: 0 }} line={t('recap.ended')} />
         )}
       </View>
       <Text style={ui.body} testID="recap-xp">

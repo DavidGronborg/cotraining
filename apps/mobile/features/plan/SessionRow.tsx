@@ -10,12 +10,14 @@
 // partner's open miss a secondary Rescue key to `/rescue/<id>`; on my own, that my partner can rescue it (the API
 // refuses the owner); once claimed, that it is being rescued while its rescue row is still open (`rescueRow`, rework
 // round 2, F-m2: a rescue row itself missed leaves the original missed and says nothing more); with the week's
-// allowance used, that none is left.
+// allowance used, that none is left. Since wp8-a11y-pass-2 the Move day chips are named in full (weekdayLongText) and
+// the sent and answered lines are spoken on iOS when they appear (Android reads their live region).
 import { useRouter } from 'expo-router';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { type PlannedSession, planningErrorKind } from '../../lib/api/planning';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
@@ -26,7 +28,15 @@ import { CheckInEntry } from './CheckInEntry';
 import { useRequestReschedule, useRespondReschedule } from './queries';
 import { refusalKey } from './refusal';
 import { Chip } from './SlotPicker';
-import { canAnswerReschedule, canOfferReschedule, clockText, rescheduleTargets, slotText, weekdayText } from './week';
+import {
+  canAnswerReschedule,
+  canOfferReschedule,
+  clockText,
+  rescheduleTargets,
+  slotText,
+  weekdayLongText,
+  weekdayText,
+} from './week';
 
 type Props = {
   session: PlannedSession;
@@ -69,6 +79,7 @@ function MovePicker({
           <Chip
             key={d.day}
             label={weekdayText(d.day, i18n.language)}
+            name={weekdayLongText(d.day, i18n.language)}
             selected={d.day === day}
             disabled={false}
             onPress={() => {
@@ -115,6 +126,7 @@ export function SessionRow(props: Props): ReactElement {
   const { t, i18n } = useTranslation();
   const [moving, setMoving] = useState(false);
   const [sent, setSent] = useState<'requested' | 'answered' | null>(null);
+  useAnnounce(sent === null ? null : t(sent === 'requested' ? 'plan.rescheduleSent' : 'plan.answered'));
   const answer = useRespondReschedule(pactId);
   const router = useRouter();
   const mine = myId !== undefined && session.user_id === myId;

@@ -2,12 +2,14 @@
 // (`/streak`) with a 44 pt target (UX-SPEC 12). Before the first streak week the chip reads building with no weeks; the
 // empty line belongs to screen 18. While the stats load a still chip-sized block stands in; an error says so with a
 // secondary Retry and leaves the rest of Today as it is. A link, never a button, so Today keeps its one primary key
-// (AC-8.3).
+// (AC-8.3). Since wp8-a11y-pass-2 the link's name carries every word the chip shows, the hours left too when at risk
+// (the chip inside the link is not read on its own), and a Retry that brings the stats back says "Updated" on iOS.
 import { useRouter } from 'expo-router';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../../components/announce';
 import { MIN_TARGET } from '../../components/metrics';
 import { type StreakProps, StreakChip } from '../../components/PactBand';
 import type { Pact } from '../../lib/api/pact';
@@ -25,6 +27,9 @@ export function TodayStreak({ pact }: { pact: Pact }): ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
   const { stats, view } = useStreakView(pact);
+  // The error a Retry answered: the stats coming back from it are spoken once on iOS (as on Today, wp8-a11y-pass-2).
+  const [retried, setRetried] = useState<number | null>(null);
+  useAnnounce(retried === stats.errorUpdatedAt && view !== undefined ? t('a11y.refreshed') : null);
 
   if (view === undefined) {
     if (stats.isError) {
@@ -32,7 +37,14 @@ export function TodayStreak({ pact }: { pact: Pact }): ReactElement {
       return (
         <View style={ui.block} testID="today-streak-error">
           <ErrorText>{t(offline ? 'streak.offline' : 'streak.loadError')}</ErrorText>
-          <ActionButton label={t('retry')} onPress={() => void stats.refetch()} secondary />
+          <ActionButton
+            label={t('retry')}
+            onPress={() => {
+              setRetried(stats.errorUpdatedAt);
+              void stats.refetch();
+            }}
+            secondary
+          />
         </View>
       );
     }
@@ -48,7 +60,9 @@ export function TodayStreak({ pact }: { pact: Pact }): ReactElement {
   }
 
   const props = view.kind === 'band' ? view.props : NONE_YET;
-  const label = t('streak.open', { state: t(`pact.state.${props.state}`), weeks: t('pact.weeks', { count: props.weeks }) });
+  const open = t('streak.open', { state: t(`pact.state.${props.state}`), weeks: t('pact.weeks', { count: props.weeks }) });
+  const hours = props.state === 'at_risk' ? t('pact.hoursLeft', { count: props.hoursLeft }) : null;
+  const label = [open, hours].filter(Boolean).join(', ');
   return (
     <Pressable
       accessibilityRole="link"

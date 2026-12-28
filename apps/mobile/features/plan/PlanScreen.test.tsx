@@ -2,11 +2,17 @@
 // weekly target is refused in the UI ("over the target"), and no reschedule is offered once the slot has started
 // ("after the slot started"). Also the states of UX-SPEC 5 (loading, inactive, empty, error, offline, locked),
 // the partner's hidden plan before the lock (AC-3.1), the reschedule states (AC-3.4), the partner's answer and
-// the check-in entry point. No case reaches a network: every API module is mocked.
+// the check-in entry point. No case reaches a network: every API module is mocked. Since wp8-a11y-pass-2 every describe
+// checks the state each test ends in with pass 1's helper (checkEachTest), the day chips' full spoken names and the
+// iOS announcements (saved, reschedule sent, answered) are asserted, and the task's negative control 3 lives here: a
+// control under 44 pt rendered on Plan week fails the helper.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo, Platform, Pressable } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { MIN_TARGET } from '../../components/metrics';
 
 import { ApiError } from '../../lib/api/http';
 import { listPacts } from '../../lib/api/pact';
@@ -15,6 +21,7 @@ import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
+import { checkEachTest, expectAccessibleControls } from '../../lib/testing/a11y';
 import {
   me,
   memberPlan,
@@ -31,7 +38,7 @@ import {
 import { nowMs } from './clock';
 import PlanScreen from './PlanScreen';
 import { TICK_MS } from './useNow';
-import { localToInstant, slotText } from './week';
+import { localToInstant, slotText, weekdayLongText, weekdayText } from './week';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -89,6 +96,20 @@ async function press(testID: string) {
   await userEvent.setup().press(screen.getByTestId(testID));
 }
 
+/** A spy on iOS announcements, cleared first (jest-expo's AccessibilityInfo mock keeps calls from earlier tests). */
+function onIos() {
+  const os = jest.replaceProperty(Platform, 'OS', 'ios');
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  announce.mockClear();
+  return {
+    announce,
+    restore: () => {
+      announce.mockRestore();
+      os.restore();
+    },
+  };
+}
+
 /** A locked week 2027-03-22 with my three sessions (Tue, Thu, Sat) and my partner's given plan. */
 function lockedWeek(mine = ownSessions(), theirs = memberPlan({ user_id: USER_B, planned: true, placed: 0 })) {
   return week({
@@ -125,6 +146,7 @@ afterEach(async () => {
 });
 
 describe('Plan week: states', () => {
+  checkEachTest();
   it('shows a skeleton while the pact loads', async () => {
     mockedList.mockReturnValue(new Promise(() => {}));
     await render(<PlanScreen />, { wrapper });
@@ -274,6 +296,7 @@ describe('Plan week: states', () => {
 });
 
 describe('Plan week: planning the week', () => {
+  checkEachTest();
   it('saves exactly the target, as the pact-zone instants with the default label', async () => {
     api.putWeekPlan.mockResolvedValue(week());
     await render(<PlanScreen />, { wrapper });
@@ -292,6 +315,38 @@ describe('Plan week: planning the week', () => {
     expect(localToInstant('2027-03-22', 1080, TZ)).toBe('2027-03-22T17:00:00Z');
     await waitFor(() => expect(screen.getByTestId('plan-saved')).toBeTruthy());
     expect(screen.getByText(da.plan.saved)).toBeTruthy();
+  });
+
+  it('names each day chip in full while it shows the short day, and adds the time once chosen (wp8-a11y-pass-2)', async () => {
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan-empty')).toBeTruthy());
+    const day = '2027-03-22';
+    const chip = screen.getByTestId(`plan-day-${day}`);
+    expect(chip.props.accessibilityLabel).toBe(weekdayLongText(day, 'da'));
+    expect(within(chip).getByText(weekdayText(day, 'da'))).toBeTruthy();
+    await press(`plan-day-${day}`);
+    await press('plan-time-1080');
+    const chosen = screen.getByTestId(`plan-day-${day}`);
+    expect(chosen.props.accessibilityLabel).toBe(`${weekdayLongText(day, 'da')} 18:00`);
+    expect(within(chosen).getByText(`${weekdayText(day, 'da')} 18:00`)).toBeTruthy();
+    // A time chip's name is its clock time.
+    expect(screen.getByTestId('plan-time-1080').props.accessibilityLabel).toBe('18:00');
+  });
+
+  it('on iOS, speaks the saved line once when it appears, and nothing on mount (wp8-a11y-pass-2)', async () => {
+    const ios = onIos();
+    api.putWeekPlan.mockResolvedValue(week());
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan-empty')).toBeTruthy());
+    await press('plan-day-2027-03-22');
+    await press('plan-day-2027-03-24');
+    await press('plan-day-2027-03-26');
+    expect(ios.announce).not.toHaveBeenCalled();
+    await press('plan-save');
+    await waitFor(() => expect(screen.getByTestId('plan-saved')).toBeTruthy());
+    expect(ios.announce).toHaveBeenCalledTimes(1);
+    expect(ios.announce).toHaveBeenCalledWith(da.plan.saved);
+    ios.restore();
   });
 
   it('shows a refused plan in plain words (409 two_on_one_day)', async () => {
@@ -384,6 +439,7 @@ describe('Plan week: planning the week', () => {
 });
 
 describe('Plan week: reschedule (AC-3.4)', () => {
+  checkEachTest();
   const slot = Date.parse('2027-03-23T07:00:00Z');
 
   // Negative control (task): a reschedule offered after the slot has started fails this case.
@@ -437,6 +493,27 @@ describe('Plan week: reschedule (AC-3.4)', () => {
     await waitFor(() => expect(api.requestReschedule).toHaveBeenCalledTimes(1));
     expect(api.requestReschedule).toHaveBeenCalledWith(BASE, bearer, OWN, '2027-03-24T16:00:00Z');
     await waitFor(() => expect(screen.getByText(da.plan.rescheduleSent)).toBeTruthy());
+  });
+
+  it('names the Move day chips in full, and on iOS speaks the sent line once, nothing on mount (wp8-a11y-pass-2)', async () => {
+    const ios = onIos();
+    mockedNow.mockReturnValue(slot - 60 * MINUTE);
+    api.getCurrentWeek.mockResolvedValue(lockedWeek());
+    api.requestReschedule.mockResolvedValue(session({ reschedule: reschedule() }));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-reschedule-${OWN}`)).toBeTruthy());
+    await press(`plan-reschedule-${OWN}`);
+    const day = screen.getByTestId('plan-move-day-2027-03-24');
+    expect(day.props.accessibilityLabel).toBe(weekdayLongText('2027-03-24', 'da'));
+    expect(within(day).getByText(weekdayText('2027-03-24', 'da'))).toBeTruthy();
+    await press('plan-move-day-2027-03-24');
+    await press('plan-move-time-1020');
+    expect(ios.announce).not.toHaveBeenCalled();
+    await press(`plan-reschedule-send-${OWN}`);
+    await waitFor(() => expect(screen.getByText(da.plan.rescheduleSent)).toBeTruthy());
+    expect(ios.announce).toHaveBeenCalledTimes(1);
+    expect(ios.announce).toHaveBeenCalledWith(da.plan.rescheduleSent);
+    ios.restore();
   });
 
   it.each(LOCALES)('pending: the original time stands until the partner answers (%s)', async (locale, c) => {
@@ -507,6 +584,7 @@ describe('Plan week: reschedule (AC-3.4)', () => {
 });
 
 describe('Plan week: the partner answers, and the check-in entry point', () => {
+  checkEachTest();
   const PARTNER = 'partner-session-1';
   const asked = () =>
     memberPlan({
@@ -558,6 +636,34 @@ describe('Plan week: the partner answers, and the check-in entry point', () => {
     expect(screen.queryByTestId(`plan-decline-${PARTNER}`)).toBeNull();
   });
 
+  it('on iOS, an accepted answer speaks the answered line once, and nothing on mount (wp8-a11y-pass-2)', async () => {
+    const ios = onIos();
+    api.getCurrentWeek.mockResolvedValue(lockedWeek(ownSessions(), asked()));
+    api.respondReschedule.mockResolvedValue(session({ id: PARTNER, user_id: USER_B }));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId(`plan-approve-${PARTNER}`)).toBeTruthy());
+    api.getCurrentWeek.mockReturnValue(new Promise(() => {}));
+    expect(ios.announce).not.toHaveBeenCalled();
+    await press(`plan-approve-${PARTNER}`);
+    await waitFor(() => expect(screen.getByTestId(`plan-sent-${PARTNER}`)).toBeTruthy());
+    expect(ios.announce).toHaveBeenCalledTimes(1);
+    expect(ios.announce).toHaveBeenCalledWith(da.plan.answered);
+    ios.restore();
+  });
+
+  it("a locked week's sub-titles are headers, in reading order (wp8-a11y-pass-2)", async () => {
+    api.getCurrentWeek.mockResolvedValue(lockedWeek(ownSessions(), asked()));
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan-locked')).toBeTruthy());
+    const headers = screen.getAllByRole('header');
+    const yours = headers.indexOf(screen.getByRole('header', { name: da.plan.yours }));
+    const partners = headers.indexOf(
+      screen.getByRole('header', { name: da.plan.partners.replace('{{name}}', 'user-synthetic-b') }),
+    );
+    expect(yours).toBeGreaterThan(-1);
+    expect(partners).toBeGreaterThan(yours);
+  });
+
   it('too late to approve: the original time stands (409 window_closed)', async () => {
     api.getCurrentWeek.mockResolvedValue(lockedWeek(ownSessions(), asked()));
     api.respondReschedule.mockRejectedValue(new ApiError('http', 'answered 409', 409, 'window_closed'));
@@ -588,6 +694,7 @@ describe('Plan week: the partner answers, and the check-in entry point', () => {
 });
 
 describe('Plan week: verdicts, progress and Verify (wp5-manual-checkin-mobile)', () => {
+  checkEachTest();
   const ENDED = '2027-03-23T08:00:00Z';
   const done = (id: string, user: string, over: Partial<ReturnType<typeof session>>) =>
     session({ id, user_id: user, slot_start_at: '2027-03-23T07:00:00Z', started_at: '2027-03-23T07:00:00Z', ended_at: ENDED, check_in_mode: 'manual', ...over });
@@ -684,6 +791,7 @@ describe('Plan week: verdicts, progress and Verify (wp5-manual-checkin-mobile)',
 });
 
 describe('Plan week: rescue (wp5-rescue-mobile)', () => {
+  checkEachTest();
   const MISS = 'their-missed';
   const MY_MISS = 'my-missed';
   const RESCUE = 'a-rescue';
@@ -728,6 +836,8 @@ describe('Plan week: rescue (wp5-rescue-mobile)', () => {
     expect(within(screen.getByTestId(`plan-session-${MISS}`)).getByText(da.rescue.beingRescued)).toBeTruthy();
     expect(within(screen.getByTestId('plan-rescues')).getByText(da.rescue.yourRescue)).toBeTruthy();
     expect(screen.getByTestId(`checkin-start-${RESCUE}`)).toBeTruthy();
+    // The Rescues title is a header (wp8-a11y-pass-2).
+    expect(within(screen.getByTestId('plan-rescues')).getByRole('header', { name: da.rescue.rescuesTitle })).toBeTruthy();
   });
 
   it("my partner's submitted rescue of my miss offers Verify under Rescues, never a Start", async () => {
@@ -798,6 +908,7 @@ describe('Plan week: rescue (wp5-rescue-mobile)', () => {
 });
 
 describe('Plan week: the recap link (wp6-streak-recap-mobile)', () => {
+  checkEachTest();
   it.each(['succeeded', 'failed'])('a %s week before links to its recap at the top', async (status) => {
     api.getWeek.mockImplementation(async (_b, _t, _p, weekStart) => week({ week_start: weekStart, status }));
     await render(<PlanScreen />, { wrapper });
@@ -819,5 +930,32 @@ describe('Plan week: the recap link (wp6-streak-recap-mobile)', () => {
     await waitFor(() => expect(screen.getByTestId('plan')).toBeTruthy());
     await waitFor(() => expect(api.getWeek).toHaveBeenCalled());
     expect(screen.queryByTestId('recap-link')).toBeNull();
+  });
+});
+
+// Negative control 3 (task, wp8-a11y-pass-2): a control under 44 pt rendered on Plan week fails the helper the
+// describes above run after each test, while the week's own chips and keys pass it. Its own describe has no
+// checkEachTest, so the throw is the assertion. The scratch label is a test literal, not app copy.
+describe('accessibility negative control', () => {
+  it('a 43 pt control on Plan week fails the helper, and the week alone passes', async () => {
+    await render(<PlanScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('plan-empty')).toBeTruthy());
+    expect(() => expectAccessibleControls()).not.toThrow();
+    screen.unmount();
+    await render(
+      <>
+        <PlanScreen />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="synthetic"
+          style={{ minHeight: MIN_TARGET - 1 }}
+          onPress={() => {}}
+          testID="short"
+        />
+      </>,
+      { wrapper },
+    );
+    await waitFor(() => expect(screen.getByTestId('plan-empty')).toBeTruthy());
+    expect(() => expectAccessibleControls()).toThrow(/testID=short .*hit area 43 pt high, under 44/);
   });
 });

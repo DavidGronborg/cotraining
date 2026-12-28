@@ -1,9 +1,12 @@
 // Screen 18, the streak. Negative control 1 lives here: every member of STREAK_STATES the server returns has its own
 // screen state (iterated, so a state with no branch fails), and a state the app does not draw (a synthetic 'frozen')
-// is refused by the shape guard and shown as the error with Retry, never as a band.
+// is refused by the shape guard and shown as the error with Retry, never as a band. Since wp8-a11y-pass-2 the helper
+// checks each test's end state, the band's spoken description is asserted per state (the task's negative control 2:
+// a band without its description fails here), and a Retry that brings the stats back is spoken once on iOS.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { STREAK_STATES } from '../../components/PactBand';
@@ -14,6 +17,7 @@ import * as stats from '../../lib/api/stats';
 import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
+import { checkEachTest } from '../../lib/testing/a11y';
 import { me, opaque, PACT_ID, pact, pactStats, twoMembers, week } from '../../lib/testing/fixtures';
 import { nowMs } from '../plan/clock';
 import StreakScreen from './StreakScreen';
@@ -75,6 +79,34 @@ afterEach(async () => {
 });
 
 describe('the streak screen (negative control 1)', () => {
+  checkEachTest();
+
+  it.each(STREAK_STATES)('reads the %s band as one element with its words', async (state) => {
+    answer({ streak_state: state, streak: 4 });
+    await render(<StreakScreen />, { wrapper });
+    const words = [da.pact.state[state], '4 uger', ...(state === 'at_risk' ? ['5 timer tilbage'] : [])].join(', ');
+    await waitFor(() => expect(screen.getByTestId('pact-band-block').props.accessibilityLabel).toBe(words));
+    const band = screen.getByTestId('pact-band-block');
+    expect(band.props.accessible).toBe(true);
+    expect(band.props.accessibilityRole).toBe('text');
+  });
+
+  it('on iOS, a Retry that brings the stats back speaks the refreshed line once, and nothing on mount', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    announce.mockClear(); // jest-expo's AccessibilityInfo mock keeps calls from earlier tests
+    answer({ streak_state: 'rescued', streak: 3 });
+    mockedStats.getPactStats.mockRejectedValueOnce(new ApiError('shape', 'x'));
+    await render(<StreakScreen />, { wrapper });
+    const retry = await screen.findByRole('button', { name: da.retry });
+    expect(announce).not.toHaveBeenCalledWith(da.a11y.refreshed);
+    await userEvent.setup().press(retry);
+    expect(await screen.findByTestId('streak-rescued')).toBeTruthy();
+    await waitFor(() => expect(announce.mock.calls.filter(([m]) => m === da.a11y.refreshed)).toHaveLength(1));
+    announce.mockRestore();
+    os.restore();
+  });
+
   it.each(STREAK_STATES)('draws the server state %s as its own screen state, with its words', async (state) => {
     answer({ streak_state: state, streak: 4 });
     await render(<StreakScreen />, { wrapper });

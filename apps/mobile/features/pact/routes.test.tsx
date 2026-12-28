@@ -1,7 +1,9 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
 // layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), `/rescue/[session]`, the rescue view (wp5-rescue-mobile), and `/streak` and `/recap/[week]` (wp6-streak-recap-mobile). Also: an invite link opens its preview signed in, and after sign-in
-// when it arrived signed out; sign-out forgets the pacts cache and a held code.
+// when it arrived signed out; sign-out forgets the pacts cache and a held code. Since wp8-a11y-pass-2 each describe
+// checks the route each test ends on with pass 1's helper (labels, roles, 44 pt, text that scales, a header), the
+// startup overlay is one named progressbar, and the preview a held invite opens after sign-in has its header.
 import { userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -32,6 +34,7 @@ import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { usePendingInvite } from '../../lib/pact/pending-invite';
 import { queryClient } from '../../lib/query-client';
+import { checkEachTest, expectHeader } from '../../lib/testing/a11y';
 import {
   invitePreview,
   me,
@@ -174,6 +177,7 @@ afterEach(() => {
 });
 
 describe('signed in with no pact (AC-8.5)', () => {
+  checkEachTest();
   it('/ shows only the invite path', async () => {
     signIn();
     await renderRouter(routes, { initialUrl: '/' });
@@ -290,6 +294,7 @@ describe('signed in with no pact (AC-8.5)', () => {
 });
 
 describe('signed in with a pact', () => {
+  checkEachTest();
   it('/pact/terms renders the terms', async () => {
     signIn();
     const p = pact({ members: twoMembers() });
@@ -410,6 +415,7 @@ describe('signed in with a pact', () => {
 });
 
 describe('invite deep links', () => {
+  checkEachTest();
   it('signed out, a held code meets the welcome screen, then opens its preview right after sign-in', async () => {
     signedOut();
     usePendingInvite.getState().hold(code);
@@ -423,6 +429,8 @@ describe('invite deep links', () => {
     await waitFor(() => expect(screen.getByText('user-synthetic-b')).toBeTruthy());
     expect(r.getPathname()).toBe(`/invite/${code}`);
     expect(usePendingInvite.getState().code).toBeNull();
+    // The redirect announces nothing of its own (W9 decision 3): the preview it opens has a header to land on.
+    expect(() => expectHeader()).not.toThrow();
   });
 
   it('signed in, a held code opens its preview at once', async () => {
@@ -435,7 +443,20 @@ describe('invite deep links', () => {
   });
 });
 
+describe('the startup overlay (wp8-a11y-pass-2)', () => {
+  checkEachTest({ header: false });
+  it('while the session is read, the overlay is one progressbar named loading', async () => {
+    useSession.setState({ status: 'loading', me: null, notice: null, pending: null, bootstrap: async () => {} });
+    await renderRouter(routes, { initialUrl: '/welcome' });
+    const overlay = await screen.findByTestId('layout-loading');
+    expect(overlay.props.accessible).toBe(true);
+    expect(overlay.props.accessibilityRole).toBe('progressbar');
+    expect(overlay.props.accessibilityLabel).toBe(da.loading);
+  });
+});
+
 describe('sign-out', () => {
+  checkEachTest();
   it('forgets the pacts cache and a held code', async () => {
     signIn();
     mocked.listPacts.mockResolvedValue([pact({ status: 'active', members: twoMembers() })]);

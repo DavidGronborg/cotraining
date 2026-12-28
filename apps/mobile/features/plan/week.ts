@@ -111,6 +111,18 @@ export function weekdayText(dateIso: string, language: string): string {
   return new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(noon));
 }
 
+/**
+ * A local day in full, for a day chip's spoken name (wp8-a11y-pass-2, W9 decision 1): the long weekday, the day and the
+ * month, in a language, from Intl (no catalogue string). It begins with the weekday word the short form shows, so the
+ * visible label stays inside the name. The day's noon, so no zone can shift it.
+ */
+export function weekdayLongText(dateIso: string, language: string): string {
+  const noon = utcOfDate(dateIso) + (DAY_MS >> 1);
+  return new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(noon),
+  );
+}
+
 /** An instant as the pact's local weekday and time, for a session row. */
 export function slotText(instantIso: string, tz: string, language: string): string {
   const { date, minute } = zoneParts(Date.parse(instantIso), tz);
