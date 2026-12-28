@@ -1,0 +1,113 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-spike-s2-minors",
+  "run": "wf-wave-wp4-spike-s2-minors",
+  "label": "review:wp4-spike-s2-minors",
+  "sealedAt": "2026-12-28T18:20:58.799Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-28/wp4-spike-s2-minors-review.md",
+    "sha256": "043af0e2223a10818f1e1bb235b02e1a3d0ab8a8889db704741310bf70175513"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "313dd99c18b6b73f0094da1f49a206d6bdc1ec14"
+  },
+  "head": "313dd99c18b6b73f0094da1f49a206d6bdc1ec14",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "73c30d104e1a9bc1ae9b56e17097585002d5e5393dc8f0d3e07e66d2c533504a",
+  "files": [
+    {
+      "status": "M",
+      "path": "scripts/spikes/s2/lib.mjs",
+      "sha256": "78898f53606636a95face55b031420a5abf85780279df041597f48ba4b5555f1",
+      "delta": "5862d574cdee39b3d0cc63ed9f02c5332dab65b481170109d440b97b4180bd41"
+    },
+    {
+      "status": "M",
+      "path": "scripts/spikes/s2/measure.mjs",
+      "sha256": "3e20d7f352b01145a16ed9b146254da02c7f9418df9d67959edf6b65c1acdca0",
+      "delta": "af5d70f47e1ff2c37bbec2d3dd4d959a3670afe76329398c4a0ab0699302e180"
+    },
+    {
+      "status": "M",
+      "path": "scripts/spikes/s2/s2.test.mjs",
+      "sha256": "2da86d70c619819be959e40d2e3cc99c1da1f11c99bb0249a955b961e23a4817",
+      "delta": "12d2ba1ed6416c127b65cce5e9dc4c233a29bfc2afb906afab4d4a355be92fd5"
+    },
+    {
+      "status": "M",
+      "path": "scripts/spikes/s2/samples/results-over.json",
+      "sha256": "18432a6a9162ab5b64c2e6af7bab907573f3b29e585bc368136c3a9230f23735",
+      "delta": "c5302eda2108d9c9391e2763f8183aff5a108b0e04ead44f3b331f1c57941afd"
+    },
+    {
+      "status": "M",
+      "path": "scripts/spikes/s2/samples/results-pass.json",
+      "sha256": "a834bbb2cd7ee5b323c91eeb00ce0f8ebd8d61204b8b881091ae2bb4d4d8ae25",
+      "delta": "c5302eda2108d9c9391e2763f8183aff5a108b0e04ead44f3b331f1c57941afd"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp4-spike-s2-minors-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp4-spike-s2-minors.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp4-spike-s2-minors-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp4-spike-s2-minors-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp4-spike-s2-minors-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/spikes/S-2.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

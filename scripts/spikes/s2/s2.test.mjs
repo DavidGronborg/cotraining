@@ -11,11 +11,14 @@ import { fileURLToPath } from 'node:url';
 import {
   MAX_HOLD_SECONDS,
   MAX_TRIALS,
+  MOMENT_LEAD_SECONDS,
+  MOMENT_TRIALS_REQUIRED,
   THRESHOLDS,
   WS_HEARTBEAT_SECONDS,
   assertClean,
   earlyStarts,
   executionsFromJobsResults,
+  foreignExecutions,
   goDurationSeconds,
   jobNamesFromJobsResults,
   jobsVerdicts,
@@ -281,6 +284,70 @@ test('fewer than 50 moment trials cannot pass the fires row', () => {
   assert.equal(byId(v, 'job-moment-lead').result, 'pass');
   assert.equal(byId(v, 'job-moment-fires').result, 'not-measured');
   assert.equal(byId(jobsVerdicts([], { job: 'moment' }), 'job-moment-lead').result, 'not-measured');
+});
+
+test('foreignExecutions returns only the executions in the window that the trial did not start', () => {
+  // Round 4 F-m1: own = the match, the early starts and `used`; anything else since the put is another trigger's.
+  const at = (s) => `2026-12-28T09:${s}Z`;
+  const ex = (name, start, status = 'Running') => ({ name, startTime: at(start), status });
+  const trial = {
+    n: 2,
+    insertionTime: at('10:00'),
+    timeNextVisible: at('11:30'),
+    execution: ex('caj-cotraining-moment-s2t2', '12:00'),
+    earlyStarts: [{ name: 'caj-cotraining-moment-early2', startTime: at('10:05') }],
+  };
+  const list = [
+    ex('caj-cotraining-moment-old1', '00:00', 'Succeeded'),
+    ex('caj-cotraining-moment-s2t1', '09:59'),
+    ex('caj-cotraining-moment-early2', '10:05'),
+    ex('caj-cotraining-moment-s2t2', '12:00'),
+    ex('caj-cotraining-moment-manual1', '12:10', 'Succeeded'),
+  ];
+  const used = new Set(['caj-cotraining-moment-s2t1']);
+  assert.deepEqual(foreignExecutions(trial, list, used).map((e) => e.name), ['caj-cotraining-moment-manual1']);
+  assert.deepEqual(foreignExecutions({ ...trial, insertionTime: null, timeNextVisible: null }, list, used), []);
+  // An unmatched trial (an error, no execution in time) keeps its possible own: the first one matchTrial picks.
+  const unmatched = { ...trial, execution: null };
+  assert.deepEqual(foreignExecutions(unmatched, list, used).map((e) => e.name), ['caj-cotraining-moment-manual1']);
+});
+
+test('foreign trials are left out of every jobs row and counted; only foreign reads not-measured', () => {
+  // Round 4 F-m1: a trial whose window held another trigger's execution was not measured, as an interrupted one.
+  const ok = { timeNextVisible: '2026-12-28T09:01:30Z', execution: { name: 'caj-cotraining-moment-s2t1', startTime: '2026-12-28T09:02:00Z' } };
+  const foreign = { timeNextVisible: '2026-12-28T09:05:30Z', execution: { name: 'caj-cotraining-moment-manual2', startTime: '2026-12-28T09:09:00Z' }, foreignExecution: true };
+  const [lead, fires] = jobsVerdicts([{ n: 1, ...ok }, { n: 2, ...foreign }], { job: 'moment' });
+  assert.deepEqual([lead.result, lead.trials, lead.failedTrials, lead.unmatched, lead.interruptedTrials, lead.foreignTrials], ['pass', 1, 0, 0, 0, 1]);
+  assert.match(lead.foreignNote, /^1 trial\(s\) saw an execution in the trial window that the trial did not start .*rerun them\.$/);
+  assert.equal(lead.observed, 30, "the foreign trial's 210 s never reaches the row");
+  assert.deepEqual([fires.result, fires.trials, fires.foreignTrials], ['not-measured', 1, 1]);
+  for (const row of jobsVerdicts([{ n: 1, ...foreign }, { n: 2, ...foreign }], { job: 'moment' })) {
+    assert.equal(row.result, 'not-measured', row.id);
+    assert.equal(row.foreignTrials, 2, row.id);
+  }
+  const [media] = jobsVerdicts([{ n: 1, ...foreign }], { job: 'media' });
+  assert.deepEqual([media.result, media.foreignTrials], ['not-measured', 1]);
+  // A trial both interrupted and foreign counts once, as interrupted.
+  const [both] = jobsVerdicts([{ n: 1, ...ok }, { n: 2, ...foreign, interrupted: true }], { job: 'moment' });
+  assert.deepEqual([both.trials, both.interruptedTrials, both.foreignTrials], [1, 1, 0]);
+  // Rework round 2 (F-m1): a foreign trial that errored stays in the rows, a failed trial, never hidden.
+  const erroredForeign = { timeNextVisible: '2026-12-28T09:05:30Z', execution: null, error: 'synthetic failure', foreignExecution: true };
+  for (const row of jobsVerdicts([{ n: 1, ...ok }, { n: 2, ...erroredForeign }], { job: 'moment' })) {
+    assert.deepEqual([row.result, row.trials, row.foreignTrials], ['fail', 2, 0], row.id);
+  }
+  const [clean] = jobsVerdicts([{ n: 1, ...ok }], { job: 'moment' });
+  assert.deepEqual([clean.foreignTrials, clean.foreignNote], [0, undefined]);
+});
+
+test('the verdict command honours a stored foreignExecution flag', () => {
+  const trials = [
+    { n: 1, timeNextVisible: '2026-12-28T09:01:30Z', execution: { name: 'caj-cotraining-moment-s2t1', startTime: '2026-12-28T09:02:00Z' } },
+    { n: 2, timeNextVisible: '2026-12-28T09:05:30Z', execution: { name: 'caj-cotraining-moment-manual2', startTime: '2026-12-28T09:09:00Z' }, foreignExecution: true },
+  ];
+  const stored = { kind: 'jobs', params: { job: 'moment', overrides: {} }, measurements: { trials }, verdicts: jobsVerdicts(trials, { job: 'moment' }) };
+  const again = recomputeVerdicts(JSON.parse(JSON.stringify(stored)));
+  assert.deepEqual(again, stored.verdicts);
+  assert.deepEqual([byId(again, 'job-moment-lead').trials, byId(again, 'job-moment-lead').foreignTrials], [1, 1]);
 });
 
 test('interrupted trials are left out of every jobs row and counted; only interrupted reads not-measured', () => {
@@ -597,6 +664,8 @@ const SYNTHETIC_EMAIL = 'user-synthetic@example.test';
  * value of a refused shape into the group show answer, which only the raw file records. `history` adds that
  * many earlier executions of the job, each about 450 B as JSON (samples/executions-moment.json: about 437 B); with
  * `liveOnly` an execution is listed only once its start time has passed on the fake clock, so a trial polls.
+ * `foreignFirst` adds, per put, another trigger's execution 10 s after visible (or that many seconds, when a
+ * number), before the trial's own at 30 s.
  */
 function fakeAz(
   clock,
@@ -618,6 +687,7 @@ function fakeAz(
     churn = false,
     runningBefore = false,
     foreign = false,
+    foreignFirst = false,
   } = {},
 ) {
   const calls = [];
@@ -707,8 +777,17 @@ function fakeAz(
             properties: { startTime: new Date(Date.parse(v) + 40000).toISOString(), status: 'Running' },
           }))
         : [];
+      // foreignFirst: another trigger's execution per put, 10 s (or foreignFirst s) after visible, before the
+      // trial's own at 30 s.
+      const firstAfter = typeof foreignFirst === 'number' ? foreignFirst : 10;
+      const firsts = foreignFirst
+        ? puts.map((v, i) => ({
+            name: `caj-cotraining-moment-first${i + 1}`,
+            properties: { startTime: new Date(Date.parse(v) + firstAfter * 1000).toISOString(), status: 'Running' },
+          }))
+        : [];
       const live = (e) => !liveOnly || Date.parse(e.properties.startTime) <= Date.parse(clock.wallIso());
-      return ok([...old, ...early, ...bursts, ...churned, ...onTime, ...foreigners].filter(live));
+      return ok([...old, ...early, ...bursts, ...churned, ...firsts, ...onTime, ...foreigners].filter(live));
     }
     if (words.startsWith('storage message delete') || words.startsWith('containerapp job stop')) return ok({});
     if (words.startsWith('containerapp replica list')) return ok(clock.ms < 60000 ? [] : [{ name: 'r1' }]);
@@ -888,6 +967,10 @@ test('a 50-trial jobs run writes a raw file under the stated bound', async (t) =
   assert.ok(text.length / 50 < RAW_TRIAL_KB * 1024, `raw file ${Math.round(text.length / 50)} B a trial, bound ${RAW_TRIAL_KB * 1024} B`);
   // Earlier trials' matches in this window (cooldown 0) are the run's own: no extra execution is logged.
   assert.doesNotMatch(f.lines.join('\n'), /extra execution in the trial window/);
+  // Slice wp4-spike-s2-minors: and no trial is flagged foreign, so no clean trial leaves the rows.
+  const clean = JSON.parse(f.writes.get(resultsPath));
+  assert.ok(clean.measurements.trials.every((tr) => tr.foreignExecution === undefined));
+  for (const v of clean.verdicts) assert.equal(v.foreignTrials, 0, v.id);
   t.diagnostic(`raw file ${text.length} B for 50 trials and ${lists} polls (bound ${RAW_BOUND_BYTES} B)`);
   assert.doesNotMatch(text, /"properties"/);
   const summaries = JSON.parse(text).filter((e) => e.args[1] === 'job' && e.args[2] === 'execution');
@@ -905,11 +988,18 @@ test('a 50-trial jobs run writes a raw file under the stated bound', async (t) =
   assert.ok(!third.some((name) => name.includes('-old')), 'no earlier execution is listed');
 });
 
-test('the runbook quotes the raw bound and the interrupt grace the harness uses', () => {
+test('the runbook quotes the raw bound, the interrupt grace and the peek wait the harness uses', () => {
   // Review F-m4 (RT25), F-m5 (RT32): editing the runbook's figure or the constant fails this test.
   const doc = readFileSync(RUNBOOK, 'utf8').replace(/\r\n/g, '\n');
   assert.ok(doc.includes(`under ${RAW_TRIAL_KB} KB a trial, under ${RAW_BOUND_KB} KB for 50 trials`), 'the runbook quotes RAW_TRIAL_KB and RAW_BOUND_KB');
   assert.ok(doc.includes(`waits ${INTERRUPT_GRACE_MS} ms`), 'the runbook quotes INTERRUPT_GRACE_MS');
+  // Round 4 F-m2: step 12's peeks wait out the visibility timeout a trial's message is put with (the lead).
+  assert.ok(doc.includes(`no earlier than ${MOMENT_LEAD_SECONDS} s after the last \`jobs\` command ended`), 'the runbook quotes MOMENT_LEAD_SECONDS');
+  // Round 4 F-m1: the runbook says what the foreign-execution line means and counts.
+  assert.ok(doc.includes('extra execution in the trial window') && doc.includes('foreignTrials'), 'the runbook explains a foreign execution');
+  // Rework round 2 (F-M1): a foreign moment trial means a whole new run; a top-up never combines with the first.
+  assert.ok(doc.includes(`only a whole new ${MOMENT_TRIALS_REQUIRED}-trial run`), 'the runbook quotes MOMENT_TRIALS_REQUIRED for the rerun');
+  assert.ok(doc.includes('A shorter top-up run reads only as its own run'), 'the runbook says a top-up does not combine');
 });
 
 const rawSummary = (f) => {
@@ -932,6 +1022,7 @@ test('negative control: a burst of executions in one trial window is capped at M
   assert.equal(view.omitted, inWindow - MAX_KEPT_EXECUTIONS);
   assert.equal(s.cleanup.executions.length, MAX_KEPT_EXECUTIONS);
   assert.equal(s.cleanup.omitted, inWindow - MAX_KEPT_EXECUTIONS);
+  assert.equal(jobsResults(f).measurements.trials[0].foreignExecution, undefined, 'a burst of early starts is not foreign');
 });
 
 test('negative control: a status churn past MAX_KEPT_LISTS views is counted in droppedLists', async () => {
@@ -946,6 +1037,7 @@ test('negative control: a status churn past MAX_KEPT_LISTS views is counted in d
   assert.ok(s.droppedLists > 0, 'the changed views past the cap are counted');
   // Every poll from the churned execution's start is a changed view (the first two polls precede it).
   assert.ok(s.kept.length + s.droppedLists >= s.polls - 2 && s.kept.length + s.droppedLists <= s.polls, `${s.kept.length} + ${s.droppedLists} of ${s.polls}`);
+  assert.equal(jobsResults(f).measurements.trials[0].foreignExecution, undefined, 'a churned early start is not foreign');
 });
 
 test('negative control: jobs refuses to start while the job already has a running execution', async () => {
@@ -959,18 +1051,180 @@ test('negative control: jobs refuses to start while the job already has a runnin
   assert.match(f.lines.join('\n'), /running execution\(s\) caj-cotraining-moment-manual0 before trial 1: .*precondition 4.*refusing/);
 });
 
-test('an execution of another trigger in a trial window is logged and stopped', async () => {
+const jobsResults = (f) => {
+  const [resultsPath] = [...f.writes.keys()].filter((p) => p.endsWith('.json') && !p.endsWith('-raw.json'));
+  return JSON.parse(f.writes.get(resultsPath));
+};
+const stoppedNames = (az) =>
+  az.calls.filter((c) => c.slice(0, 3).join(' ') === 'containerapp job stop').map((c) => c[c.indexOf('--job-execution-name') + 1]);
+
+test('an execution of another trigger in a trial window is logged, stopped, and leaves the trial out of the rows', async () => {
   // Review F-m2 (RT20): the trials still match their own executions; the other one is named in the log and stopped.
+  // Slice wp4-spike-s2-minors (round 4 F-m1): each trial is marked and left out of the rows. The stranger is in
+  // the match's own list here, so the match-time check names it (each name once per trial).
   const clock = fakeClock();
   const az = fakeAz(clock, { foreign: true });
   const f = fakeDeps(clock, az);
   assert.equal(await run(['jobs', '--job', 'moment', '--trials', '2', '--out-dir', OUT], f.deps), 0);
-  const [resultsPath] = [...f.writes.keys()].filter((p) => p.endsWith('.json') && !p.endsWith('-raw.json'));
-  const { measurements } = JSON.parse(f.writes.get(resultsPath));
+  const { measurements, verdicts } = jobsResults(f);
   assert.deepEqual(measurements.trials.map((t) => t.execution.name), ['caj-cotraining-moment-s2t1', 'caj-cotraining-moment-s2t2']);
+  assert.match(f.lines.join('\n'), /(CLEANUP|trial 1:) extra execution in the trial window: caj-cotraining-moment-manual1 /);
+  assert.ok(stoppedNames(az).includes('caj-cotraining-moment-manual1'), stoppedNames(az).join(', '));
+  assert.deepEqual(measurements.trials.map((t) => t.foreignExecution), [true, true]);
+  for (const id of ['job-moment-lead', 'job-moment-fires']) {
+    const r = byId(verdicts, id);
+    assert.deepEqual([r.result, r.trials, r.foreignTrials], ['not-measured', 0, 2], id);
+  }
+});
+
+/**
+ * Wraps a fake az runner: after each message delete, the next execution list (the trial's cleanup list) is
+ * passed to `edit(list, visibleIso, trialNumber)`, which may append to or replace it; `edit` returning a number
+ * makes that list call fail with that status.
+ */
+function cleanupListEditor(az, edit) {
+  let visible = null;
+  let trial = 0;
+  let afterDelete = false;
+  return (args) => {
+    const verb = args.slice(0, 4).join(' ');
+    const answer = az.runner(args);
+    if (verb.startsWith('storage message put')) {
+      trial += 1;
+      visible = JSON.parse(answer.stdout).timeNextVisible;
+    }
+    if (verb.startsWith('storage message delete')) afterDelete = true;
+    if (verb === 'containerapp job execution list' && afterDelete) {
+      afterDelete = false;
+      const list = JSON.parse(answer.stdout);
+      const out = edit(list, visible, trial);
+      if (typeof out === 'number') return { status: out, stdout: '', stderr: 'synthetic list failure' };
+      return { ...answer, stdout: JSON.stringify(out ?? list) };
+    }
+    return answer;
+  };
+}
+
+const stranger = (name, visibleIso, afterSeconds, status) => ({
+  name,
+  properties: { startTime: new Date(Date.parse(visibleIso) + afterSeconds * 1000).toISOString(), status },
+});
+
+test('a foreign execution that appears after the match flags the trial at cleanup, whatever its status', async () => {
+  // Round 4 F-m1: the polls never list the stranger (it starts 31 s after visible, after the match at 30 s, and
+  // is added to the cleanup's list only), so only the cleanup's check can flag the trial.
+  const clock = fakeClock();
+  const az = fakeAz(clock, { liveOnly: true });
+  const runner = cleanupListEditor(az, (list, visible, n) => [...list, stranger(`caj-cotraining-moment-manual${n}`, visible, 31, 'Succeeded')]);
+  const f = fakeDeps(clock, az, { runner });
+  assert.equal(await run(['jobs', '--job', 'moment', '--trials', '2', '--cooldown', '0', '--out-dir', OUT], f.deps), 0);
+  const { measurements, verdicts } = jobsResults(f);
+  assert.deepEqual(measurements.trials.map((t) => t.execution.name), ['caj-cotraining-moment-s2t1', 'caj-cotraining-moment-s2t2']);
+  assert.deepEqual(measurements.trials.map((t) => t.foreignExecution), [true, true]);
+  const log = f.lines.join('\n');
+  assert.match(log, /CLEANUP extra execution in the trial window: caj-cotraining-moment-manual1 /);
+  assert.match(log, /trial 1\/2 started .*\(foreign execution in the window: left out of the rows; rerun\)/);
+  assert.doesNotMatch(log, /trial \d: extra execution/, 'no poll listed the stranger');
+  for (const id of ['job-moment-lead', 'job-moment-fires']) {
+    const r = byId(verdicts, id);
+    assert.deepEqual([r.result, r.trials, r.foreignTrials], ['not-measured', 0, 2], id);
+  }
+  assert.ok(!stoppedNames(az).some((name) => name.includes('manual')), 'a stranger that has ended is not stopped');
+});
+
+test('a foreign execution that starts first is matched as the trial\'s own, and the match-time check flags the trial', async () => {
+  // Round 4 F-m1, rework round 2 (F-M2): a live-only list, as a real one is. The stranger starts 29 s after
+  // visible and the trial's own 30 s after, within one 2 s poll, so the poll that matches the stranger lists the
+  // own beside it. The cleanup's list fails, so only the match-time check can flag the trial.
+  const clock = fakeClock();
+  const az = fakeAz(clock, { foreignFirst: 29, liveOnly: true });
+  const runner = cleanupListEditor(az, () => 1);
+  const f = fakeDeps(clock, az, { runner });
+  assert.equal(await run(['jobs', '--job', 'moment', '--trials', '1', '--out-dir', OUT], f.deps), 0);
+  const { measurements, verdicts } = jobsResults(f);
+  const [trial] = measurements.trials;
+  assert.equal(trial.execution.name, 'caj-cotraining-moment-first1', 'the wrong match the review describes');
+  assert.equal(trial.foreignExecution, true);
+  const log = f.lines.join('\n');
+  assert.match(log, /trial 1: extra execution in the trial window: caj-cotraining-moment-s2t1 /);
+  assert.match(log, /CLEANUP execution list failed/);
+  const lead = byId(verdicts, 'job-moment-lead');
+  assert.deepEqual([lead.result, lead.trials, lead.foreignTrials], ['not-measured', 0, 1]);
+});
+
+test('a foreign execution that starts first, alone at the match, is caught at cleanup once the trial\'s own has started', async () => {
+  // Rework round 2 (F-m2): a live-only list, so the poll that matches the stranger (10 s after visible) cannot
+  // list the trial's own (30 s). The cleanup's list is given the own, as when it has started by then: only the
+  // cleanup's check can flag the trial, and it names the own once.
+  const clock = fakeClock();
+  const az = fakeAz(clock, { foreignFirst: true, liveOnly: true });
+  const runner = cleanupListEditor(az, (list, visible) =>
+    list.some((e) => e.name === 'caj-cotraining-moment-s2t1') ? list : [...list, stranger('caj-cotraining-moment-s2t1', visible, 30, 'Running')],
+  );
+  const f = fakeDeps(clock, az, { runner });
+  assert.equal(await run(['jobs', '--job', 'moment', '--trials', '1', '--out-dir', OUT], f.deps), 0);
+  const { measurements, verdicts } = jobsResults(f);
+  const [trial] = measurements.trials;
+  assert.equal(trial.execution.name, 'caj-cotraining-moment-first1');
+  assert.equal(trial.foreignExecution, true);
+  const log = f.lines.join('\n');
+  assert.equal(log.match(/extra execution in the trial window: caj-cotraining-moment-s2t1 /g)?.length, 1, log);
+  assert.match(log, /CLEANUP extra execution in the trial window: caj-cotraining-moment-s2t1 /);
+  assert.doesNotMatch(log, /trial 1: extra execution/, 'the match-time list held no second execution');
+  assert.deepEqual([byId(verdicts, 'job-moment-lead').trials, byId(verdicts, 'job-moment-lead').foreignTrials], [0, 1]);
+  assert.ok(stoppedNames(az).includes('caj-cotraining-moment-first1'), 'the running stranger is stopped by the cleanup');
+});
+
+test('limit: a foreign execution that starts first goes unseen when the trial\'s own has not started by the cleanup', async () => {
+  // Rework round 2 (F-M2): pins the residual docs/spikes/S-2.md precondition 4 and DECISIONS name. A live-only
+  // list, the stranger 10 s after visible, the trial's own 30 s after, and the cleanup lists at once after the
+  // match: neither check sees a second execution, so the trial reads measured with the stranger's latency.
+  // Closing it (a post-match observation window, an execution-name marker) is deferred; a change that does
+  // close it fails this test on purpose and updates the runbook with it.
+  const clock = fakeClock();
+  const az = fakeAz(clock, { foreignFirst: true, liveOnly: true });
+  const f = fakeDeps(clock, az);
+  assert.equal(await run(['jobs', '--job', 'moment', '--trials', '1', '--out-dir', OUT], f.deps), 0);
+  const { measurements, verdicts } = jobsResults(f);
+  const [trial] = measurements.trials;
+  assert.equal(trial.execution.name, 'caj-cotraining-moment-first1');
+  assert.equal(trial.foreignExecution, undefined);
+  assert.doesNotMatch(f.lines.join('\n'), /extra execution in the trial window/);
+  const lead = byId(verdicts, 'job-moment-lead');
+  assert.deepEqual([lead.trials, lead.foreignTrials, lead.observed], [1, 0, 10], "the stranger's 10 s is measured");
+});
+
+test('a foreign trial that errored stays a failed trial, and the run exits 1', async () => {
+  // Rework round 2 (F-m1): the trial's list call fails (an az error) and its cleanup's list holds a stranger. The
+  // trial is marked foreign, but an az error is a failure whatever else the window held.
+  const clock = fakeClock();
+  const az = fakeAz(clock, { throwListOnce: true });
+  const runner = cleanupListEditor(az, (list, visible, n) => [...list, stranger(`caj-cotraining-moment-manual${n}`, visible, 31, 'Running')]);
+  const f = fakeDeps(clock, az, { runner });
+  assert.equal(await run(['jobs', '--job', 'moment', '--trials', '2', '--out-dir', OUT], f.deps), 1);
+  const { measurements, verdicts } = jobsResults(f);
+  const [trial] = measurements.trials;
+  assert.match(trial.error, /synthetic failure/);
+  assert.equal(trial.foreignExecution, true);
   assert.match(f.lines.join('\n'), /CLEANUP extra execution in the trial window: caj-cotraining-moment-manual1 /);
-  const stopped = az.calls.filter((c) => c.slice(0, 3).join(' ') === 'containerapp job stop').map((c) => c[c.indexOf('--job-execution-name') + 1]);
-  assert.ok(stopped.includes('caj-cotraining-moment-manual1'), stopped.join(', '));
+  const lead = byId(verdicts, 'job-moment-lead');
+  assert.deepEqual([lead.result, lead.trials, lead.errored, lead.failedTrials, lead.foreignTrials], ['fail', 1, 1, 1, 0]);
+});
+
+test('a mixed run: one flagged trial among clean ones keeps the clean trials on the lead row', async () => {
+  const clock = fakeClock();
+  const az = fakeAz(clock, { liveOnly: true });
+  const runner = cleanupListEditor(az, (list, visible, n) => (n === 2 ? [...list, stranger('caj-cotraining-moment-manual2', visible, 31, 'Running')] : list));
+  const f = fakeDeps(clock, az, { runner });
+  assert.equal(await run(['jobs', '--job', 'moment', '--trials', '3', '--out-dir', OUT], f.deps), 0);
+  const { measurements, verdicts } = jobsResults(f);
+  assert.deepEqual(measurements.trials.map((t) => t.foreignExecution === true), [false, true, false]);
+  const lead = byId(verdicts, 'job-moment-lead');
+  assert.deepEqual([lead.result, lead.trials, lead.foreignTrials], ['pass', 2, 1]);
+  assert.match(lead.foreignNote, /1 trial\(s\) saw an execution in the trial window .*rerun them/);
+  const fires = byId(verdicts, 'job-moment-fires');
+  assert.deepEqual([fires.result, fires.trials, fires.foreignTrials], ['not-measured', 2, 1]);
+  assert.ok(stoppedNames(az).includes('caj-cotraining-moment-manual2'), 'the running stranger is stopped');
 });
 
 test('negative control: Ctrl-C in a jobs trial marks it interrupted, leaves it out of the rows, and a second press still writes the results', async () => {
@@ -1073,7 +1327,7 @@ test('negative control: a Ctrl-C that ends the in-flight az call marks the trial
 
 test('negative control: a Ctrl-C that lands several turns after the failed az call still reads interrupted', async () => {
   // Task (a), review RT32: the press reaches the listener 100 ms after the az call returned nonzero (a loaded
-  // loop), inside the real INTERRUPT_GRACE_MS (fakeDeps sets no interruptGrace). The trial reads interrupted and
+  // loop), inside the real INTERRUPT_GRACE_MS (the harness has no grace seam). The trial reads interrupted and
   // is left out of job-moment-lead, never errored or failed. Once on a list, once on a put.
   assert.ok(INTERRUPT_GRACE_MS > 100);
   for (const at of ['list', 'put']) {
@@ -1104,7 +1358,6 @@ test('negative control: a Ctrl-C that lands several turns after the failed az ca
         interrupt = fn;
       },
     });
-    assert.equal(f.deps.interruptGrace, undefined);
     assert.equal(await run(['jobs', '--job', 'moment', '--trials', '5', '--out-dir', OUT], f.deps), 0, at);
     const [resultsPath] = [...f.writes.keys()].filter((p) => /S-2-jobs-moment-\d{8}T\d{6}Z\.json$/.test(p));
     const { measurements, verdicts } = JSON.parse(f.writes.get(resultsPath));

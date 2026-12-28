@@ -530,6 +530,7 @@
       "unmatched": 0,
       "errored": 0,
       "interruptedTrials": 0,
+      "foreignTrials": 0,
       "earlyStartTrials": 0,
       "p50": 39,
       "p90": 55
@@ -545,7 +546,8 @@
       "trials": 50,
       "trialsRequired": 50,
       "failedTrials": 0,
-      "interruptedTrials": 0
+      "interruptedTrials": 0,
+      "foreignTrials": 0
     }
   ]
 }

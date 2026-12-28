@@ -246,6 +246,25 @@ export function earlyStarts(trial, executions) {
   });
 }
 
+/**
+ * Executions in the trial's window (started at or after its put, less MATCH_SLACK_SECONDS; any status) that the
+ * trial did not start: neither its match, nor one of its early starts, nor in `used` (an earlier trial's match or
+ * early start). Those three classes cover every execution of the job since the put that the measurement started,
+ * so the rest are another trigger's (review F-m1: precondition 4 broken), and the trial is not measured. A trial
+ * with no match yet (an error, Ctrl-C, or no execution in time) keeps the execution `matchTrial` would pick as its
+ * possible own, so its late start never turns a failed trial into an unmeasured one. Empty when the trial has no
+ * put time.
+ */
+export function foreignExecutions(trial, executions, used = new Set()) {
+  const from = Date.parse(trial.insertionTime ?? trial.timeNextVisible ?? '') - MATCH_SLACK_SECONDS * 1000;
+  if (Number.isNaN(from)) return [];
+  const own = new Set(used);
+  for (const x of trial.earlyStarts ?? []) own.add(x.name);
+  const match = trial.execution ?? (trial.timeNextVisible ? matchTrial(trial, executions, own) : null);
+  if (match) own.add(match.name);
+  return executions.filter((e) => !own.has(e.name) && Date.parse(e.startTime) >= from);
+}
+
 /** Matches every trial (in order) against one execution list; each execution matches one trial at most. */
 export function matchTrials(trials, executions) {
   const used = new Set();
@@ -384,25 +403,31 @@ function round(x) {
 
 /**
  * Job trials -> verdict rows. A trial is { n, timeNextVisible, execution: { name, startTime } | null,
- * interrupted? }. A trial with no matched execution is a failed trial, never a skipped one; a trial cut by
- * Ctrl-C before its match (`interrupted: true`, review RT22) was never measured: it is left out of every row and
- * counted in `interruptedTrials`, and a run of interrupted trials only reads not-measured.
+ * interrupted?, foreignExecution? }. A trial with no matched execution is a failed trial, never a skipped one; a
+ * trial cut by Ctrl-C before its match (`interrupted: true`, review RT22) was never measured: it is left out of
+ * every row and counted in `interruptedTrials`, and a run of interrupted trials only reads not-measured. A trial
+ * whose window held an execution it did not start (`foreignExecution: true`, review F-m1: another trigger of the
+ * job, so its match may be the stranger) is treated the same and counted in `foreignTrials` (a trial that is both
+ * counts once, as interrupted). A foreign trial that errored stays in the rows as a failed trial (rework round 2,
+ * F-m1): an az error is a failure whatever else the window held, and is never hidden as an unmeasured trial.
  */
 export function jobsVerdicts(trials, { job, overrides = {} } = {}) {
   const all = Array.isArray(trials) ? trials : [];
-  const list = all.filter((t) => t?.interrupted !== true);
-  const interruptedTrials = all.length - list.length;
+  const leftOutForeign = (t) => t?.foreignExecution === true && t?.interrupted !== true && !t?.error;
+  const list = all.filter((t) => t?.interrupted !== true && !leftOutForeign(t));
+  const interruptedTrials = all.filter((t) => t?.interrupted === true).length;
+  const foreignTrials = all.filter(leftOutForeign).length;
   const latencies = list.map((t) => (t.execution ? secondsBetween(t.timeNextVisible, t.execution.startTime) : null));
   const stats = summary(latencies.filter((x) => x !== null));
   if (job === 'media') {
     const th = thresholdFor('job-media-start', overrides);
-    return [trialsRow(th, list, latencies, stats, interruptedTrials)];
+    return [trialsRow(th, list, latencies, stats, interruptedTrials, foreignTrials)];
   }
   if (job !== 'moment') throw new Error(`unknown job ${job}`);
   const lead = thresholdFor('job-moment-lead', overrides);
   const fires = thresholdFor('job-moment-fires', overrides);
   const lateness = latencies.map((l) => (l === null ? null : Math.max(0, l - MOMENT_LEAD_SECONDS)));
-  const leadRow = trialsRow(lead, list, latencies, stats, interruptedTrials);
+  const leadRow = trialsRow(lead, list, latencies, stats, interruptedTrials, foreignTrials);
   const fireFails = lateness.filter((l) => l === null || verdictFor(fires, l) === 'fail').length;
   let firesResult;
   if (list.length === 0) firesResult = 'not-measured';
@@ -415,11 +440,12 @@ export function jobsVerdicts(trials, { job, overrides = {} } = {}) {
     trialsRequired: MOMENT_TRIALS_REQUIRED,
     failedTrials: fireFails,
     interruptedTrials,
+    foreignTrials,
   });
   return [leadRow, firesRow];
 }
 
-function trialsRow(th, list, latencies, stats, interruptedTrials) {
+function trialsRow(th, list, latencies, stats, interruptedTrials, foreignTrials) {
   const perTrial = latencies.map((l) => (l === null ? 'fail' : verdictFor(th, l)));
   const failedTrials = perTrial.filter((v) => v === 'fail').length;
   const unmatched = latencies.filter((l) => l === null).length;
@@ -427,7 +453,12 @@ function trialsRow(th, list, latencies, stats, interruptedTrials) {
   const errored = list.filter((t) => t.error).length;
   const earlyStartTrials = list.filter((t) => Array.isArray(t.earlyStarts) && t.earlyStarts.length > 0).length;
   const result = list.length === 0 ? 'not-measured' : failedTrials > 0 ? 'fail' : 'pass';
-  const extra = { trials: list.length, failedTrials, unmatched, errored, interruptedTrials, earlyStartTrials, p50: stats.p50, p90: stats.p90 };
+  const extra = { trials: list.length, failedTrials, unmatched, errored, interruptedTrials, foreignTrials, earlyStartTrials, p50: stats.p50, p90: stats.p90 };
+  if (foreignTrials > 0) {
+    extra.foreignNote =
+      `${foreignTrials} trial(s) saw an execution in the trial window that the trial did not start (another trigger of ` +
+      'the job, docs/spikes/S-2.md precondition 4): left out of this row; rerun them.';
+  }
   if (earlyStartTrials > 0) {
     extra.earlyStartNote =
       `${earlyStartTrials} trial(s) started an execution before the message was visible: the scaler may count a ` +

@@ -42,6 +42,7 @@ import {
   buildResults,
   earlyStarts,
   executionsFromJobsResults,
+  foreignExecutions,
   formatVerdict,
   jobsVerdicts,
   matchTrial,
@@ -303,11 +304,10 @@ function interruption(deps, log, what) {
  * Resolves once a Ctrl-C that arrived during a synchronous az call has reached its listener (review F-M1).
  * spawnSync blocks the event loop, so the signal waits in libuv until the loop next polls for I/O; a
  * setImmediate can run before that poll, a timer of INTERRUPT_GRACE_MS cannot, because the loop polls while
- * it waits for the timer. `deps.interruptGrace()` replaces it (the tests: one event-loop turn).
+ * it waits for the timer.
  */
 export const INTERRUPT_GRACE_MS = 250;
-function pendingInterrupt(deps) {
-  if (typeof deps.interruptGrace === 'function') return deps.interruptGrace();
+function pendingInterrupt() {
   return new Promise((r) => setTimeout(r, INTERRUPT_GRACE_MS));
 }
 
@@ -387,6 +387,8 @@ async function jobs(ctx) {
   let failure = null;
   for (let n = 1; n <= trials && !stop.interrupted && !failure; n += 1) {
     const trial = { n, insertionTime: null, timeNextVisible: null, execution: null, earlyStarts: [] };
+    // The foreign executions this trial has logged: each name once, whether the match or the cleanup sees it first.
+    const reported = new Set();
     const summary = executionSummary(listArgs, trial);
     raw.push(summary.entry);
     let put = null;
@@ -405,6 +407,9 @@ async function jobs(ctx) {
         if (e) {
           trial.execution = e;
           used.add(e.name);
+          // Review F-m1: a stranger that started first would be matched as the trial's own; the trial's real
+          // execution shows beside it only when it has already started (both within one poll).
+          markForeign(trial, list, used, reported, log, `trial ${n}:`);
           break;
         }
         await stop.sleep(POLL_MS);
@@ -416,7 +421,7 @@ async function jobs(ctx) {
       // Review F-M1: a terminal Ctrl-C also reaches the az child of a synchronous call (same process group and
       // console), so the call fails while the press's listener has not run yet. Let a pending press reach it
       // before the failure is classified: a failure the press caused is an interrupted trial, never a failed one.
-      await pendingInterrupt(deps);
+      await pendingInterrupt();
       if (stop.interrupted && !trial.execution) {
         trial.interrupted = true;
         log(`s2: trial ${n}: an az call ended with the Ctrl-C (${redact(e.message)}): the trial is interrupted, not failed`);
@@ -427,11 +432,14 @@ async function jobs(ctx) {
       }
       if (!put) log('s2: CLEANUP the message of this trial may exist without an id (runbook step 12 finds it)');
     } finally {
-      if (put) cleanupTrial({ az, log, queue, storage, app, put, trial, used, listExecutions: () => listExecutions(summary.cleanup) });
+      if (put) cleanupTrial({ az, log, queue, storage, app, put, trial, used, reported, listExecutions: () => listExecutions(summary.cleanup) });
+      // The trial's early starts are the run's own: a later trial's window (--cooldown 0) never reads them as foreign.
+      for (const x of trial.earlyStarts) used.add(x.name);
     }
     done.push(trial);
     const early = trial.earlyStarts.length ? ` (${trial.earlyStarts.length} early start(s) before visible)` : '';
-    log(`s2: trial ${n}/${trials} ${trial.execution ? `started ${trial.execution.startTime}` : trial.error ? 'errored' : trial.interrupted ? 'interrupted' : 'no execution'}${early}`);
+    const foreign = trial.foreignExecution ? ' (foreign execution in the window: left out of the rows; rerun)' : '';
+    log(`s2: trial ${n}/${trials} ${trial.execution ? `started ${trial.execution.startTime}` : trial.error ? 'errored' : trial.interrupted ? 'interrupted' : 'no execution'}${early}${foreign}`);
     if (n < trials && !stop.interrupted && !failure) await stop.sleep(cooldown * 1000);
   }
   if (stop.interrupted) log('s2: interrupted: the trials so far are written, every message deleted and every execution stopped');
@@ -488,13 +496,29 @@ function noteEarlyStarts(trial, list) {
 }
 
 /**
+ * Review F-m1: logs each execution in the trial's window that the trial did not start (lib.mjs foreignExecutions:
+ * another trigger of the job, against docs/spikes/S-2.md precondition 4) once per trial (`reported`, the trial's
+ * own set of logged names), and marks the trial `foreignExecution: true`, so it is left out of every jobs row and
+ * counted in `foreignTrials`.
+ */
+function markForeign(trial, list, used, reported, log, where) {
+  for (const e of foreignExecutions(trial, list, used)) {
+    trial.foreignExecution = true;
+    if (reported.has(e.name)) continue;
+    reported.add(e.name);
+    log(`s2: ${where} extra execution in the trial window: ${e.name} (another trigger of the job? docs/spikes/S-2.md precondition 4): trial ${trial.n} is not measured`);
+  }
+}
+
+/**
  * Deletes the trial's message and stops every running execution it may have started: any started at or
  * after the message was put (less the slack), so an early start (before visible) is stopped too; never throws.
- * A running execution in that window that is neither the trial's match, one of its early starts nor an earlier
- * trial's match (`used`) is logged as an extra execution (review F-m2: another trigger of the job, against
- * docs/spikes/S-2.md precondition 4) and still stopped.
+ * An execution in that window, of any status, that is neither the trial's match, one of its early starts nor an
+ * earlier trial's (`used`) is logged as an extra execution and marks the trial `foreignExecution: true` (review
+ * F-m1: another trigger of the job, against docs/spikes/S-2.md precondition 4; the trial is left out of the rows);
+ * a running one is still stopped.
  */
-function cleanupTrial({ az, log, queue, storage, app, put, trial, used = new Set(), listExecutions }) {
+function cleanupTrial({ az, log, queue, storage, app, put, trial, used = new Set(), reported = new Set(), listExecutions }) {
   try {
     az(['storage', 'message', 'delete', '--queue-name', queue, '--account-name', storage, '--auth-mode', 'login',
       '--id', put.id, '--pop-receipt', put.popReceipt, '-o', 'json']);
@@ -504,11 +528,10 @@ function cleanupTrial({ az, log, queue, storage, app, put, trial, used = new Set
   let running = [];
   try {
     const from = Date.parse(trial.insertionTime ?? trial.timeNextVisible ?? '') - MATCH_SLACK_SECONDS * 1000;
-    running = listExecutions().filter((e) => RUNNING.has(e.status) && (Number.isNaN(from) || Date.parse(e.startTime) >= from));
-    for (const e of running) {
-      const own = e.name === trial.execution?.name || trial.earlyStarts.some((x) => x.name === e.name) || used.has(e.name);
-      if (!own) log(`s2: CLEANUP extra execution in the trial window: ${e.name} (another trigger of the job? docs/spikes/S-2.md precondition 4); stopping it`);
-    }
+    const list = listExecutions();
+    noteEarlyStarts(trial, list);
+    markForeign(trial, list, used, reported, log, 'CLEANUP');
+    running = list.filter((e) => RUNNING.has(e.status) && (Number.isNaN(from) || Date.parse(e.startTime) >= from));
   } catch (e) {
     log(`s2: CLEANUP execution list failed: ${redact(e.message)} (runbook step 12 finds it)`);
     running = [...(trial.execution ? [trial.execution] : []), ...trial.earlyStarts];
