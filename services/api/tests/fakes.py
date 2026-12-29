@@ -12,12 +12,14 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from cotraining.app.ports import (
+    BlockRecord,
     DeviceRecord,
     ForfeitEntryRecord,
     ForfeitRecord,
     IdentityTaken,
     InvalidProviderToken,
     InviteRecord,
+    LegalHoldRecord,
     MagicLinkRecord,
     OutboxMessage,
     OutboxRecord,
@@ -31,6 +33,7 @@ from cotraining.app.ports import (
     PushMessage,
     PushOutcome,
     RefreshTokenRecord,
+    ReportRecord,
     RescheduleRecord,
     UserRecord,
     VerifiedIdentity,
@@ -220,10 +223,14 @@ class PactTables:
 
 
 class InMemoryPactStore:
-    """``PactStore`` over dicts, with the tables' uniqueness rules. Tests only."""
+    """``PactStore`` over dicts, with the tables' uniqueness rules. Tests only.
+
+    ``calls`` records each ``lock_pact`` as ``("lock_pact", pact_id)``; a test that needs the
+    order of locks across stores gives the planning store the same list (W10 decision 17)."""
 
     def __init__(self) -> None:
         self.tables = PactTables()
+        self.calls: list[tuple[str, uuid.UUID]] = []
 
     def snapshot(self) -> PactTables:
         return copy.deepcopy(self.tables)
@@ -244,6 +251,7 @@ class InMemoryPactStore:
         return self.tables.pacts.get(pact_id)
 
     async def lock_pact(self, pact_id: uuid.UUID) -> PactRecord | None:
+        self.calls.append(("lock_pact", pact_id))
         return self.tables.pacts.get(pact_id)
 
     async def update_pact(self, pact: PactRecord) -> None:
@@ -333,6 +341,9 @@ class InMemoryPlanningStore:
         self.tables = PlanningTables()
         self._pacts = pacts
         self._identity = identity
+        # ``lock_open_weeks`` and ``live_sessions_of`` calls, in the pact store's list, so a test
+        # reads one ordered log of the block's locks and reads (W10 decision 17).
+        self.calls = pacts.calls
 
     def snapshot(self) -> PlanningTables:
         return copy.deepcopy(self.tables)
@@ -386,6 +397,11 @@ class InMemoryPlanningStore:
 
     async def lock_week(self, week_id: uuid.UUID) -> PactWeekRecord | None:
         return self.tables.weeks.get(week_id)
+
+    async def lock_open_weeks(self, pact_id: uuid.UUID) -> Sequence[PactWeekRecord]:
+        self.calls.append(("lock_open_weeks", pact_id))
+        rows = [w for w in self.tables.weeks.values() if w.pact_id == pact_id]
+        return sorted((w for w in rows if w.status == "locked"), key=lambda w: w.id)
 
     async def week(self, pact_id: uuid.UUID, week_start: date) -> PactWeekRecord | None:
         return next(
@@ -596,6 +612,129 @@ class InMemoryPlanningStore:
         return any(
             s.pact_week_id in weeks and s.status == "live" for s in self.tables.sessions.values()
         )
+
+    async def live_sessions_of(self, pact_id: uuid.UUID) -> Sequence[PlannedSessionRecord]:
+        self.calls.append(("live_sessions_of", pact_id))
+        weeks = {w.id for w in self.tables.weeks.values() if w.pact_id == pact_id}
+        rows = [
+            s
+            for s in self.tables.sessions.values()
+            if s.pact_week_id in weeks and s.status == "live"
+        ]
+        return sorted(rows, key=lambda s: s.id)
+
+
+@dataclass
+class TrustTables:
+    """The in-memory trust rows (revision 0009, W10)."""
+
+    reports: dict[uuid.UUID, ReportRecord] = field(default_factory=dict)
+    blocks: dict[tuple[uuid.UUID, uuid.UUID], BlockRecord] = field(default_factory=dict)
+    holds: dict[uuid.UUID, LegalHoldRecord] = field(default_factory=dict)
+
+
+class InMemoryTrustStore:
+    """``TrustStore`` over dicts, with the tables' keys and partial unique rules. Tests only."""
+
+    def __init__(self) -> None:
+        self.tables = TrustTables()
+
+    def snapshot(self) -> TrustTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: TrustTables) -> None:
+        self.tables = saved
+
+    async def insert_report(self, report: ReportRecord) -> bool:
+        if report.id in self.tables.reports:
+            raise ConstraintViolation("reports.id")
+        if report.status == "open" and await self.find_open_report(
+            report.reporter_id, report.target_kind, report.target_id, report.reason
+        ):
+            return False  # ux_reports_open_target: ON CONFLICT DO NOTHING
+        self.tables.reports[report.id] = report
+        return True
+
+    async def find_open_report(
+        self, reporter_id: uuid.UUID, target_kind: str, target_id: uuid.UUID, reason: str
+    ) -> ReportRecord | None:
+        return next(
+            (
+                r
+                for r in self.tables.reports.values()
+                if (r.reporter_id, r.target_kind, r.target_id, r.reason, r.status)
+                == (reporter_id, target_kind, target_id, reason, "open")
+            ),
+            None,
+        )
+
+    async def report(self, report_id: uuid.UUID) -> ReportRecord | None:
+        return self.tables.reports.get(report_id)
+
+    async def lock_report(self, report_id: uuid.UUID) -> ReportRecord | None:
+        return self.tables.reports.get(report_id)
+
+    async def queue(self) -> Sequence[ReportRecord]:
+        rows = list(self.tables.reports.values())
+        opened = sorted((r for r in rows if r.status == "open"), key=lambda r: (r.due_at, r.id))
+        closed = sorted(
+            (r for r in rows if r.status != "open"),
+            key=lambda r: (-(r.closed_at or r.created_at).timestamp(), r.id),
+        )
+        return [*opened, *closed]
+
+    async def close_report(self, report: ReportRecord) -> None:
+        if report.id not in self.tables.reports:
+            raise ConstraintViolation("reports.id")
+        closed = report.closed_at is not None
+        if (report.status == "closed") != closed or (report.outcome is not None) != closed:
+            raise ConstraintViolation("ck_reports_closed")
+        self.tables.reports[report.id] = report
+
+    async def insert_block(self, block: BlockRecord) -> bool:
+        if block.blocker_id == block.blocked_id:
+            raise ConstraintViolation("ck_blocks_not_self")
+        key = (block.blocker_id, block.blocked_id)
+        if key in self.tables.blocks:
+            return False
+        self.tables.blocks[key] = block
+        return True
+
+    async def blocked_between(self, a: uuid.UUID, b: uuid.UUID) -> bool:
+        return (a, b) in self.tables.blocks or (b, a) in self.tables.blocks
+
+    async def find_block(self, blocker_id: uuid.UUID, blocked_id: uuid.UUID) -> BlockRecord | None:
+        return self.tables.blocks.get((blocker_id, blocked_id))
+
+    async def insert_hold(self, hold: LegalHoldRecord) -> bool:
+        if hold.id in self.tables.holds:
+            raise ConstraintViolation("legal_holds.id")
+        if hold.report_id not in self.tables.reports:
+            raise ConstraintViolation("legal_holds.report_id")
+        if await self.active_hold(hold.subject_kind, hold.subject_id) is not None:
+            return False
+        self.tables.holds[hold.id] = hold
+        return True
+
+    async def active_hold(self, subject_kind: str, subject_id: uuid.UUID) -> LegalHoldRecord | None:
+        return next(
+            (
+                h
+                for h in self.tables.holds.values()
+                if (h.subject_kind, h.subject_id) == (subject_kind, subject_id)
+                and h.released_at is None
+            ),
+            None,
+        )
+
+    async def active_holds(self) -> Sequence[LegalHoldRecord]:
+        rows = [h for h in self.tables.holds.values() if h.released_at is None]
+        return sorted(rows, key=lambda h: h.id)
+
+    async def release_hold(self, hold: LegalHoldRecord) -> None:
+        if hold.id not in self.tables.holds:
+            raise ConstraintViolation("legal_holds.id")
+        self.tables.holds[hold.id] = hold
 
 
 @dataclass
@@ -955,10 +1094,10 @@ class FakeLiveSessions:
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity``, ``pacts``, ``outbox``, ``planning`` and ``stats`` are in-memory stores (shared
-    when passed in) whose
-    writes are undone unless the unit of work commits. ``log``, when given, collects every
-    committed event, so a test can count events across the units of work of several commands;
+    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats`` and ``trust`` are in-memory
+    stores (shared when passed in) whose writes are undone unless the unit of work commits.
+    ``log``, when given, collects every committed event, so a test can count events across the
+    units of work of several commands;
     ``event_log``, when given, numbers every unit's ``seq`` from one source and keeps the
     committed rows with their ``seq`` and instant, as the replay reads ``domain_events``.
     """
@@ -972,6 +1111,7 @@ class FakeUnitOfWork:
         planning: InMemoryPlanningStore | None = None,
         stats: InMemoryStatsStore | None = None,
         event_log: InMemoryEventLog | None = None,
+        trust: InMemoryTrustStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -987,12 +1127,14 @@ class FakeUnitOfWork:
             planning if planning is not None else InMemoryPlanningStore(self._pacts, self._identity)
         )
         self._stats = stats if stats is not None else InMemoryStatsStore(self._planning)
+        self._trust = trust if trust is not None else InMemoryTrustStore()
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
         self._saved_outbox: OutboxTables | None = None
         self._saved_planning: PlanningTables | None = None
         self._saved_stats: StatsTables | None = None
+        self._saved_trust: TrustTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1014,6 +1156,10 @@ class FakeUnitOfWork:
     def stats(self) -> InMemoryStatsStore:
         return self._stats
 
+    @property
+    def trust(self) -> InMemoryTrustStore:
+        return self._trust
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
@@ -1021,6 +1167,7 @@ class FakeUnitOfWork:
         self._saved_outbox = self._outbox.snapshot()
         self._saved_planning = self._planning.snapshot()
         self._saved_stats = self._stats.snapshot()
+        self._saved_trust = self._trust.snapshot()
         return self
 
     async def __aexit__(
@@ -1046,6 +1193,7 @@ class FakeUnitOfWork:
         self._saved_outbox = None
         self._saved_planning = None
         self._saved_stats = None
+        self._saved_trust = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
         for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
@@ -1076,6 +1224,9 @@ class FakeUnitOfWork:
         if self._saved_stats is not None:
             self._stats.restore(self._saved_stats)
             self._saved_stats = None
+        if self._saved_trust is not None:
+            self._trust.restore(self._saved_trust)
+            self._saved_trust = None
 
 
 class SequentialIds:

@@ -123,7 +123,7 @@ async def test_upgrade_creates_the_pact_tables_owned_by_ct_owner(fresh_db: TestD
             f"SELECT tableowner FROM pg_tables WHERE tablename = '{table}'",  # noqa: S608 - constant names
         )
         assert owner == OWNER
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
 
 
 async def test_downgrade_to_0002_keeps_identity_and_events(fresh_db: TestDb) -> None:

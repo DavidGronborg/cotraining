@@ -3,6 +3,12 @@
 The lifetime is ``Settings.access_token_minutes``. The header carries a ``kid`` derived from the
 key, so a rotation can keep verifying tokens signed with the previous key until they expire.
 Every time check reads the injected clock, never the wall clock.
+
+The admin token (ARCHITECTURE 6, W10 wp9-report-block-admin) is the same JWT with the claim
+``adm: true`` and the lifetime ``Settings.admin_token_minutes``; it has no refresh token. The two
+never stand in for each other: ``verify`` refuses a token carrying ``adm`` and ``verify_admin``
+refuses one without it, so an admin token works only on ``/v1/admin`` and a member token never
+does (THREAT-MODEL T13).
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ ALGORITHM = "HS256"
 AUDIENCE = "cotraining-app"
 KID_HEX_CHARS = 16
 _REQUIRED_CLAIMS = ["exp", "iat", "iss", "aud", "sub", "jti"]
+ADMIN_CLAIM = "adm"
 
 
 class InvalidAccessToken(Exception):
@@ -43,28 +50,57 @@ class AccessTokenService:
             self._by_kid.setdefault(key_id(keys.previous), keys.previous)
         self._issuer = issuer
         self._lifetime = timedelta(minutes=settings.access_token_minutes)
+        self._admin_lifetime = timedelta(minutes=settings.admin_token_minutes)
         self._clock = clock
 
     @property
     def lifetime_seconds(self) -> int:
         return int(self._lifetime.total_seconds())
 
-    def issue(self, user_id: UUID) -> str:
+    @property
+    def admin_lifetime_seconds(self) -> int:
+        return int(self._admin_lifetime.total_seconds())
+
+    def _encode(self, user_id: UUID, lifetime: timedelta, extra: dict[str, object]) -> str:
         now = self._clock.now()
-        claims = {
+        claims: dict[str, object] = {
             "sub": str(user_id),
             "iat": int(now.timestamp()),
-            "exp": int((now + self._lifetime).timestamp()),
+            "exp": int((now + lifetime).timestamp()),
             "jti": secrets.token_hex(),
             "iss": self._issuer,
             "aud": AUDIENCE,
+            **extra,
         }
         return jwt.encode(
             claims, self._current, algorithm=ALGORITHM, headers={"kid": key_id(self._current)}
         )
 
+    def issue(self, user_id: UUID) -> str:
+        return self._encode(user_id, self._lifetime, {})
+
+    def issue_admin(self, user_id: UUID) -> str:
+        """An admin token: the admin claim, ``admin_token_minutes``, no refresh pair."""
+        return self._encode(user_id, self._admin_lifetime, {ADMIN_CLAIM: True})
+
     def verify(self, token: str) -> UUID:
-        """The user id of a valid token; ``InvalidAccessToken`` otherwise."""
+        """The user id of a valid member token; ``InvalidAccessToken`` otherwise, also for an
+        admin token."""
+        user_id, admin = self._verify(token)
+        if admin:
+            raise InvalidAccessToken("an admin token is not a member token")
+        return user_id
+
+    def verify_admin(self, token: str) -> UUID:
+        """The user id of a valid admin token; ``InvalidAccessToken`` otherwise, also for a
+        member token."""
+        user_id, admin = self._verify(token)
+        if not admin:
+            raise InvalidAccessToken("not an admin token")
+        return user_id
+
+    def _verify(self, token: str) -> tuple[UUID, bool]:
+        """The user id and whether the token carries the admin claim (exactly ``true``)."""
         try:
             header = jwt.get_unverified_header(token)
             kid = header.get("kid")
@@ -88,7 +124,9 @@ class AccessTokenService:
             exp = claims["exp"]
             if not isinstance(exp, int) or self._clock.now().timestamp() >= exp:
                 raise InvalidAccessToken("expired")
-            return UUID(str(claims["sub"]))
+            if ADMIN_CLAIM in claims and claims[ADMIN_CLAIM] is not True:
+                raise InvalidAccessToken("malformed admin claim")
+            return UUID(str(claims["sub"])), ADMIN_CLAIM in claims
         except InvalidAccessToken:
             raise
         except (jwt.PyJWTError, ValueError, TypeError, KeyError):

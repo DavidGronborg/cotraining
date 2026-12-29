@@ -81,6 +81,13 @@ export const ALLOWLIST = [
     reason:
       'Key Vault secret name, not its value: infra/main.dev.bicepparam devSigninPassphraseSecretName (docs/DEPLOY.md "The dev sign-in"); the param name is fixed by infra/main.bicep',
   },
+  {
+    kind: 'value',
+    match: 'jwt_tokens.py:41-117',
+    rules: ['generic-assignment'],
+    reason:
+      'A file and line-range citation (services/api/cotraining/adapters/auth/jwt_tokens.py) in the wp9-report-block-admin research log, not a credential; W10',
+  },
 ];
 
 const BINARY_PROBE = 8000;

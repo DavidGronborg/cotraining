@@ -113,3 +113,47 @@ def test_header_names_the_key_and_algorithm() -> None:
     assert header["alg"] == "HS256"
     assert header["kid"] == key_id(key)
     assert key.hex() not in issued
+
+
+# --- the admin claim (ARCHITECTURE 6, W10 wp9-report-block-admin) --------------------------------
+
+
+def test_an_admin_token_verifies_only_as_admin_for_its_lifetime() -> None:
+    clock = SettableClock(NOW)
+    service = _service(SigningKeys(_key(), None), clock)
+    admin = service.issue_admin(USER)
+    assert service.verify_admin(admin) == USER
+    assert service.admin_lifetime_seconds == DEFAULTS.admin_token_minutes * 60
+    with pytest.raises(InvalidAccessToken):
+        service.verify(admin)  # never a member token
+    clock.advance(timedelta(minutes=DEFAULTS.admin_token_minutes) - timedelta(seconds=1))
+    assert service.verify_admin(admin) == USER
+    clock.advance(timedelta(seconds=1))
+    with pytest.raises(InvalidAccessToken):
+        service.verify_admin(admin)
+
+
+def test_a_member_token_is_not_an_admin_token() -> None:
+    service = _service(SigningKeys(_key(), None), SettableClock(NOW))
+    with pytest.raises(InvalidAccessToken):
+        service.verify_admin(service.issue(USER))
+
+
+def test_a_tampered_or_forged_admin_claim_is_refused() -> None:
+    key = _key()
+    service = _service(SigningKeys(key, None), SettableClock(NOW))
+    member = service.issue(USER)
+    header, payload, signature = member.split(".")
+    body = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    body["adm"] = True
+    forged_payload = base64.urlsafe_b64encode(json.dumps(body).encode()).rstrip(b"=").decode()
+    with pytest.raises(InvalidAccessToken):
+        service.verify_admin(f"{header}.{forged_payload}.{signature}")
+    # Signed with our key but with a non-true claim: neither kind.
+    odd = jwt.encode(
+        {**_claims(NOW), "adm": "yes"}, key, algorithm="HS256", headers={"kid": key_id(key)}
+    )
+    with pytest.raises(InvalidAccessToken):
+        service.verify_admin(odd)
+    with pytest.raises(InvalidAccessToken):
+        service.verify(odd)

@@ -38,6 +38,7 @@ MEMBER_ROUTES = {
     ("POST", "/v1/pacts/{pact_id}/pause/respond"),
     ("POST", "/v1/pacts/{pact_id}/pause/resume"),
     ("POST", "/v1/pacts/{pact_id}/leave"),
+    ("POST", "/v1/pacts/{pact_id}/block"),  # W10, wp9-report-block-admin
     ("POST", "/v1/pacts/{pact_id}/renew"),
     # The planning routes (W6, wp3-planning-api).
     ("GET", "/v1/pacts/{pact_id}/weeks/current"),

@@ -132,6 +132,27 @@ async def test_ensure_week_twice_keeps_one_row(api: AsyncEngine) -> None:
         assert await uow.planning.get_week(first.id) == first
 
 
+async def test_lock_open_weeks_returns_only_locked_weeks_in_id_order(api: AsyncEngine) -> None:
+    # W10 decision 17: a block row-locks the pact's locked weeks before it reads live sessions.
+    # As ct_api, which holds UPDATE (locked_at, status) on pact_weeks, so FOR UPDATE is allowed.
+    pact_id, _ = await _pact(api)
+    other_pact, _ = await _pact(api)
+    planning = _week(pact_id)
+    locked = [_week(pact_id, MONDAY + timedelta(weeks=n)) for n in (1, 2)]
+    elsewhere = _week(other_pact, MONDAY + timedelta(weeks=1))
+    async with SqlUnitOfWork(api) as uow:
+        for week in (planning, *locked, elsewhere):
+            await uow.planning.ensure_week(week)
+        for week in (*locked, elsewhere):
+            await uow.planning.set_week_status(week.id, "locked", AT)
+        await uow.commit()
+    async with SqlUnitOfWork(api) as uow:
+        found = await uow.planning.lock_open_weeks(pact_id)
+        assert [w.id for w in found] == sorted(w.id for w in locked)
+        assert {w.status for w in found} == {"locked"}
+        assert await uow.planning.lock_open_weeks(uuid.uuid4()) == []
+
+
 async def test_a_pact_reads_its_current_members_with_what_a_push_needs(
     api: AsyncEngine, jobs: AsyncEngine
 ) -> None:

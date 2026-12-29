@@ -13,6 +13,10 @@ existence is never revealed. ``tests/http/test_pact_membership.py`` enumerates t
 404 with the same body whether the session is missing, the caller is not a member of its pact,
 or it is the partner's session of a week that has not locked yet (D-11).
 ``tests/http/test_session_membership.py`` enumerates those routes.
+
+``require_admin`` guards every ``/v1/admin`` route (W10): 404 with the same body unless the
+bearer token carries the admin claim (ARCHITECTURE 6). ``tests/http/test_admin_routes.py``
+enumerates those routes.
 """
 
 from __future__ import annotations
@@ -87,3 +91,25 @@ async def require_session_member(
 
 
 SessionMember = Annotated[UUID, Depends(require_session_member)]
+
+
+def require_admin(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)],
+) -> UUID:
+    """The admin's user id from a valid admin token; 404 with the shared body otherwise.
+
+    Every ``/v1/admin`` route depends on it (ARCHITECTURE 6, W10 wp9-report-block-admin): a
+    missing, member, expired or invalid token answers 404, never 401 or 403, so the admin surface
+    is not revealed. A missing header answers before the container is built, as ``current_user``
+    does. ``tests/http/test_admin_routes.py`` enumerates the routes."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    container = get_container(request)
+    try:
+        return container.access_tokens.verify_admin(credentials.credentials)
+    except InvalidAccessToken:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND) from None
+
+
+AdminUser = Annotated[UUID, Depends(require_admin)]

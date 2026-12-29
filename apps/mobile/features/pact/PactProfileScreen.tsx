@@ -7,6 +7,8 @@
 // pact keeps it with "Couldn't refresh. Retry." and the last-updated time; a missing value shows its words.
 // No pact actions (leave, pause, renew: a later slice), and no Modal. Since wp5-manual-checkin-mobile an active pact
 // also shows this week: each member's progress against the target and each session's state, with its own states.
+// Since W10 (wp9-report-block-admin, screen 23) the partner's row offers Report and Block only, inline: never for
+// me, never without a partner, and Block only while the pact can still end (pending, active, paused).
 import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +23,8 @@ import { useSession } from '../../lib/auth/session';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
 import { verdictOf } from '../checkin/verdict';
+import { BlockPanel } from '../report/BlockPanel';
+import { ReportPanel } from '../report/ReportPanel';
 import { VerdictLine } from '../checkin/VerdictLine';
 import { WeekProgress } from '../checkin/WeekProgress';
 import { useCurrentWeek } from '../plan/queries';
@@ -32,6 +36,9 @@ import { Skeleton } from './Skeleton';
 /** The statuses the API stores (the `ck_pacts_status` constraint); any other string reads "Status not known". */
 const STATUSES = ['pending', 'active', 'paused', 'completed', 'ended'] as const;
 type KnownStatus = (typeof STATUSES)[number];
+
+/** The statuses a block can end (the pact machine's Leave: pending, active, paused). */
+const BLOCKABLE: readonly string[] = ['pending', 'active', 'paused'];
 
 /** The catalogue key for a status. The pacts list drops an ended or unknown pact (no pact, AC-8.5), so the
  * fallback guards a contract that types `status` as a plain string: never a raw key on screen. */
@@ -241,6 +248,12 @@ export default function PactProfileScreen(): ReactElement {
             <Text style={ui.body}>{t('pactTerms.waitingJoin')}</Text>
           ) : (
             <MemberRow member={partner} name={partnerName} />
+          )}
+          {partner !== undefined && (
+            <View style={ui.block} testID="pact-profile-safety">
+              <ReportPanel targetKind="profile" targetId={partner.user_id} name={partnerName} />
+              {BLOCKABLE.includes(pact.status) && <BlockPanel pactId={pact.id} name={partnerName} />}
+            </View>
           )}
         </View>
         {pact.status === 'active' && me !== null && (

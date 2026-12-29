@@ -59,6 +59,7 @@ class PlanningWorld(PactWorld):
             pacts=self.pact_store,
             outbox=self.outbox,
             planning=self.planning_store,
+            trust=self.trust_store,
         )
 
     async def pair(self, *, timezone: str = TZ, length_weeks: int = 4) -> Pair:

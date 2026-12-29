@@ -1,5 +1,6 @@
 import { ApiError } from '../api/http';
 import { BASE, me, opaque, pair } from '../testing/fixtures';
+import { useAdminSession, validAdminToken } from './admin-session';
 import { createSessionStore, type SessionDeps } from './session';
 import type { StoredTokens } from './token-store';
 
@@ -48,6 +49,12 @@ const ageRequired = () => new ApiError('age-required', 'answered 422', 422);
 const unavailable = () => new ApiError('unavailable', 'answered 503', 503);
 
 const credential = () => ({ provider: 'apple' as const, idToken: opaque('id'), nonce: opaque('nonce') });
+
+// The admin store is a module singleton: clear it after every case, so a failing case cannot leak its token into the
+// next (review F-m18).
+afterEach(() => {
+  useAdminSession.getState().clear();
+});
 
 describe('bootstrap', () => {
   it('is signed out with no stored tokens', async () => {
@@ -359,6 +366,38 @@ describe('profile and sign-out', () => {
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ kind: 'unauthorized', message: 'no refresh token stored' });
+  });
+
+  it('sign-out forgets the admin token, so the next member on the device cannot use it (review F-M1)', async () => {
+    const { deps } = fakeDeps(live('1'));
+    const s = createSessionStore(deps);
+    await s.getState().bootstrap();
+    expect(s.getState().status).toBe('signed-in');
+    useAdminSession.getState().set(opaque('admin'), 900, NOW);
+    await s.getState().signOut();
+    expect(useAdminSession.getState()).toMatchObject({ token: null, expiresAt: null });
+    expect(validAdminToken(useAdminSession.getState(), NOW)).toBeNull();
+  });
+
+  it('a session that ends signed out on a refused refresh forgets the admin token too (review F-M1)', async () => {
+    const { deps } = fakeDeps(live('1'));
+    const s = createSessionStore(deps);
+    await s.getState().bootstrap();
+    useAdminSession.getState().set(opaque('admin'), 900, NOW);
+    deps.api.getMe.mockRejectedValue(unauthorized());
+    deps.api.refreshTokens.mockRejectedValue(unauthorized());
+    await s.getState().loadMe();
+    expect(s.getState().status).toBe('signed-out');
+    expect(useAdminSession.getState().token).toBeNull();
+  });
+
+  it('the admin token stays while the member stays signed in', async () => {
+    const { deps } = fakeDeps(live('1'));
+    const s = createSessionStore(deps);
+    await s.getState().bootstrap();
+    useAdminSession.getState().set(opaque('admin'), 900, NOW);
+    await s.getState().loadMe();
+    expect(useAdminSession.getState().token).toBe(opaque('admin'));
   });
 
   it('sign-out clears the device even when the logout call fails', async () => {

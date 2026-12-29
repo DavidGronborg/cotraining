@@ -111,6 +111,14 @@ export async function acceptInvite(baseUrl: string, bearer: string, code: string
   return asPact(await requestJson(baseUrl, 'POST', `${invitePath(code)}/accept`, undefined, { fetchImpl, bearer }));
 }
 
+/**
+ * Block my partner (W10, AC-9.1): the pact ends at once, a live session ends, and the partner is not told why.
+ * Answers 204; afterwards the pact is no longer mine (404), so the pacts list drops it.
+ */
+export async function blockPartner(baseUrl: string, bearer: string, pactId: string, fetchImpl?: Fetch): Promise<void> {
+  await requestJson(baseUrl, 'POST', `${pactPath(pactId)}/block`, undefined, { fetchImpl, bearer });
+}
+
 export type PactErrorKind = 'expired' | 'too-many' | 'conflict' | 'network' | 'unavailable' | 'other';
 
 /** How a screen reads a refusal. Mapped by status only: a 409's code never reaches the copy. */

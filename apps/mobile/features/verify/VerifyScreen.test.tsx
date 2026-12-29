@@ -351,3 +351,27 @@ describe('verify: states (UX-SPEC 5)', () => {
     expect(loadMe).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('verify: Report on my partner’s session (W10, screen 23)', () => {
+  checkEachTest();
+  it('offers Report on my partner’s checked-in session', async () => {
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify')).toBeTruthy());
+    expect(screen.getByTestId('report-open')).toBeTruthy();
+    expect(screen.queryByTestId('block-open')).toBeNull(); // Block lives on the pact profile (plan D6)
+  });
+
+  it('never on my own session', async () => {
+    mocked.getSession.mockResolvedValue(submitted(USER_A));
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify-own')).toBeTruthy());
+    expect(screen.queryByTestId('report-open')).toBeNull();
+  });
+
+  it('never before a check-in', async () => {
+    mocked.getSession.mockResolvedValue(submitted(USER_B, { status: 'due', started_at: null, ended_at: null }));
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify')).toBeTruthy());
+    expect(screen.queryByTestId('report-open')).toBeNull();
+  });
+});

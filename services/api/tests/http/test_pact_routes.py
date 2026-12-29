@@ -261,3 +261,37 @@ def test_renew_a_completed_pact_makes_a_new_pending_one(api: TestClient, pworld:
     _conflict(api.post(f"/v1/pacts/{pact_id}/renew", headers=a), "already_renewed")
     listed = _ok(api.get("/v1/pacts", headers=a))
     assert [p["id"] for p in listed] == [pact_id, renewed["id"]]
+
+
+def test_block_ends_the_pact_and_the_blocker_loses_access(
+    api: TestClient, pworld: PactWorld
+) -> None:
+    # W10, wp9-report-block-admin (AC-9.1).
+    a, b = _user(api, pworld, "a"), _user(api, pworld, "b")
+    pact_id = _active(api, a, b)
+    blocked = api.post(f"/v1/pacts/{pact_id}/block", headers=a)
+    assert blocked.status_code == 204 and blocked.content == b""
+    assert api.get(f"/v1/pacts/{pact_id}", headers=a).status_code == 404
+    assert _ok(api.get(f"/v1/pacts/{pact_id}", headers=b))["status"] == "ended"
+    assert pworld.event_types()[-1] == "user_blocked"
+    # A pending pact with no partner has nobody to block.
+    alone = str(_create(api, a)["id"])
+    _conflict(api.post(f"/v1/pacts/{alone}/block", headers=a), "no_partner")
+
+
+def test_a_block_ends_every_shared_pact_and_renew_answers_partner_left(
+    api: TestClient, pworld: PactWorld
+) -> None:
+    # W10 decisions 17 and 18 (rework round 2, review F-M3 and F-M4).
+    a, b = _user(api, pworld, "a"), _user(api, pworld, "b")
+    done = _active(api, a, b, length_weeks=1)
+    a, b = _later(pworld, timedelta(weeks=3), a, b)
+    assert asyncio.run(pworld.pacts.complete_due()) == 1
+    route, other = _active(api, a, b), _active(api, a, b)
+    blocked = api.post(f"/v1/pacts/{route}/block", headers=a)
+    assert blocked.status_code == 204, blocked.text
+    assert _ok(api.get(f"/v1/pacts/{other}", headers=b))["status"] == "ended"
+    assert api.get(f"/v1/pacts/{other}", headers=a).status_code == 404
+    assert _ok(api.get(f"/v1/pacts/{done}", headers=b))["status"] == "completed"
+    _conflict(api.post(f"/v1/pacts/{done}/renew", headers=b), "partner_left")
+    _conflict(api.post(f"/v1/pacts/{done}/renew", headers=a), "partner_left")

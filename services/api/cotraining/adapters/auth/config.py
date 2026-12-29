@@ -6,6 +6,7 @@ Vault (``secretRef``); locally a shell variable. Never a file, never a literal (
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 
@@ -22,12 +23,17 @@ DEV_SIGNIN_ENV = "COTRAINING_DEV_SIGNIN"
 DEV_SIGNIN_PASSPHRASE_ENV = "COTRAINING_DEV_SIGNIN_PASSPHRASE"  # noqa: S105 - a variable name
 DEV_SIGNIN_EMAILS_ENV = "COTRAINING_DEV_SIGNIN_EMAILS"
 DEV_SIGNIN_ALLOW_HOSTED_ENV = "COTRAINING_DEV_SIGNIN_ALLOW_HOSTED"
+ADMIN_SUBJECTS_ENV = "COTRAINING_ADMIN_SUBJECTS"
+ADMIN_PROVIDERS = ("apple", "google")
 
 DEFAULT_ISSUER = "cotraining-api"
 DEFAULT_APPLE_AUDIENCE = "dk.dsgit.cotraining"  # the iOS bundle id, DECISIONS O1
 DEFAULT_MAGIC_LINK_BASE_URL = "cotraining://auth/magic-link"
 LOCAL = "local"
 HOSTED = "hosted"
+
+
+_log = logging.getLogger(__name__)
 
 
 class AuthNotConfigured(RuntimeError):
@@ -104,3 +110,23 @@ def dev_signin() -> DevSignInConfig:
         allowed_emails=tuple(e.lower() for e in _list(DEV_SIGNIN_EMAILS_ENV)),
         allow_hosted=os.environ.get(DEV_SIGNIN_ALLOW_HOSTED_ENV),
     )
+
+
+def admin_subjects() -> frozenset[tuple[str, str]]:
+    """The admin allow-list (ARCHITECTURE 6, W10): ``provider:subject`` pairs, comma-separated,
+    from ``COTRAINING_ADMIN_SUBJECTS``. Unset or blank is empty, and admin sign-in answers 404.
+
+    Only Apple and Google subjects count; a malformed entry is skipped and logged by count only,
+    never by value. The value is David's and lives in Key Vault, never in a file."""
+    pairs: set[tuple[str, str]] = set()
+    skipped = 0
+    for entry in _list(ADMIN_SUBJECTS_ENV):
+        provider, sep, subject = entry.partition(":")
+        provider, subject = provider.strip().lower(), subject.strip()
+        if not sep or provider not in ADMIN_PROVIDERS or not subject:
+            skipped += 1
+            continue
+        pairs.add((provider, subject))
+    if skipped:
+        _log.warning("admin allow-list: %d malformed entries skipped", skipped)
+    return frozenset(pairs)

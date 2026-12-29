@@ -6,6 +6,13 @@ implies and returns its one event (AC-X2). The domain's event kinds are the even
 commands the domain does not model (create, invite, accept) get handler types (W4 decision 2).
 A refusal raises inside the handler, so nothing is written, no event either. Payloads carry ids,
 field names and numbers, never the forfeit text, a name or an invite code (W3 decision 6).
+
+``block`` (W10, wp9-report-block-admin; AC-9.1) is a fourth handler-typed command,
+``user_blocked``: a block is pair-level, so the domain's ``Leave`` ends every pending, active or
+paused pact the pair shares, and the same transaction writes the block row and ends each live
+session of those pacts (``EndForPact``, ``pact_ended``). It writes no outbox row, so the partner is
+not told (silence). A blocked pair cannot form or keep a pact by either path: ``accept_invite``
+answers them as a bad code and ``renew`` as a partner who left (W10 decisions 7, 17 and 18).
 """
 
 from __future__ import annotations
@@ -16,6 +23,7 @@ from datetime import datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from cotraining.app.checkin.commands import apply_state, session_state
 from cotraining.app.events import JsonValue, NewEvent, run_command
 from cotraining.app.identity.rate_limit import SlidingWindowLimiter
 from cotraining.app.identity.secrets_util import hash_token, new_opaque_token
@@ -32,6 +40,7 @@ from cotraining.app.pact.model import (
     ProposedTerms,
 )
 from cotraining.app.ports import (
+    BlockRecord,
     Clock,
     IdSource,
     InviteRecord,
@@ -58,6 +67,8 @@ from cotraining.domain.pact import (
     Sign,
     decide,
 )
+from cotraining.domain.planned_session import EndForPact
+from cotraining.domain.planned_session import decide as decide_session
 from cotraining.domain.planning_rules import plan_lock_at
 from cotraining.domain.reliability import reliability
 from cotraining.domain.state_machine import Refused
@@ -284,6 +295,9 @@ class PactService:
             invite, pact = self._open_invite(found, pact, len(_current(members)), now)
             if any(m.user_id == user_id for m in members):
                 raise InviteNotFound  # the caller's own pact (or one they already joined)
+            for member in _current(members):
+                if await uow.trust.blocked_between(user_id, member.user_id):
+                    raise InviteNotFound  # a blocked pair: the block is not disclosed (W10)
             if not await store.mark_invite_accepted(invite.id, user_id, now):
                 raise InviteNotFound  # lost a race with another accept of the same code
             try:
@@ -392,6 +406,95 @@ class PactService:
         member = str(user_id)
         await self._transition(user_id, pact_id, lambda at: Leave(member_id=member, at=at))
 
+    async def block(self, user_id: UUID, pact_id: UUID) -> None:
+        """Block the partner (AC-9.1): every running pact the pair shares ends silently, and each
+        of their live sessions ends.
+
+        A block is pair-level (W10 decisions 7 and 17): the route pact and every other pending,
+        active or paused pact in which both are current members end by the domain's ``Leave``,
+        which sets the blocker's ``left_at`` as ``leave`` does; a completed pact stays as history,
+        and ``renew`` refuses it (decision 18). One ``blocks`` row names the route pact. Locks
+        are taken pacts first, in id order (two crossed blocks cannot deadlock), then each ended
+        pact's locked weeks (``lock_open_weeks``) before its live sessions are read, so a Start
+        racing the block either committed its live session, which ends here ``missed`` with
+        ``pact_ended``, or re-reads the ended pact and is refused. One ``user_blocked`` event:
+        ``pact_id`` is the route pact, ``pact_ids`` every ended pact (route first). No outbox row:
+        the partner is never pushed or told why."""
+        running = {PactStatus.PENDING.value, PactStatus.ACTIVE.value, PactStatus.PAUSED.value}
+
+        async def handler(uow: UnitOfWork) -> tuple[None, NewEvent]:
+            store = uow.pacts
+            now = self._clock.now()
+            candidates = {p.id for p in await store.list_pacts_for(user_id) if p.status in running}
+            candidates.add(pact_id)
+            locked: dict[UUID, PactRecord] = {}
+            for candidate in sorted(candidates):
+                found = await store.lock_pact(candidate)
+                if found is not None:
+                    locked[candidate] = found
+            pact = locked.get(pact_id)
+            if pact is None or await store.find_membership(pact_id, user_id) is None:
+                raise PactNotFound  # re-checked under the lock: a concurrent leave
+            members = list(await store.members(pact_id))
+            partner = next((m for m in _current(members) if m.user_id != user_id), None)
+            if partner is None:
+                raise PactConflict(PactHandlerCode.NO_PARTNER.value)
+            # The planning view of each pact before the leave, while both are current members.
+            planning_pacts = {pact_id: await uow.planning.pact(pact_id)}
+            state, _ = self._decide(pact, members, Leave(member_id=str(user_id), at=now))
+            await store.update_pact(_with_state(pact, state))
+            member = next(m for m in members if m.user_id == user_id)
+            await store.update_member(replace(member, left_at=now))
+            ended_pacts = [pact_id]
+            for other_id in sorted(locked):
+                other = locked[other_id]
+                if other_id == pact_id or other.status not in running:
+                    continue
+                mine = await store.find_membership(other_id, user_id)
+                if mine is None or await store.find_membership(other_id, partner.user_id) is None:
+                    continue  # not shared with this partner (any more)
+                planning_pacts[other_id] = await uow.planning.pact(other_id)
+                other_members = list(await store.members(other_id))
+                leave = Leave(member_id=str(user_id), at=now)
+                other_state, _ = self._decide(other, other_members, leave)
+                await store.update_pact(_with_state(other, other_state))
+                await store.update_member(replace(mine, left_at=now))
+                ended_pacts.append(other_id)
+            await uow.trust.insert_block(
+                BlockRecord(
+                    blocker_id=user_id, blocked_id=partner.user_id, pact_id=pact_id, created_at=now
+                )
+            )
+            ended: list[JsonValue] = []
+            for ended_id in sorted(ended_pacts):
+                await uow.planning.lock_open_weeks(ended_id)
+                planning_pact = planning_pacts[ended_id]
+                for session in await uow.planning.live_sessions_of(ended_id):
+                    if planning_pact is None:
+                        break
+                    decision = decide_session(
+                        session_state(session, planning_pact),
+                        EndForPact(at=now),
+                        self._settings,
+                        reproof_limit=self._settings.reproof_limit,
+                    )
+                    if isinstance(decision, Refused):
+                        raise PactConflict(decision.reason.value)
+                    await uow.planning.update_session_progress(apply_state(session, decision.state))
+                    ended.append(str(session.id))
+            pact_ids: list[JsonValue] = [str(p) for p in ended_pacts]
+            event = _event(
+                "user_blocked",
+                pact_id,
+                user_id,
+                blocked_id=str(partner.user_id),
+                ended_session_ids=ended,
+                pact_ids=pact_ids,
+            )
+            return None, event
+
+        await run_command(self._uow_factory, self._clock, handler)
+
     async def renew(self, user_id: UUID, pact_id: UUID) -> PactView:
         """Renew a completed pact: a new ``pending`` pact, same members and terms (W4 decision 3).
 
@@ -406,6 +509,13 @@ class PactService:
             pact, members = await self._member_pact(store, user_id, pact_id)
             if pact.status == PactStatus.ENDED.value:
                 raise PactConflict(PactHandlerCode.PARTNER_LEFT.value)
+            current = _current(members)
+            for i, first in enumerate(current):
+                for second in current[i + 1 :]:
+                    if await uow.trust.blocked_between(first.user_id, second.user_id):
+                        # A blocked pair never renews: the same answer as a partner who left,
+                        # so the block is not disclosed (W10 decision 18).
+                        raise PactConflict(PactHandlerCode.PARTNER_LEFT.value)
             state, _ = self._decide(pact, members, Renew(member_id=str(user_id), at=now))
             await store.update_pact(_with_state(pact, state))
             await store.insert_pact(

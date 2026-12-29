@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import dataclasses
 import uuid
+from datetime import timedelta
 
 import pytest
 
 from cotraining.app.stats.model import ForfeitView, StatsConflict, StatsNotFound
 from cotraining.domain.xp import level_for
-from tests.app.planning_support import FIRST, Pair
+from tests.app.checkin_support import first_session, locked_week
+from tests.app.planning_support import FIRST, Pair, planned
 from tests.app.rescue_support import (
     finish,
     locked_week_days,
@@ -81,6 +83,54 @@ async def test_the_recap_of_the_week(world: StatsWorld, pair: Pair) -> None:
         (pair.b, pair.a),
     }
     assert "snap" not in str([f.name for f in dataclasses.fields(recap)])
+
+
+async def test_the_recap_does_not_count_a_session_a_block_ended_as_missed() -> None:
+    # Review F-m1: a block ends the partner's live session as missed with reason pact_ended; the
+    # remaining partner's recap of that week does not count it as their miss.
+    world = StatsWorld()
+    pair = await world.pair()
+    await locked_week(world, pair)
+    session = first_session(world, pair.b)
+    world.at(session.slot_start_at)
+    await world.checkin.start(pair.b, session.id)
+    world.at(session.slot_start_at + timedelta(minutes=5))
+    await world.pacts.block(pair.a, pair.pact_id)
+    assert (world.row(session.id).status, world.row(session.id).missed_reason) == (
+        "missed",
+        "pact_ended",
+    )
+    recap = await world.stats.week_recap(pair.b, pair.pact_id, FIRST)
+    members = {m.user_id: m for m in recap.members}
+    assert members[pair.b].missed == 0
+
+
+async def test_the_recap_does_not_count_a_session_ended_in_a_second_blocked_pact_as_missed() -> (
+    None
+):
+    # W10 decision 17 (rework round 2): a block is pair-level, so it also ends B's live session
+    # in a second pact the pair shares; that pact's recap does not count it as B's miss either.
+    world = StatsWorld()
+    pair = await world.pair()
+    second = Pair(pact_id=(await world.active(pair.a, pair.b)).id, a=pair.a, b=pair.b, tz=pair.tz)
+    await planned(world, pair)
+    await planned(world, second)
+    world.at(world.lock_instant(pair))
+    await world.tick.auto_plan_due()
+    await world.tick.lock_due()
+    week = world.week_record(second)
+    session = next(s for s in world.sessions_of(pair.b) if s.pact_week_id == week.id)
+    world.at(session.slot_start_at)
+    await world.checkin.start(pair.b, session.id)
+    world.at(session.slot_start_at + timedelta(minutes=5))
+    await world.pacts.block(pair.a, pair.pact_id)  # the route is the first pact, not this one
+    assert (world.row(session.id).status, world.row(session.id).missed_reason) == (
+        "missed",
+        "pact_ended",
+    )
+    recap = await world.stats.week_recap(pair.b, second.pact_id, FIRST)
+    members = {m.user_id: m for m in recap.members}
+    assert members[pair.b].missed == 0
 
 
 async def test_a_week_with_no_row_is_not_found(world: StatsWorld, pair: Pair) -> None:

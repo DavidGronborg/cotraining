@@ -30,6 +30,7 @@ from cotraining.app.identity.rate_limit import SlidingWindowLimiter
 from cotraining.app.identity.secrets_util import hash_token, new_opaque_token
 from cotraining.app.ports import (
     AccessTokenIssuer,
+    AdminTokenIssuer,
     Clock,
     DeviceRecord,
     DevSignInGate,
@@ -44,9 +45,11 @@ from cotraining.app.ports import (
     UnitOfWork,
     UserRecord,
 )
+from cotraining.app.trust.model import AdminNotFound, AdminToken
 from cotraining.settings import Settings
 
 DEV_PROVIDER_LABEL = "dev"
+ADMIN_SIGNED_IN = "admin_signed_in"
 DEV_FAILURES_KEY = "dev"
 
 
@@ -94,6 +97,8 @@ class IdentityService:
         email_sender: EmailSender,
         link_base_url: str,
         dev_gate: DevSignInGate,
+        admin_tokens: AdminTokenIssuer | None = None,
+        admin_subjects: frozenset[tuple[str, str]] = frozenset(),
     ) -> None:
         self._uow_factory = uow_factory
         self._clock = clock
@@ -104,6 +109,8 @@ class IdentityService:
         self._email = email_sender
         self._link_base_url = link_base_url
         self._dev_gate = dev_gate
+        self._admin_tokens = admin_tokens
+        self._admin_subjects = admin_subjects
         window = timedelta(minutes=settings.magic_link_request_window_minutes)
         self._per_address = SlidingWindowLimiter(
             clock, settings.magic_link_requests_per_address, window
@@ -236,6 +243,45 @@ class IdentityService:
             )
 
         return await self._sign_in_command(handler)
+
+    # --- admin sign-in (ARCHITECTURE 6, W10 wp9-report-block-admin) -------------------------
+
+    async def admin_sign_in(
+        self, provider: Provider, id_token: str, nonce: str | None
+    ) -> AdminToken:
+        """An admin token for an allow-listed Apple or Google subject of an existing user.
+
+        The provider token is verified as for a sign-in; the subject must be in the allow-list
+        (``COTRAINING_ADMIN_SUBJECTS``) and already a user. Any miss, an empty allow-list
+        included, is one ``AdminNotFound`` (404) and writes nothing. The token carries the admin
+        claim and lasts ``admin_token_minutes``; there is no refresh token."""
+        issuer = self._admin_tokens
+        if issuer is None or not self._admin_subjects:
+            raise AdminNotFound
+        if provider not in (Provider.APPLE, Provider.GOOGLE):
+            raise AdminNotFound
+        try:
+            # The key-set fetch blocks on the network: keep it off the event loop (W3 decision 17).
+            identity = await asyncio.to_thread(
+                self._verifier.verify, provider.value, id_token, nonce
+            )
+        except InvalidProviderToken:
+            raise AdminNotFound from None
+        if (provider.value, identity.subject) not in self._admin_subjects:
+            raise AdminNotFound
+
+        async def handler(uow: UnitOfWork) -> tuple[AdminToken, NewEvent]:
+            user = await uow.identity.find_user_by_identity(provider.value, identity.subject)
+            if user is None:
+                raise AdminNotFound
+            issued = AdminToken(
+                access=issuer.issue_admin(user.id),
+                expires_in_seconds=issuer.admin_lifetime_seconds,
+            )
+            return issued, _event(ADMIN_SIGNED_IN, user.id)
+
+        issued, _ = await run_command(self._uow_factory, self._clock, handler)
+        return issued
 
     # --- magic link ----------------------------------------------------------------------------
 

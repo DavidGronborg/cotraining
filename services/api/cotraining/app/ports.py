@@ -89,6 +89,11 @@ class UnitOfWork(Protocol):
         ``run_command`` feeds them after the handler (W7, wp6-projections-stats-api)."""
         ...
 
+    @property
+    def trust(self) -> TrustStore:
+        """Reports, blocks and legal holds in this unit (W10, wp9-report-block-admin)."""
+        ...
+
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
@@ -618,6 +623,12 @@ class PlanningStore(Protocol):
         """The week, row-locked until the transaction ends (``SELECT ... FOR UPDATE``)."""
         ...
 
+    async def lock_open_weeks(self, pact_id: UUID) -> Sequence[PactWeekRecord]:
+        """Row-lock every ``locked`` week of the pact, in id order, until the transaction ends:
+        a block takes them before it reads the pact's live sessions, so a Start that holds a
+        week lock has committed its session first (block versus Start, W10 decision 17)."""
+        ...
+
     async def week(self, pact_id: UUID, week_start: date) -> PactWeekRecord | None: ...
 
     async def get_week(self, week_id: UUID) -> PactWeekRecord | None: ...
@@ -699,6 +710,11 @@ class PlanningStore(Protocol):
         """Whether one of the pact's sessions is ``live`` (AC-2.4)."""
         ...
 
+    async def live_sessions_of(self, pact_id: UUID) -> Sequence[PlannedSessionRecord]:
+        """The pact's ``live`` sessions, row-locked until the transaction ends, by id: the ones a
+        block ends (AC-9.1, W10)."""
+        ...
+
 
 class LiveSessionProbe(Protocol):
     """Whether a pact has a live session now (AC-2.4): a manual check-in since W7."""
@@ -734,6 +750,16 @@ class AccessTokenIssuer(Protocol):
     def lifetime_seconds(self) -> int: ...
 
     def issue(self, user_id: UUID) -> str: ...
+
+
+class AdminTokenIssuer(Protocol):
+    """Issues the admin access token: the admin claim, ``admin_token_minutes``, no refresh
+    (ARCHITECTURE 6, W10)."""
+
+    @property
+    def admin_lifetime_seconds(self) -> int: ...
+
+    def issue_admin(self, user_id: UUID) -> str: ...
 
 
 class DevSignInGate(Protocol):
@@ -834,4 +860,110 @@ class StatsStore(Protocol):
 
     async def clear(self) -> None:
         """Empty the three projection tables: the replay's first step (owner login only)."""
+        ...
+
+
+# --- Trust: reports, blocks, legal holds (W10, wp9-report-block-admin) ---------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ReportRecord:
+    """A ``reports`` row. ``target_kind``, ``reason``, ``status`` and ``outcome`` are the codes of
+    ``cotraining.domain.trust``; there is no free text (THREAT-MODEL T13). ``pact_id`` is the
+    pact through which the reporter reached the target."""
+
+    id: UUID
+    reporter_id: UUID
+    target_kind: str
+    target_id: UUID
+    pact_id: UUID | None
+    reason: str
+    status: str
+    created_at: datetime
+    due_at: datetime
+    closed_at: datetime | None = None
+    closed_by: UUID | None = None
+    outcome: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BlockRecord:
+    """A ``blocks`` row: ``blocker_id`` blocked ``blocked_id``, ending ``pact_id``."""
+
+    blocker_id: UUID
+    blocked_id: UUID
+    pact_id: UUID
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class LegalHoldRecord:
+    """A ``legal_holds`` row: active while ``released_at`` is ``None``."""
+
+    id: UUID
+    report_id: UUID
+    subject_kind: str
+    subject_id: UUID
+    placed_by: UUID
+    placed_at: datetime
+    released_at: datetime | None = None
+    released_by: UUID | None = None
+
+
+class TrustStore(Protocol):
+    """Reports, blocks and legal holds, written in the command's own transaction (W10).
+
+    Runs as ``ct_api``: it inserts, updates a report's close columns and a hold's release
+    columns, and deletes nothing."""
+
+    async def insert_report(self, report: ReportRecord) -> bool:
+        """Insert; false, and nothing written, when the reporter already has an open report on
+        the same target with the same reason (``ux_reports_open_target``)."""
+        ...
+
+    async def find_open_report(
+        self, reporter_id: UUID, target_kind: str, target_id: UUID, reason: str
+    ) -> ReportRecord | None:
+        """The reporter's open report on the target with this reason (W10 decision 3)."""
+        ...
+
+    async def report(self, report_id: UUID) -> ReportRecord | None: ...
+
+    async def lock_report(self, report_id: UUID) -> ReportRecord | None:
+        """The report, row-locked until the transaction ends (``SELECT ... FOR UPDATE``)."""
+        ...
+
+    async def queue(self) -> Sequence[ReportRecord]:
+        """Every report: open ones first, oldest ``due_at`` first, then closed ones, newest
+        ``closed_at`` first; ties by id."""
+        ...
+
+    async def close_report(self, report: ReportRecord) -> None:
+        """Write ``status``, ``closed_at``, ``closed_by`` and ``outcome`` of the report."""
+        ...
+
+    async def insert_block(self, block: BlockRecord) -> bool:
+        """Insert; false, and nothing written, when the ordered pair is already blocked."""
+        ...
+
+    async def blocked_between(self, a: UUID, b: UUID) -> bool:
+        """Whether either of the two has blocked the other."""
+        ...
+
+    async def find_block(self, blocker_id: UUID, blocked_id: UUID) -> BlockRecord | None:
+        """The block ``blocker_id`` placed on ``blocked_id``, if any (one direction only)."""
+        ...
+
+    async def insert_hold(self, hold: LegalHoldRecord) -> bool:
+        """Insert; false, and nothing written, when the subject already has an active hold."""
+        ...
+
+    async def active_hold(self, subject_kind: str, subject_id: UUID) -> LegalHoldRecord | None: ...
+
+    async def active_holds(self) -> Sequence[LegalHoldRecord]:
+        """Every active hold, by id."""
+        ...
+
+    async def release_hold(self, hold: LegalHoldRecord) -> None:
+        """Write ``released_at`` and ``released_by`` of the hold."""
         ...

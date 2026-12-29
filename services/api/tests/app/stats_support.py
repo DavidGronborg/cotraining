@@ -52,6 +52,7 @@ class StatsWorld(CheckInWorld):
             planning=self.planning_store,
             stats=self.stats_store,
             event_log=self.event_log,
+            trust=self.trust_store,
         )
 
 

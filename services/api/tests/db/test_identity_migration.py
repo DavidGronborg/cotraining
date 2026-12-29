@@ -200,4 +200,4 @@ async def test_downgrade_to_0001_keeps_the_event_store(fresh_db: TestDb) -> None
     for table in IDENTITY_TABLES:
         assert await _exists(fresh_db, table), table
     # The head is the planning revision now (W6); the identity tables are unchanged by it.
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"

@@ -1,12 +1,15 @@
 """``/v1/auth/*``: the public sign-in routes (AC-1.1 to AC-1.5). No bearer token needed here.
 
-Apple and Google ID tokens, the magic link, refresh, logout, and the guarded dev sign-in (D8,
-404 unless every guard holds). A request for an unknown identity without the 16+ confirmation
-answers 422 ``age_confirmation_required`` and creates nothing.
+Apple and Google ID tokens, the magic link, refresh, logout, the guarded dev sign-in (D8,
+404 unless every guard holds), and the admin sign-in (W10, ARCHITECTURE 6: an allow-listed
+Apple or Google subject gets a 15-minute admin token with no refresh; any miss answers 404).
+A request for an unknown identity without the 16+ confirmation answers 422
+``age_confirmation_required`` and creates nothing.
 """
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -21,6 +24,7 @@ from cotraining.app.identity.model import (
     TokenPair,
 )
 from cotraining.app.ports import ProviderNotConfigured, ProviderUnavailable
+from cotraining.app.trust.model import AdminNotFound
 from cotraining.http.deps import ContainerDep
 from cotraining.http.fields import (
     DEFAULT_LOCALE,
@@ -86,6 +90,22 @@ class DevSignIn(_Strict):
     age_confirmed_16_plus: bool = False
     timezone: Timezone | None = None
     locale: LocaleCode | None = None
+
+
+class AdminSignIn(_Strict):
+    """An Apple or Google ID token of an allow-listed admin, and its raw nonce."""
+
+    provider: Literal["apple", "google"]
+    id_token: Credential
+    nonce: ShortText
+
+
+class AdminTokenResponse(BaseModel):
+    """The admin access token: no refresh token (ARCHITECTURE 6)."""
+
+    access_token: str
+    token_type: str = "bearer"  # noqa: S105 - the OAuth token type, not a secret
+    expires_in: int
 
 
 class TokenPairResponse(BaseModel):
@@ -279,3 +299,25 @@ async def sign_in_dev(
     except AgeConfirmationRequired:
         raise _age_required() from None
     return _pair(pair, response)
+
+
+@router.post(
+    "/admin/sign-in",
+    response_model=AdminTokenResponse,
+    operation_id="signInAdmin",
+    responses={status.HTTP_404_NOT_FOUND: {"description": "not found"}},
+)
+async def sign_in_admin(
+    body: AdminSignIn, container: ContainerDep, response: Response
+) -> AdminTokenResponse:
+    """ARCHITECTURE 6: an admin token for an allow-listed subject; 404 for every miss."""
+    provider = Provider(body.provider)
+    not_found = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
+    if not container.provider_configured(provider.value):
+        raise not_found
+    try:
+        token = await container.identity.admin_sign_in(provider, body.id_token, body.nonce)
+    except (AdminNotFound, ProviderNotConfigured, ProviderUnavailable):
+        raise not_found from None
+    response.headers.update(NO_STORE_HEADERS)
+    return AdminTokenResponse(access_token=token.access, expires_in=token.expires_in_seconds)

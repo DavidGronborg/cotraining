@@ -21,6 +21,7 @@ ALL_ENV = (
     config.DEV_SIGNIN_PASSPHRASE_ENV,
     config.DEV_SIGNIN_EMAILS_ENV,
     config.DEV_SIGNIN_ALLOW_HOSTED_ENV,
+    config.ADMIN_SUBJECTS_ENV,
 )
 
 
@@ -90,3 +91,35 @@ def test_lists_and_environment_are_read(monkeypatch: pytest.MonkeyPatch) -> None
 def test_anything_but_local_is_hosted(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     monkeypatch.setenv(config.ENVIRONMENT_ENV, value)
     assert config.environment() == config.HOSTED
+
+
+# --- the admin allow-list (W10, wp9-report-block-admin) -----------------------------------------
+
+
+def test_admin_subjects_unset_or_blank_is_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert config.admin_subjects() == frozenset()
+    monkeypatch.setenv(config.ADMIN_SUBJECTS_ENV, " , ")
+    assert config.admin_subjects() == frozenset()
+
+
+def test_admin_subjects_reads_provider_subject_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(
+        config.ADMIN_SUBJECTS_ENV, "apple:synthetic-admin-1, Google:synthetic-admin-2"
+    )
+    assert config.admin_subjects() == frozenset(
+        {("apple", "synthetic-admin-1"), ("google", "synthetic-admin-2")}
+    )
+
+
+def test_admin_subjects_skips_malformed_and_unknown_entries(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv(
+        config.ADMIN_SUBJECTS_ENV,
+        "synthetic-no-provider,email:synthetic-admin-3,apple:,apple:synthetic-admin-1",
+    )
+    assert config.admin_subjects() == frozenset({("apple", "synthetic-admin-1")})
+    # Logged by count only, never by value.
+    assert "3 malformed" in caplog.text
+    assert "synthetic-no-provider" not in caplog.text
+    assert "synthetic-admin-3" not in caplog.text

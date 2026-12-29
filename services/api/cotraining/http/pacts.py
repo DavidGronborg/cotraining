@@ -1,4 +1,5 @@
-"""``/v1/pacts``: create, read, invite, sign, pause, resume, leave and renew (W4, wp2-pact-api).
+"""``/v1/pacts``: create, read, invite, sign, pause, resume, leave and renew (W4, wp2-pact-api),
+and block (W10, wp9-report-block-admin; AC-9.1).
 
 Every route needs a bearer token (router dependency ``current_user``, AC-X8), and every
 ``/{pact_id}`` route also depends on ``require_member``, which answers 404 to a caller who is not
@@ -281,6 +282,26 @@ async def leave_pact(pact_id: UUID, user_id: CurrentUser, container: ContainerDe
     """Leave at once: no consent and no reason (THREAT-MODEL T3). The pact ends."""
     try:
         await container.pacts.leave(user_id, pact_id)
+    except PactNotFound:
+        raise _not_found() from None
+    except PactConflict as err:
+        raise _conflict(err) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{pact_id}/block",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    operation_id="blockPartner",
+    dependencies=[Depends(require_member)],
+    responses=_TRANSITION_RESPONSES,
+)
+async def block_partner(pact_id: UUID, user_id: CurrentUser, container: ContainerDep) -> Response:
+    """Block the partner: the pact ends silently and a live session ends (AC-9.1). The partner
+    is not told why and gets no push."""
+    try:
+        await container.pacts.block(user_id, pact_id)
     except PactNotFound:
         raise _not_found() from None
     except PactConflict as err:

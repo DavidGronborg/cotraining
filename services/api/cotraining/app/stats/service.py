@@ -63,7 +63,7 @@ from cotraining.app.stats.model import (
 from cotraining.domain.badges import BadgeAward, BadgeOwner
 from cotraining.domain.game_facts import GameFact, SessionVerifiedFact, WeekClosedFact, resolved
 from cotraining.domain.pact_week import WeekOutcome, WeekStatus
-from cotraining.domain.planned_session import SessionStatus
+from cotraining.domain.planned_session import SessionMissedReason, SessionStatus
 from cotraining.domain.planning import week_bounds
 from cotraining.domain.planning_rules import is_past, rescue_deadline, week_close_at
 from cotraining.domain.reliability import reliability
@@ -274,10 +274,14 @@ class StatsService:
                     for s in sessions
                     if s.user_id == m.id and s.status == SessionStatus.VERIFIED.value
                 ),
+                # A session a block ended (``pact_ended``, W10) was not the member's miss: the
+                # recap of the ended pact's week does not count it (review F-m1).
                 missed=sum(
                     1
                     for s in sessions
-                    if s.user_id == m.id and s.status == SessionStatus.MISSED.value
+                    if s.user_id == m.id
+                    and s.status == SessionStatus.MISSED.value
+                    and s.missed_reason != SessionMissedReason.PACT_ENDED.value
                 ),
                 rescued=sum(1 for s in sessions if s.user_id == m.id and s.status == _RESCUED),
                 reliability=reliability(member_facts[m.id], str(m.id), week_end, self._settings),

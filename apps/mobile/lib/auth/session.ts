@@ -20,6 +20,7 @@ import * as meApi from '../api/me';
 import type { Me, MePatch } from '../api/me';
 import { type Locale, LOCALES } from '../i18n';
 import { useLocaleStore } from '../i18n/locale-store';
+import { useAdminSession } from './admin-session';
 import { deviceTimeZone } from './device-zone';
 import * as tokenStore from './token-store';
 import type { StoredTokens } from './token-store';
@@ -121,7 +122,7 @@ export const defaultDeps: SessionDeps = {
 };
 
 export function createSessionStore(deps: SessionDeps = defaultDeps) {
-  return create<SessionState>((set, get) => {
+  const store = create<SessionState>((set, get) => {
     let inflight: Promise<string> | null = null;
     /** Bumped when a sign-out starts; a refresh started in an older generation stores nothing. */
     let generation = 0;
@@ -326,6 +327,15 @@ export function createSessionStore(deps: SessionDeps = defaultDeps) {
       authed,
     };
   });
+  // The admin token (W10, screen 25) never outlives the member session on this device: every step out of
+  // signed-in (a sign-out, a refresh refused, an expired session) forgets it, so the next member cannot use it
+  // (review F-M1).
+  store.subscribe((state) => {
+    if (state.status === 'signed-in') return;
+    const admin = useAdminSession.getState();
+    if (admin.token !== null || admin.expiresAt !== null) admin.clear();
+  });
+  return store;
 }
 
 export const useSession = createSessionStore();

@@ -14,6 +14,7 @@ from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.stats.service import StatsService
+from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.composition import Container
 from cotraining.http import create_app
 from tests.app.identity_support import World
@@ -65,6 +66,26 @@ def _stats(world: World) -> StatsService:
     return StatsService(uow_factory=world.uow, clock=world.clock, settings=world.settings)
 
 
+def _reports(world: World) -> ReportService:
+    """The world's report service; any other ``World`` gets one on its own fakes."""
+    found = getattr(world, "reports", None)
+    if isinstance(found, ReportService):
+        return found
+    return ReportService(
+        uow_factory=world.uow, clock=world.clock, ids=world.ids, settings=world.settings
+    )
+
+
+def _admin(world: World) -> AdminService:
+    """The world's admin service; any other ``World`` gets one on its own fakes."""
+    found = getattr(world, "admin", None)
+    if isinstance(found, AdminService):
+        return found
+    return AdminService(
+        uow_factory=world.uow, clock=world.clock, ids=world.ids, settings=world.settings
+    )
+
+
 def container_for(world: World, *, google: bool = True) -> Container:
     configured = {"apple", "google"} if google else {"apple"}
     return Container(
@@ -75,6 +96,8 @@ def container_for(world: World, *, google: bool = True) -> Container:
         planning=_planning(world),
         checkin=_checkin(world),
         stats=_stats(world),
+        reports=_reports(world),
+        admin=_admin(world),
     )
 
 

@@ -6,6 +6,7 @@ import copy
 import json
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -19,7 +20,9 @@ from cotraining.app.pact.model import (
 )
 from cotraining.app.ports import LiveSessionProbe
 from cotraining.settings import DEFAULTS
+from tests.app.checkin_support import CheckInWorld, first_session, locked_week
 from tests.app.pact_support import PactWorld
+from tests.app.planning_support import Pair, planned
 
 FORFEIT_WORD = "forfeit-synthetic"
 
@@ -416,3 +419,201 @@ async def test_no_payload_carries_forfeit_text_a_name_or_a_code(world: PactWorld
         text = json.dumps(dict(event.payload))
         for value in (FORFEIT_WORD, invite.code, "user-synthetic-a", "user-synthetic-b"):
             assert value not in text, (event.type, value)
+
+
+# --- characterisation (wp9-report-block-admin, Step 1.1) -----------------------------------------
+
+
+async def test_characterisation_leave_leaves_a_live_session_live() -> None:
+    """Characterisation at 313dd99: a plain leave ends the pact but not its live session; the tick
+    reads only sessions of active pacts, so nothing would end it later. The block closes that gap
+    (``PactService.block``); this pins that ``leave`` itself is unchanged."""
+    world = CheckInWorld()
+    pair = await world.pair()
+    await locked_week(world, pair)
+    session = first_session(world, pair.a)
+    world.at(session.slot_start_at)
+    await world.checkin.start(pair.a, session.id)
+    await world.pacts.leave(pair.a, pair.pact_id)
+    assert world.row(session.id).status == "live"
+    assert await world.planning_store.open_sessions(["live"]) == []
+
+
+# --- block (AC-9.1, W10 wp9-report-block-admin) ---------------------------------------------------
+
+
+async def test_block_ends_the_pact_silently_and_writes_one_event() -> None:
+    world = CheckInWorld()
+    pair = await world.pair()
+    outbox = len(world.outbox.rows)
+    events = len(world.events)
+    await world.pacts.block(pair.a, pair.pact_id)
+    assert len(world.events) == events + 1
+    event = world.events[-1]
+    assert event.type == "user_blocked"
+    assert dict(event.payload) == {
+        "pact_id": str(pair.pact_id),
+        "user_id": str(pair.a),
+        "blocked_id": str(pair.b),
+        "ended_session_ids": [],
+        "pact_ids": [str(pair.pact_id)],
+    }
+    assert world.pact_store.tables.pacts[pair.pact_id].status == "ended"
+    left = world.pact_store.tables.members[(pair.pact_id, pair.a)].left_at
+    assert left == world.clock.now()
+    (block,) = world.trust_store.tables.blocks.values()
+    assert (block.blocker_id, block.blocked_id, block.pact_id) == (pair.a, pair.b, pair.pact_id)
+    assert len(world.outbox.rows) == outbox  # the partner is never pushed or told
+    # The blocker loses the pact at once; the partner reads an ended pact (W4 decision 10).
+    with pytest.raises(PactNotFound):
+        await world.pacts.get(pair.a, pair.pact_id)
+    assert (await world.pacts.get(pair.b, pair.pact_id)).status == "ended"
+
+
+async def test_block_ends_a_live_session_as_pact_ended() -> None:
+    world = CheckInWorld()
+    pair = await world.pair()
+    await locked_week(world, pair)
+    session = first_session(world, pair.b)
+    world.at(session.slot_start_at)
+    await world.checkin.start(pair.b, session.id)
+    assert world.row(session.id).status == "live"
+    world.at(session.slot_start_at + timedelta(minutes=5))
+    await world.pacts.block(pair.a, pair.pact_id)
+    row = world.row(session.id)
+    assert (row.status, row.missed_reason, row.missed_at) == (
+        "missed",
+        "pact_ended",
+        world.clock.now(),
+    )
+    assert world.events[-1].type == "user_blocked"
+    assert world.events[-1].payload["ended_session_ids"] == [str(session.id)]
+    assert "session_missed" not in [e.type for e in world.events[-1:]]
+    assert not await world.planning_store.has_live_session(pair.pact_id)
+
+
+async def test_block_refuses_without_a_partner_or_a_membership(world: PactWorld) -> None:
+    a, b, c = await world.user("a"), await world.user("b"), await world.user("c")
+    alone = await world.pacts.create(a, 4, None)
+    await _refused(world, lambda: world.pacts.block(a, alone.id), PactConflict, "no_partner")
+    pact = await world.active(a, b)
+    await _refused(world, lambda: world.pacts.block(c, pact.id), PactNotFound)
+    await world.pacts.leave(b, pact.id)
+    await _refused(world, lambda: world.pacts.block(b, pact.id), PactNotFound)
+    assert world.trust_store.tables.blocks == {}
+
+
+async def test_a_blocked_pair_cannot_form_a_new_pact(world: PactWorld) -> None:
+    a, b, c = await world.user("a"), await world.user("b"), await world.user("c")
+    pact = await world.active(a, b)
+    await world.pacts.block(a, pact.id)
+    # B, blocked by A, cannot join A's new pact; nor A B's. Same answer as a bad code.
+    from_a = await world.pacts.create(a, 4, None)
+    code_a = (await world.pacts.issue_invite(a, from_a.id)).code
+    await _refused(world, lambda: world.pacts.accept_invite(b, code_a), InviteNotFound)
+    from_b = await world.pacts.create(b, 4, None)
+    code_b = (await world.pacts.issue_invite(b, from_b.id)).code
+    await _refused(world, lambda: world.pacts.accept_invite(a, code_b), InviteNotFound)
+    # Anyone else still joins.
+    joined = await world.pacts.accept_invite(c, code_a)
+    assert {m.user_id for m in joined.members} == {a, c}
+
+
+# --- a block is pair-level (W10 decisions 17 and 18, rework round 2) ----------------------------
+
+
+@pytest.mark.parametrize("blocker_is_a", [True, False])
+async def test_renew_refuses_a_pair_one_of_whom_blocked_the_other(
+    world: PactWorld, blocker_is_a: bool
+) -> None:
+    # Review F-M3: a completed pact is not ended by the block, so renew must consult the pair.
+    a, b = await world.user("a"), await world.user("b")
+    done = await world.active(a, b, length_weeks=1)
+    running = await world.active(a, b)
+    assert done.ends_at is not None
+    world.clock.at = done.ends_at
+    assert await world.pacts.complete_due() == 1
+    blocker, blocked = (a, b) if blocker_is_a else (b, a)
+    await world.pacts.block(blocker, running.id)
+    # Either member of the completed pact gets the answer of a partner who left: no new pact,
+    # no event, and the completed pact stays completed.
+    await _refused(world, lambda: world.pacts.renew(blocked, done.id), PactConflict, "partner_left")
+    await _refused(world, lambda: world.pacts.renew(blocker, done.id), PactConflict, "partner_left")
+    assert world.pact_store.tables.pacts[done.id].status == "completed"
+    assert not any(p.renewed_from == done.id for p in world.pact_store.tables.pacts.values())
+
+
+async def test_a_block_ends_every_running_pact_the_pair_shares() -> None:
+    # Review F-M4: active P1 (the route) and P2 with a live session each, paused P3, pending P4
+    # end; completed P0 stays as history; A's pact P5 with C is untouched.
+    world = CheckInWorld()
+    pair = await world.pair()
+    a, b = pair.a, pair.b
+    c = await world.user("c")
+    p2 = (await world.active(a, b)).id
+    p3 = (await world.active(a, b)).id
+    p4 = (await world.joined(a, b)).id
+    p0 = (await world.active(a, b)).id
+    p5 = (await world.active(a, c)).id
+    await world.pacts.request_pause(a, p3)
+    await world.pacts.consent_pause(b, p3)
+    world.pact_store.tables.pacts[p0] = replace(
+        world.pact_store.tables.pacts[p0], status="completed"
+    )  # setup only: completion is due weeks later; the block never sees how it completed
+    second = Pair(pact_id=p2, a=a, b=b, tz=pair.tz)
+    await planned(world, pair)
+    await planned(world, second)
+    world.at(world.lock_instant(pair))
+    await world.tick.auto_plan_due()
+    await world.tick.lock_due()
+    live = []
+    for pact_id in (pair.pact_id, p2):
+        week = world.week_record(Pair(pact_id=pact_id, a=a, b=b, tz=pair.tz))
+        session = next(s for s in world.sessions_of(b) if s.pact_week_id == week.id)
+        world.at(session.slot_start_at)
+        await world.checkin.start(b, session.id)
+        live.append(session.id)
+    events = len(world.events)
+    await world.pacts.block(a, pair.pact_id)
+    now = world.clock.now()
+    pacts = world.pact_store.tables.pacts
+    members = world.pact_store.tables.members
+    for ended in (pair.pact_id, p2, p3, p4):
+        assert pacts[ended].status == "ended", ended
+        assert members[(ended, a)].left_at == now
+        assert members[(ended, b)].left_at is None  # the blocked partner reads an ended pact
+    assert pacts[p0].status == "completed" and members[(p0, a)].left_at is None
+    assert pacts[p5].status == "active" and members[(p5, a)].left_at is None
+    for session_id in live:
+        row = world.row(session_id)
+        assert (row.status, row.missed_reason) == ("missed", "pact_ended")
+    assert len(world.events) == events + 1  # one command, one event
+    event = world.events[-1]
+    assert event.type == "user_blocked" and event.pact_id == pair.pact_id
+    assert event.payload["pact_ids"] == [str(pair.pact_id), *(str(p) for p in sorted([p2, p3, p4]))]
+    ended_ids = event.payload["ended_session_ids"]
+    assert isinstance(ended_ids, list)
+    assert sorted(str(s) for s in ended_ids) == sorted(str(s) for s in live)
+    (block,) = world.trust_store.tables.blocks.values()
+    assert block.pact_id == pair.pact_id
+
+
+async def test_a_block_locks_pacts_in_id_order_and_open_weeks_before_reading_live_sessions(
+    world: PactWorld,
+) -> None:
+    # W10 decision 17 (review F-m12): pacts first, ascending id, whichever pact is in the route;
+    # then for each ended pact its locked weeks before its live sessions are read.
+    a, b = await world.user("a"), await world.user("b")
+    ids = [(await world.active(a, b)).id for _ in range(3)]
+    route = max(ids)
+    world.pact_store.calls.clear()
+    await world.pacts.block(a, route)
+    calls = world.pact_store.calls
+    locked = [p for kind, p in calls if kind == "lock_pact"]
+    assert locked == sorted(ids)
+    first_week_lock = calls.index(("lock_open_weeks", min(ids)))
+    assert all(i < first_week_lock for i, (kind, _) in enumerate(calls) if kind == "lock_pact")
+    for pact_id in ids:
+        assert calls.index(("lock_open_weeks", pact_id)) < calls.index(
+            ("live_sessions_of", pact_id)
+        )

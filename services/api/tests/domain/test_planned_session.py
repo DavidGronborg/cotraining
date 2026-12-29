@@ -16,6 +16,7 @@ from cotraining.domain.planned_session import (
     BecomeDue,
     Dispute,
     End,
+    EndForPact,
     ExpireDispute,
     MarkMissed,
     PlannedSessionState,
@@ -423,6 +424,26 @@ def test_a_late_dispute_by_the_owner_keeps_its_own_reason() -> None:
     )
 
 
+# --- a block ends a live session (AC-9.1, W10 wp9-report-block-admin) -----------------------------
+
+
+def test_end_for_pact_ends_a_live_session_as_pact_ended() -> None:
+    at = STARTED_AT + ONE_SECOND
+    result = ok(live(), EndForPact(at=at))
+    assert result.state.status is SessionStatus.MISSED
+    assert result.state.missed_reason is SessionMissedReason.PACT_ENDED
+    assert result.state.missed_at == at
+    assert result.events == (
+        SessionMissed(session_id=live().session_id, reason=SessionMissedReason.PACT_ENDED, at=at),
+    )
+
+
+def test_end_for_pact_refuses_every_status_but_live() -> None:
+    no(submitted(), EndForPact(at=ENDED_AT), RefusalReason.ILLEGAL_TRANSITION)
+    no(planned(), EndForPact(at=DUE_AT), RefusalReason.ILLEGAL_TRANSITION)
+    no(missed(), EndForPact(at=DAY_ENDS_AT), RefusalReason.TERMINAL_STATE)
+
+
 # --- declared refusals ---------------------------------------------------------------------------
 
 
@@ -437,6 +458,7 @@ def _command(kind: SessionCommandKind) -> SessionCommand:
         SessionCommandKind.EXPIRE_DISPUTE: ExpireDispute(at=DAY_ENDS_AT),
         SessionCommandKind.MARK_MISSED: MarkMissed(at=DAY_ENDS_AT),
         SessionCommandKind.RESCUE: Rescue(rescue_available=True, at=DAY_ENDS_AT),
+        SessionCommandKind.END_FOR_PACT: EndForPact(at=DAY_ENDS_AT),
     }
     return commands[kind]
 
@@ -466,4 +488,4 @@ def test_declared_refusal_reasons() -> None:
         for kind in SessionCommandKind:
             if (status, kind) != (SessionStatus.MISSED, SessionCommandKind.RESCUE):
                 assert reasons[(status, kind)] is RefusalReason.TERMINAL_STATE
-    assert len(DENIED) == 72 - 10  # 72 pairs, 10 declared transitions
+    assert len(DENIED) == 80 - 11  # 80 pairs, 11 declared transitions

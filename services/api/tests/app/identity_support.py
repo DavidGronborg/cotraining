@@ -57,6 +57,8 @@ class World:
     dev_phrase: str = field(
         default_factory=lambda: secrets.token_urlsafe(DEFAULTS.dev_signin_passphrase_min_chars)
     )
+    # The admin allow-list (W10): synthetic subjects only, empty unless a test sets it.
+    admin_subjects: frozenset[tuple[str, str]] = frozenset()
 
     def __post_init__(self) -> None:
         self.access = AccessTokenService(
@@ -75,6 +77,8 @@ class World:
             email_sender=self.mail,
             link_base_url=self.link_base,
             dev_gate=self.dev_policy,
+            admin_tokens=self.access,
+            admin_subjects=self.admin_subjects,
         )
 
     def uow(self) -> FakeUnitOfWork:

@@ -33,7 +33,11 @@ PUBLIC: dict[tuple[str, str], str] = {
     ("POST", "/v1/auth/logout"): "the refresh token is the credential (AC-1.4)",
     ("POST", "/v1/auth/dev"): "D8 dev sign-in, 404 unless every guard holds",
     ("GET", "/v1/invites/{code}"): "invite preview: the code is the credential (AC-2.2, AC-X8)",
+    ("POST", "/v1/auth/admin/sign-in"): "admin sign-in: allow-listed provider ID token (ARCH 6)",
 }
+# The admin surface (ARCHITECTURE 6, W10): secured by the admin claim and hidden, so without a
+# valid admin token it answers 404, never 401 (``tests/http/test_admin_routes.py``).
+HIDDEN_PREFIX = "/v1/admin/"
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 
 
@@ -74,7 +78,8 @@ PROBES: dict[str, dict[str, str]] = {
 
 
 def unguarded(app: FastAPI) -> list[tuple[str, str, str, int]]:
-    """Non-public operations that answer anything but 401 without a token or with a garbage one.
+    """Non-public operations that answer anything but 401 without a token or with a garbage one
+    (404 for a hidden admin operation).
 
     Each finding names its probe, so a caller can tolerate one status for one probe only.
     """
@@ -85,7 +90,8 @@ def unguarded(app: FastAPI) -> list[tuple[str, str, str, int]]:
                 continue
             for probe, headers in PROBES.items():
                 response = client.request(method, _concrete(path), headers=headers, json={})
-                if response.status_code != 401:
+                expected = 404 if path.startswith(HIDDEN_PREFIX) else 401
+                if response.status_code != expected:
                     found.append((method, path, probe, response.status_code))
     return found
 

@@ -183,6 +183,7 @@ def _session_command(
         K.EXPIRE_DISPUTE: p.ExpireDispute(at=state.day_ends_at),
         K.MARK_MISSED: p.MarkMissed(at=state.day_ends_at),
         K.RESCUE: p.Rescue(rescue_available=True, at=state.missed_at or state.day_ends_at),
+        K.END_FOR_PACT: p.EndForPact(at=started),
     }
     return commands[kind]
 

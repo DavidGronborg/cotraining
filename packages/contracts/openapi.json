@@ -1,6 +1,158 @@
 {
   "components": {
     "schemas": {
+      "AdminReportResponse": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "on_hold": {
+            "title": "On Hold",
+            "type": "boolean"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "pact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pact Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target_kind",
+          "target_id",
+          "pact_id",
+          "reason",
+          "status",
+          "created_at",
+          "due_at",
+          "overdue",
+          "on_hold",
+          "closed_at",
+          "outcome"
+        ],
+        "title": "AdminReportResponse",
+        "type": "object"
+      },
+      "AdminSignIn": {
+        "additionalProperties": false,
+        "description": "An Apple or Google ID token of an allow-listed admin, and its raw nonce.",
+        "properties": {
+          "id_token": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Id Token",
+            "type": "string"
+          },
+          "nonce": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nonce",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "apple",
+              "google"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "id_token",
+          "nonce"
+        ],
+        "title": "AdminSignIn",
+        "type": "object"
+      },
+      "AdminTokenResponse": {
+        "description": "The admin access token: no refresh token (ARCHITECTURE 6).",
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token_type": {
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in"
+        ],
+        "title": "AdminTokenResponse",
+        "type": "object"
+      },
       "BadgeResponse": {
         "properties": {
           "awarded_at": {
@@ -1163,6 +1315,85 @@
         "title": "RefreshRequest",
         "type": "object"
       },
+      "ReportClose": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/ReportOutcome"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "ReportClose",
+        "type": "object"
+      },
+      "ReportCreate": {
+        "additionalProperties": false,
+        "description": "What is reported and why: codes and an id, never text.",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "$ref": "#/components/schemas/ReportTargetKind"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "reason"
+        ],
+        "title": "ReportCreate",
+        "type": "object"
+      },
+      "ReportOutcome": {
+        "description": "How an admin closed a report.",
+        "enum": [
+          "no_action",
+          "action_taken"
+        ],
+        "title": "ReportOutcome",
+        "type": "string"
+      },
+      "ReportReason": {
+        "description": "The closed reason codes; the copy awaits David's and counsel's read (UX-SPEC [C2]).",
+        "enum": [
+          "harassment",
+          "unsafe",
+          "other"
+        ],
+        "title": "ReportReason",
+        "type": "string"
+      },
+      "ReportReceiptResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ReportReceiptResponse",
+        "type": "object"
+      },
+      "ReportTargetKind": {
+        "description": "What a report is about. Later values (after the WP4 gate): ``snap``, ``chat_message``.",
+        "enum": [
+          "profile",
+          "session"
+        ],
+        "title": "ReportTargetKind",
+        "type": "string"
+      },
       "RescheduleAnswer": {
         "additionalProperties": false,
         "description": "The partner's answer to the open request on the session.",
@@ -1762,6 +1993,330 @@
         "summary": "Get Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/admin/reports": {
+      "get": {
+        "description": "Open reports first, oldest due first, then closed ones; ``overdue`` past the 24 hours.",
+        "operationId": "listAdminReports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminReportResponse"
+                  },
+                  "title": "Response Listadminreports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found, or no admin claim"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Reports",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{report_id}": {
+      "get": {
+        "description": "One report's metadata.",
+        "operationId": "getAdminReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found, or no admin claim"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Report",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{report_id}/close": {
+      "post": {
+        "description": "Close an open report with an outcome.",
+        "operationId": "closeAdminReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found, or no admin claim"
+          },
+          "409": {
+            "description": "the report's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Close Report",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{report_id}/legal-hold": {
+      "post": {
+        "description": "Freeze the report's target (a legal hold).",
+        "operationId": "placeLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found, or no admin claim"
+          },
+          "409": {
+            "description": "the report's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Place Hold",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{report_id}/legal-hold/release": {
+      "post": {
+        "description": "Release the legal hold on the report's target.",
+        "operationId": "releaseLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found, or no admin claim"
+          },
+          "409": {
+            "description": "the report's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Release Hold",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/auth/admin/sign-in": {
+      "post": {
+        "description": "ARCHITECTURE 6: an admin token for an allow-listed subject; 404 for every miss.",
+        "operationId": "signInAdmin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured, or the provider not configured or unreachable"
+          }
+        },
+        "summary": "Sign In Admin",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -2501,6 +3056,60 @@
           }
         ],
         "summary": "Get Pact",
+        "tags": [
+          "pacts"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/block": {
+      "post": {
+        "description": "Block the partner: the pact ends silently and a live session ends (AC-9.1). The partner\nis not told why and gets no push.",
+        "operationId": "blockPartner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "the pact's state refuses it; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Block Partner",
         "tags": [
           "pacts"
         ]
@@ -3402,6 +4011,62 @@
         "summary": "Get Week Recap",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/v1/reports": {
+      "post": {
+        "description": "Report the pact partner (``profile``) or a partner's checked-in session (``session``).",
+        "operationId": "fileReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReceiptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such target for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "File Report",
+        "tags": [
+          "reports"
         ]
       }
     },

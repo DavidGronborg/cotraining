@@ -16,6 +16,7 @@ class PactHandlerCode(enum.StrEnum):
     PARTNER_LEFT = "partner_left"  # an ended pact has one member left: it cannot renew
     PACT_FULL = "pact_full"  # a pact already has both members: no further invite
     LENGTH_OUT_OF_RANGE = "length_out_of_range"  # outside ``pact_length_weeks_range``
+    NO_PARTNER = "no_partner"  # a block needs a partner to block (W10)
 
 
 class PactNotFound(Exception):

@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from cotraining.adapters.auth.jwt_tokens import InvalidAccessToken
 from cotraining.app.identity.model import (
     AgeConfirmationRequired,
     InvalidCredentials,
@@ -19,6 +20,7 @@ from cotraining.app.identity.model import (
     RefreshOutcome,
 )
 from cotraining.app.ports import UserRecord, VerifiedIdentity
+from cotraining.app.trust.model import AdminNotFound
 from tests.app.identity_support import DEV_ADDRESS, World
 from tests.fakes import InMemoryIdentityStore
 
@@ -583,3 +585,60 @@ async def test_dev_sign_in_still_works_one_failure_below_the_limit() -> None:
         DEV_ADDRESS, world.dev_phrase, age_confirmed_16_plus=True, timezone=TZ, locale="da"
     )
     assert world.event_types() == ["user_signed_up"]
+
+
+# --- admin sign-in (ARCHITECTURE 6, W10 wp9-report-block-admin) --------------------------------
+
+ADMIN_SUBJECT = "synthetic-admin-1"
+
+
+async def test_an_allow_listed_user_gets_an_admin_token_and_one_event() -> None:
+    world = World(admin_subjects=frozenset({("apple", ADMIN_SUBJECT)}))
+    user, _ = await _sign_up(world, ADMIN_SUBJECT)
+    events = len(world.events)
+    credential = world.provider_credential("apple", ADMIN_SUBJECT)
+    token = await world.service.admin_sign_in(Provider.APPLE, credential, "n")
+    assert world.access.verify_admin(token.access) == user
+    assert token.expires_in_seconds == world.settings.admin_token_minutes * 60
+    assert len(world.events) == events + 1
+    assert world.events[-1].type == "admin_signed_in"
+    assert dict(world.events[-1].payload) == {"user_id": str(user)}
+    with pytest.raises(InvalidAccessToken):
+        world.access.verify(token.access)  # never a member token
+
+
+async def test_every_admin_sign_in_miss_is_one_not_found_and_writes_nothing() -> None:
+    listed = frozenset({("apple", ADMIN_SUBJECT)})
+    # A listed subject with no user; an unlisted user; a bad provider token; the other provider.
+    world = World(admin_subjects=listed)
+    await _sign_up(world, "sub-synthetic-member")
+    events = len(world.events)
+    users = len(world.store.tables.users)
+    cases = [
+        (Provider.APPLE, world.provider_credential("apple", ADMIN_SUBJECT)),
+        (Provider.APPLE, world.provider_credential("apple", "sub-synthetic-member")),
+        (Provider.APPLE, "synthetic-unknown-credential"),
+        (Provider.GOOGLE, world.provider_credential("google", ADMIN_SUBJECT)),
+        (Provider.EMAIL, "synthetic-unknown-credential"),
+    ]
+    for provider, credential in cases:
+        with pytest.raises(AdminNotFound):
+            await world.service.admin_sign_in(provider, credential, "n")
+    assert len(world.events) == events
+    assert len(world.store.tables.users) == users
+    # An empty allow-list refuses even a user who would otherwise match.
+    empty = World()
+    await _sign_up(empty, ADMIN_SUBJECT)
+    with pytest.raises(AdminNotFound):
+        await empty.service.admin_sign_in(
+            Provider.APPLE, empty.provider_credential("apple", ADMIN_SUBJECT), "n"
+        )
+
+
+async def test_a_dev_sign_in_token_is_never_an_admin_token() -> None:
+    world = World(dev_enabled=True, admin_subjects=frozenset({("apple", ADMIN_SUBJECT)}))
+    pair = await world.service.dev_sign_in(
+        DEV_ADDRESS, world.dev_phrase, age_confirmed_16_plus=True, timezone=TZ, locale="da"
+    )
+    with pytest.raises(InvalidAccessToken):
+        world.access.verify_admin(pair.access)

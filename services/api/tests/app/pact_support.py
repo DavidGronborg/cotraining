@@ -9,7 +9,12 @@ from cotraining.app.identity.model import Provider
 from cotraining.app.pact.commands import PactService
 from cotraining.app.pact.model import PactView
 from tests.app.identity_support import World
-from tests.fakes import FakeLiveSessions, FakeUnitOfWork, InMemoryPactStore
+from tests.fakes import (
+    FakeLiveSessions,
+    FakeUnitOfWork,
+    InMemoryPactStore,
+    InMemoryTrustStore,
+)
 
 TZ = "Europe/Copenhagen"
 
@@ -20,6 +25,7 @@ class PactWorld(World):
 
     pact_store: InMemoryPactStore = field(default_factory=InMemoryPactStore)
     live: FakeLiveSessions = field(default_factory=FakeLiveSessions)
+    trust_store: InMemoryTrustStore = field(default_factory=InMemoryTrustStore)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -32,7 +38,9 @@ class PactWorld(World):
         )
 
     def uow(self) -> FakeUnitOfWork:
-        return FakeUnitOfWork(identity=self.store, log=self.events, pacts=self.pact_store)
+        return FakeUnitOfWork(
+            identity=self.store, log=self.events, pacts=self.pact_store, trust=self.trust_store
+        )
 
     async def user(self, name: str, *, timezone: str = TZ) -> uuid.UUID:
         """Sign a synthetic user up with Apple and give them a display name."""

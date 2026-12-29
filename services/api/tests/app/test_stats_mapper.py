@@ -161,3 +161,18 @@ def test_a_closed_week_carries_its_rescued_count() -> None:
 
 def test_a_closed_week_without_its_rows_maps_to_nothing() -> None:
     assert map_event(_event("week_closed", week_start="2026-12-28", outcome="succeeded")) is None
+
+
+def test_the_trust_events_map_to_no_fact() -> None:
+    # W10 (wp9-report-block-admin): a block's pact_ended miss and the report and hold events give
+    # no reliability, XP or badge fact, so they count against nobody (plan Open Decision 1).
+    for kind in (
+        "user_blocked",
+        "report_filed",
+        "report_closed",
+        "legal_hold_placed",
+        "legal_hold_released",
+        "admin_signed_in",
+    ):
+        assert kind not in MAPPED
+        assert map_event(_event(kind), session=_session(status="missed")) is None

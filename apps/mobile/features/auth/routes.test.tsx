@@ -1,9 +1,11 @@
 // Negative control 1 (task): with the D8 flag off, the test sign-in screen cannot be reached, by link or by
 // URL. Renders the real root layout and the real route modules through expo-router's test router.
-import { userEvent } from '@testing-library/react-native';
+import { act, userEvent } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import RootLayout from '../../app/_layout';
+import AdminReportsRoute from '../../app/admin/reports';
 import HomeRoute from '../../app/index';
 import InviteCodeRoute from '../../app/invite/[code]';
 import InviteRoute from '../../app/invite/index';
@@ -57,6 +59,7 @@ const routes = {
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
   'welcome/dev': DevRoute,
+  'admin/reports': AdminReportsRoute,
 };
 
 const realBootstrap = useSession.getState().bootstrap;
@@ -115,6 +118,29 @@ describe('the session guards', () => {
     await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
     expect(screen.queryByText(da.settings.title)).toBeNull();
     expect(r.getPathname()).not.toBe('/settings');
+  });
+
+  it('signed out, /admin/reports shows the welcome screen and not the admin queue (W10)', async () => {
+    setFlag(false);
+    const r = await renderRouter(routes, { initialUrl: '/admin/reports' });
+    await waitFor(() => expect(screen.getByText(da.auth.welcome.title)).toBeTruthy());
+    expect(screen.queryByText(da.admin.title)).toBeNull();
+    expect(screen.queryByText(da.admin.signInLead)).toBeNull();
+    expect(r.getPathname()).not.toBe('/admin/reports');
+  });
+
+  it('signed in, /admin/reports opens on the admin sign-in only, linked from nowhere (W10)', async () => {
+    setFlag(false);
+    mockTokens.current = { access: opaque('access-1'), refresh: opaque('refresh-1'), expiresAt: Date.now() + 600_000 };
+    const r = await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText(da.today.none.title)).toBeTruthy();
+    // Linked from nowhere: Today offers no way there. A deep link once signed in opens the sign-in, no data.
+    expect(screen.queryByText(da.admin.title)).toBeNull();
+    await act(async () => {
+      router.push('/admin/reports');
+    });
+    await waitFor(() => expect(screen.getByText(da.admin.signInLead)).toBeTruthy());
+    expect(r.getPathname()).toBe('/admin/reports');
   });
 
   it('signed in, the account bar links to Settings, which opens (W6)', async () => {

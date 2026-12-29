@@ -223,3 +223,22 @@ export function weekRecap(overrides: Partial<Schemas['WeekRecapResponse']> = {})
     ...overrides,
   };
 }
+
+/** A synthetic report in the admin queue (W10, wp9-report-block-admin): metadata only, open, not overdue. */
+export function adminReport(overrides: Partial<Schemas['AdminReportResponse']> = {}): Schemas['AdminReportResponse'] {
+  return {
+    id: '00000000-0000-7000-8000-0000000000f1',
+    target_kind: 'profile',
+    target_id: USER_B,
+    pact_id: PACT_ID,
+    reason: 'harassment',
+    status: 'open',
+    created_at: '2026-12-28T09:30:00Z',
+    due_at: '2026-12-29T09:30:00Z',
+    overdue: false,
+    on_hold: false,
+    closed_at: null,
+    outcome: null,
+    ...overrides,
+  };
+}

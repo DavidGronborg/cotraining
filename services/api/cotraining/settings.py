@@ -163,6 +163,10 @@ class Settings:
     spike_s2_connections_max: int = 4  # W8 spike-s2 decision 2: open spike sockets per process
     spike_s2_connection_max_seconds: int = 10800  # W8 spike-s2 decision 2: 3 h cap per socket
 
+    # --- Trust (W10, wp9-report-block-admin): see docs/DECISIONS.md W10 decisions ---
+    report_review_hours: int = 24  # SPEC:220 AC-9.1: a report is reviewed within 24 hours
+    admin_token_minutes: int = 15  # ARCHITECTURE 6: the admin token's lifetime, no refresh
+
 
 DEFAULTS = Settings()
 

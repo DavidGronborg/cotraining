@@ -1,0 +1,677 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp9-report-block-admin-r2",
+  "run": "wf-wave-wp9-report-block-admin-r2",
+  "label": "review:wp9-report-block-admin-r2",
+  "sealedAt": "2026-12-28T22:21:59.546Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-28/wp9-report-block-admin-r2-review.md",
+    "sha256": "5c423b1b6bcab840afe40f4e96e1eb54841719b9920ab4ad646e6a5cc3a6f287"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "09966081dc4bbc1d09c171593acfd3a3f0854799"
+  },
+  "head": "09966081dc4bbc1d09c171593acfd3a3f0854799",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "927ff1ec28eca3d81093b65d70b43674a5a78b040cdcea38b7903aa52c62edf3",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "99ea6f30a7a97b304f27f1df37eff5846a6b241bdc093e18229b243d3515ec09",
+      "delta": "ad55d6394ce2ecf1aa03e2c8f287797ba34c5914d77ee0fe794280dd9d963b8d"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/admin/reports.tsx",
+      "sha256": "1e408490b54d7e121983e513eedbe2081132f2cef64a9b43d1fa56afe4be16fa",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/admin/AdminReportsScreen.test.tsx",
+      "sha256": "6fb2cd3b2829323cacce2b6c6c8bc75dc8f35b0c43ee84a7fb683d5ace5ed636",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/admin/AdminReportsScreen.tsx",
+      "sha256": "9d0997e7a080cf7546aabf67efe3292ce4a59ed31b642b89585a6dbce040e177",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/admin/queries.ts",
+      "sha256": "b7b2806d430b7b419a03c773fce62ddb9c6b78931af4d50d47a24fd9e6198384",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/routes.test.tsx",
+      "sha256": "87fe5e4be5e17a00b707fee9d5fc755b1f2d6a1aa08a0ca1dea3350bfb3621fa",
+      "delta": "732122e36130a07651d8ea8aeccf8c2e721a4cc45a06845e87136b8c05377a5c"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactProfileScreen.test.tsx",
+      "sha256": "df8f3e5f23dec0f95a354137491a58fe78683016ab439c41d4b830aa4cbb30aa",
+      "delta": "e3288dffe979d02de13b7b04e18c26e661caea0c701e2af39cc187fcacc71e3c"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/PactProfileScreen.tsx",
+      "sha256": "cef52a8bba3cc010af3c828ed6b2f6d62122d8871f6511410a5a148f9a6a7670",
+      "delta": "ffffeb15821a128264fb689258962bb2e89fefb2eb9c21950e6b193ba60cb0d9"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/report/BlockPanel.test.tsx",
+      "sha256": "bdae66e12d41695b68d4a09d74908d53a47afdd2d4e70ca46d8256229566a1e6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/report/BlockPanel.tsx",
+      "sha256": "9e76eb9b770139c70b8d5714a672a1f951636a36cd3aa03a14a4db56fd89d6a1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/report/ReportPanel.test.tsx",
+      "sha256": "92669c785422d87808125a4992104540b07aee11d8cda952a5823e384b608edc",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/report/ReportPanel.tsx",
+      "sha256": "d76ae673d6ccb8266101b571c16b07dc168d38c044ab87ccb5e128741b767cbe",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/report/queries.ts",
+      "sha256": "c21b488966e8f550e803faf2c6a1261ee50d3105fcc9981813505496b1f3f7df",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/verify/VerifyScreen.test.tsx",
+      "sha256": "0c12f0d617aa020223d2a27b799c03b8c5cec46c436878ac675fccdc4c5af7c8",
+      "delta": "982625aecb2703ee0165dd826be8bc39c911bd73767f120079b5dbcd14a69e6b"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/verify/VerifyScreen.tsx",
+      "sha256": "d613fcdfe9ef94f732d71852f504cbed06f56a466a06e143dd5af184384dc717",
+      "delta": "df86a5c6e384ec88487ee329f458fea880bfa3a2cab5b3ebcf4b49c21966d423"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/admin.test.ts",
+      "sha256": "88b7205abe58912d5cd37464f06efc2096ca3f57b9d6bd6b67da32304d3e6714",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/admin.ts",
+      "sha256": "abba4cb5ca127cf2ab8ba4efa72dc88e07b852dfb88b9dba6e3b4146b9c72d46",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/pact.test.ts",
+      "sha256": "76fd93c12513d442ec37af14edc25ef2e6b19ab3f267ae8245cc2fce8ca9e4c5",
+      "delta": "3b2ca5db5b612e7ee941868888aa97e0029c13198e86bf702e0ad2ac4aae4748"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/pact.ts",
+      "sha256": "dd6036a7de9a3d0556760795bdfa51de0068564ac35686cadf2f85810df107b8",
+      "delta": "546724950c57bf81c87bd5c6ca4e6a32a8c4569e0e717caaf80c50508fd01e65"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/report.test.ts",
+      "sha256": "594a064d0ff1e6c7b8f09f628f67aaa574c8abb39e45b1783bc4e6563e33c1bb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/report.ts",
+      "sha256": "155fdc586803f94012bb748fe03e746008e59d30e4ca1208a9e70e02e6141f45",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/admin-session.test.ts",
+      "sha256": "5525ff76f454188bd9634849e1a2990e35388b6896059027b3e97094273e3946",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/admin-session.ts",
+      "sha256": "7a4407949a5b3946e397279b18c2781789b8469502e909b0b99c6cc1d2c37872",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/session.test.ts",
+      "sha256": "7aaebe9f732ee5fb829d979a61974bf98f57420c57d72c45dfa1e45075cb4de5",
+      "delta": "932bfdcc6b927deb1cb990729aa2684cdf81651bc512599f445d51b1cebfa17d"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/session.ts",
+      "sha256": "03774658fee42c63fb8ce967d0d9fc6dcdc257d393d4fb961964e4e1b8352c4d",
+      "delta": "8d0e207784f0cf7a275d7df9c63f8a06f703a3da9cb42a03cbac2578c8a52ca6"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "8a00bb103dae2f4b6c6c16202856d81e7bf8d60ba6a582b60a7447b89118a986",
+      "delta": "65631a7a81210289afccc2712b02bc85bec2e433d61ce29408ffa3065e5c50ea"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "d3f775bb6fde61457a4da9f7d3b13b86a354f6dae765b7edc942f6c3dc52f868",
+      "delta": "480855830df45fb1861686f357b9b8d26b59cf4b7c620309925c0794269d39ac"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/testing/fixtures.ts",
+      "sha256": "ced919fe496ce8058c10432eaeb2637d8a22c6245d668ec129cad06beb153363",
+      "delta": "27600d273da19c325003940be108874699d0d3fea254165c4d030e0b25042716"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "937f703b3913e328f66c7749ade594cd1464c8d462d698a9efcd022c7ad8bc35",
+      "delta": "9e3f7ea0f6142c32a3cdda0c83de73e2deb00ec1a4b29c63ff15f626f2885f1b"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "5e9983f99756166c8ab16ad87c23d8d976d7a0ebd56bd4e6bc30be0ae17f8618",
+      "delta": "15ecc38b42ed89acc766c8da3f60f3223252f5bb773f6929a3c6a1d8404c515e"
+    },
+    {
+      "status": "M",
+      "path": "scripts/secret-scan.mjs",
+      "sha256": "1dd03d532449aa6818da30d84ee638d00b928ee855c6cabc351574a84f89edbb",
+      "delta": "7f9b1199aff9b99a62d7b73695fe11c2a270b590a4060e4e867c339ab7350005"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0009_reports_blocks.py",
+      "sha256": "6bf3f34e7908d470c296849f68458a0ca2dd2b067ba7687184da6c23f30773bc",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/auth/config.py",
+      "sha256": "725c1c2469878e2dbdbeb0a4ab9b32db0e963f72d7e589807efdae00696c7c50",
+      "delta": "cf3a50910e76ffdfc7c52211e1edf91374fdcc9c5ad7bc112ab03585caf3e0d2"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/auth/jwt_tokens.py",
+      "sha256": "727d31f3c2814757dc019880862a2256041b2b949e541c2dafa0513c2612b25b",
+      "delta": "4f7781b8e03c3b627ca42ef73b04d47c987a28286cd3174acb2a00d5bd37532e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "8f11e0caa72204bb14474d0daad61d1d89a0ad80948a6716306805c1f624944d",
+      "delta": "dc3e7c0ca8d488a1516e703d85908712531c00286a6f59d74ddf29e39d4f000e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/planning.py",
+      "sha256": "7dd2c1b5a12480d128f16a80d238e0b1ee564fa582b040f14e5dbcb8a38a2b21",
+      "delta": "3022ee17bcc92e38ed95155535c6ccbcc3a3e83dd6d9ddaab5062825eeab3d69"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/trust.py",
+      "sha256": "dead0857ea551080f9e7c82151425f5c91225501b2d04e2ce5e6ee4e7ca016ed",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "8be0e47548bbac93a4e6e3f149c8797ecd5a913e84896f21d3da65d465ac3a4d",
+      "delta": "2780724990534c8ab7de22f855b303d0c510aaa34e5de43f1ae7dd144a14d725"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "ff193ac5fab2e6ecc4838d7d929c1faf67dd5a304f1a32048db7d1d483f7ecb5",
+      "delta": "ea6206d79ebe7433de67b1914799647b099227cf3213742d611f2bdbc85a4bf8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/identity/commands.py",
+      "sha256": "bd3722cc02eb45166f5194f274b6329d9bd58850b36b18c4c21b447cae57d615",
+      "delta": "bc8649e74d06a4df3734237a842f7243f01d23a0b7e2727141d9d9f4650fd026"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/commands.py",
+      "sha256": "35d77a4e57f707881c0dd22d4986955c25b2e37fb3c51e4b4689e41129b5ec77",
+      "delta": "b6eaae376a6d760ffd10d468e77b603a082dadc25b12348b785b7acf63f85f12"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/model.py",
+      "sha256": "38935422422051a5646714bfeeee9808f79f633313e55f607042ad5bb1e05ccf",
+      "delta": "ad1cd03251f6b8cae5a5008709462c57b534b075a777297151306b1a3da9037d"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "dc973c58c4a388a335762ff75550e8b4ac8441479af20674f17a20dd37222409",
+      "delta": "f3214bb92d7caa48dad35121d9cb6a2438a54267814e2a2ff625341ef4c5a303"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/stats/service.py",
+      "sha256": "0081f7ac3a5fbffc009398b9bc499b61dc920eeae8be604f82e29640c0d5b36d",
+      "delta": "84191d815e2037c3a58e0d25172bd8f4932a03ad23acef8c49a2098d4e4a4f47"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/trust/__init__.py",
+      "sha256": "b43714a33b7c278b11dde288e273cb559a7c5f1b3b78a802981fac8e7e495568",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/trust/commands.py",
+      "sha256": "f88a54c3895ad87d9194c8836668d83935c9dddecfd0faad521b7fb6cc80dcea",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/trust/model.py",
+      "sha256": "2a970dd90a4ad8eed892df48ba9b3b646e448b91cafcb79cf9eeb82ca4b0868e",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "6ebf472999d2784e82a379592016df53f9bf1016f08405a477f4775f10b480cf",
+      "delta": "62698ec97314668f3f606c352fa94272a899e54a061d36f6c4629475e4732502"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/domain/planned_session.py",
+      "sha256": "5f4299bfd17116c45174492e2d7618b9143e5a49f98cd93c8e0d21e89c955610",
+      "delta": "0dbe659554cd8412d5cf73c0b8e5ad87eca274f4d95d6f889d01f027fba56984"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/trust.py",
+      "sha256": "31916ee340f56e7b788da3517f310ce8d718e0029cf5c3874431871fead00117",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "0c2a2d70cacbe4d7607aaf957cc6bf19d0151be5b4956fbc85fa642d7aac0dd3",
+      "delta": "a7dea8cd9e24484e886474ad437965c7eab0afe6c9953321fbc9534d84d8a03b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/admin.py",
+      "sha256": "b1275dfba903cee5da063f87cf82b02cfdce5262832cdd9605d2d3b780e86a48",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/auth.py",
+      "sha256": "c2f1b4d7dc56e0b421b1a4c699261f6e540eabe06e2430af994028f3dfd1bc5e",
+      "delta": "b69c5dca7e8699f286daed8e7657a085eab06bdf716015c816fb9244a5f5bf0b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "26e9db6c0136e4dead64e06b1bf0f58061f0ba10ac3d41df1a628d47da8742f8",
+      "delta": "5b21d366d51c90a834b0ac180c0eb26c60328c2db93bf615721de50c833dc11f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/pacts.py",
+      "sha256": "73cea57e8bc83c49290d21a53357bbd9769d98efde859670033f2877cb4a4308",
+      "delta": "c35a4d670d6afa4784c799e3dea521ff50428dc94b8bf73b4856e124ddfbbda0"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/reports.py",
+      "sha256": "55fb3f7c397f4856ede221dcecd730652d6d0bd378dcfb78510c0852c3fc8908",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "0bda2b65fdba36cf0f16b45034dd73f6fe56d3fc800aae275d344afba8b7e2b9",
+      "delta": "d3e060fdf2b2760f335b026d9fc40ae7a68f8d93231fdf25682a33c39ee89c60"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/identity_support.py",
+      "sha256": "e043910bcf7675832163e893cbb999a4f13193eb1d22eea4993b44e9b6337792",
+      "delta": "2888901d4dbe5f1d84099ebb28aee01d0d1126d7b1b15d11853bfe6918fcfa01"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/pact_support.py",
+      "sha256": "779ab0d520345eb8db0ae760a8573ffc1965a2496a2a7e053d9ec20a2afd6e56",
+      "delta": "2e4a23700a630e42c15c15996da67d1896284b84aa084f7d3d518ecd560824d1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/planning_support.py",
+      "sha256": "2c485e3e6cac8c1c80d9ec536a9b654dbed11152df1a1c3dbd790141fd0445bb",
+      "delta": "62511bd0e9015d2272ebc25d7b8a06da273a10c2b4e2e62b5f271ef91390ac90"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/stats_support.py",
+      "sha256": "ca6bf08b38f674a08609543aff4abef33f92f8ab6194af68fdcb3e01ff26b192",
+      "delta": "62511bd0e9015d2272ebc25d7b8a06da273a10c2b4e2e62b5f271ef91390ac90"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_identity_commands.py",
+      "sha256": "398f4c4a4f581cc7e9f1ed8d02a91a896270b141c60f309498c1ad6b0aa0fa79",
+      "delta": "9d2370f838de76c5b65c247f944abb69b685c0ace27410953a702e586c5fa60f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_pact_commands.py",
+      "sha256": "c8e9608e4019d4480b514dafecd9def2888d3e8f1217023efa6785b7496fe884",
+      "delta": "c740a436604028e07c1b641ce0374047aa137c96789f0740dfff1a5cd0f6f79d"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_stats_mapper.py",
+      "sha256": "6685cbf486e9903108d3e6a0006bc7a6473814c7a416f0a07bf0818da3309c7f",
+      "delta": "a7ef337a42c4a2ff68189dc5c84b43922344560e1a75455b37c947812e30261e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_stats_service.py",
+      "sha256": "a2d34cfeceb9daeb07184768610a5c74f3dbc8a5262f188ee09a3b1a2347cebb",
+      "delta": "df9014c0a9da80389e10545d5be5f2739f0c28e55298c8659a5771869d21f136"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_trust_commands.py",
+      "sha256": "3c88006b264605c2924109b863dad0d078b9fa50baba72547c8c72f265043b6b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/trust_support.py",
+      "sha256": "53b0c30f4bb9881e1b48d76a223b63886b02c9f5e66ec7ab16b83ec8a750d859",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/auth/test_config.py",
+      "sha256": "0a1a864310b0e6602f62a5aaf8cb0aff2f7409fa5733a5ac7a4f259da1032d49",
+      "delta": "b9cec69a9c8849374e49a483b070ae7181111279d3e77aed65be45fdab49ccdf"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/auth/test_jwt_tokens.py",
+      "sha256": "be4772a0987ad0c5b218a00f155b2fd0f9c64620b6a39c71eaea421f68cadc85",
+      "delta": "82b8ddae32a58c97cb0e6ddec8eae17ffa46496ccb20cf5097c09a3b64f2775a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_migration.py",
+      "sha256": "97ceb2060c7a1922b16e91e2ebc557ea151b60b03fbeff0f2844e0c1f5dae43f",
+      "delta": "9984a0a3c1250cd82aa670e144a6fb36fa26f328ce7156d91acfa83bcc17f845"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "b653dd717bcc582aad1ecb9928f639613c0a0bd799205bf78cbdc0362e28e9de",
+      "delta": "0e4fee81e3c490f3ed9293ffd59259d4ffab6a1ab672763a58b02c0ef9d1c0f9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "74106a1ab1ef831713396f42aa43e280932c0fc76d86f1652f7648664592058a",
+      "delta": "0e4fee81e3c490f3ed9293ffd59259d4ffab6a1ab672763a58b02c0ef9d1c0f9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "b8bf71a429af25a0837147a5d471d0277a1ea54d77636271bd0fe268d3c1b940",
+      "delta": "c67985ed86e7acf89c727f71e63bacf5b034754e777713660e929f62fdf8d227"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_outbox_migration.py",
+      "sha256": "2d22320d9ae940ac1f8e63270e786a12e57bc1dc746dd1685756d15c4cc82f97",
+      "delta": "9984a0a3c1250cd82aa670e144a6fb36fa26f328ce7156d91acfa83bcc17f845"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "b9ff2c539ded242e13b0bddd6523adcf3eb88e13ece87b6ca3a7ff9cc71ce55a",
+      "delta": "0e4fee81e3c490f3ed9293ffd59259d4ffab6a1ab672763a58b02c0ef9d1c0f9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_migration.py",
+      "sha256": "f349d74443cc9a103721012dd775d50148615841826f722f81d44c5f589d3471",
+      "delta": "9984a0a3c1250cd82aa670e144a6fb36fa26f328ce7156d91acfa83bcc17f845"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_store.py",
+      "sha256": "fe357d0a1119b2e33a5827e29cec108bccfcc20ca66e1be801940b75cc1675b3",
+      "delta": "9c1fd3f6b38503db849993901df5a9623430ecfbb3bcce80fec3b1663176f458"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_reports_migration.py",
+      "sha256": "ac6d84b80c0655a5bd75a3c893b3771de0b27504da20f05a85197228ec62f7f9",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_rescue_migration.py",
+      "sha256": "35162d09a3a37b559cf20a5dc7a54a19237e79c4708ec13a7223cb520b755231",
+      "delta": "fccce125920f7b49ec249c1f0690c1834fb433d6b18c275c3325a1e747ae94a6"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_stats_migration.py",
+      "sha256": "cd5d1767105323350e347e3d46a6f0c17ca3e71678677d6e48cc00f3a36e3971",
+      "delta": "fb78adaab4bf117f784077bb734190009dd01d87d46c82eb36daee27d4a445f0"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_trust_events.py",
+      "sha256": "38adb1774736ff1f5268628874391936de7602476f166129c2f15bc2ecdce38e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_trust_store.py",
+      "sha256": "84de05a7fa7e84da6968b48cb2dba93df6d4bb42f2c3b718f786a2b00e82fe56",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/domain/machine_samples.py",
+      "sha256": "b106fd0be0aab06e9b03ebd2600eb1b7d7a987c19674ca3d85e7e2f9d3901743",
+      "delta": "7f25587393b5035e4a65244d865544bc44677df22d8c6cd973295094da91a210"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/domain/test_planned_session.py",
+      "sha256": "063568e21ccd8427fd4028a07bd27e477adba444a0f8491efd7638913f48d2dd",
+      "delta": "2f78919898cde26dafcff79b79750c8bde85c3e7231fcb77635c2729e986e014"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/domain/test_state_machine_tables.py",
+      "sha256": "ebe13d30049a9397201bb7b53a9714eb362e2ffb9d71f7448aa393740f0c42c0",
+      "delta": "bd38abfb56e61f7627eb8802e4d929a6a9ce8488aadfca86a99e8632734d3bce"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_trust.py",
+      "sha256": "2b64b50f7e013f9172c660f031eb9e36eec0a0424923c1c458d47bc543e6e7ea",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "4405335ff3898a153c37c6575d781ec90b5613ec83da05fbda921491a2b866b2",
+      "delta": "a30c0cccdf4816a09cfb03f75bce1a4b7b97547b30f89de0506c4c01c590babc"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "51196f0d2b38edc5aec864854aa37fa8950fbb6d34bcfb7038c2da983a0c6df0",
+      "delta": "e395501ba2171664044a40997a5c3aae459806658cc46c1224273c1d6188c581"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_admin_routes.py",
+      "sha256": "c66240ee6d37853dbfe9ae090b4e0bf1974d3d212b40d904cb901a55861d0b65",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_pact_membership.py",
+      "sha256": "a6ca04263ff44ef23d51f41722b4ad32742a76bb6646b325aabbe7439159fc1a",
+      "delta": "4ffc851ebd979b8365496bd50d26b37715a5142a0dd6b9eaabf132438506144a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_pact_routes.py",
+      "sha256": "88c5bb357b69b7b4e982a21e63edd06f4e6a67364dd5dfd4780f15e22e078301",
+      "delta": "3b09ef13afe31c8506d731af88ef7828a64b1bdc79a0bcf34aa24f6fcd597d25"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_report_routes.py",
+      "sha256": "3f2760f9797e187a16a1314a92267b9e55b1e9f26a91f60b70679f1dcc6cb846",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_openapi_auth.py",
+      "sha256": "398aaf3ce638913009b1947a6b8da210dd0c5ebc1afd74fd1460458a2d1a93c4",
+      "delta": "128fe1970fef47722c422dd41aacea13d65a2ac4ea81e9d6332290b436b6ec6b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "6974325f1cc9415e0a650d4c4892211a5c5f4f3c66498b7dc9ff1b323e050f05",
+      "delta": "df43a0cb84e5deec5c1b2a496d1c7c5f16085841980e2751368143fcf0a44de5"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp9-report-block-admin-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp9-report-block-admin-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp9-report-block-admin-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp9-report-block-admin.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp9-report-block-admin-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp9-report-block-admin-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp9-report-block-admin-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp9-report-block-admin-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp9-report-block-admin-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp9-report-block-admin-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

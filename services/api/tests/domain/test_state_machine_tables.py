@@ -81,16 +81,28 @@ PINNED: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]] = {
             "expire_dispute",
             "mark_missed",
             "rescue",
+            "end_for_pact",
         ),
         {
-            "planned": ("A:due", "-", "-", "-", "-", "-", "-", "-", "-"),
-            "due": ("-", "A:live", "-", "-", "-", "-", "-", "A:missed", "-"),
-            "live": ("-", "-", "A:submitted", "-", "-", "-", "-", "live_session", "-"),
-            "submitted": ("-", "-", "-", "A:verified", "A:verified", "A:disputed", "-", "-", "-"),
-            "disputed": ("-", "A:live", "-", "-", "-", "-", "A:missed", "-", "-"),
-            "verified": ("T", "T", "T", "T", "T", "T", "T", "T", "T"),
-            "missed": ("T", "T", "T", "T", "T", "T", "T", "T", "A:rescued"),
-            "rescued": ("T", "T", "T", "T", "T", "T", "T", "T", "T"),
+            "planned": ("A:due", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
+            "due": ("-", "A:live", "-", "-", "-", "-", "-", "A:missed", "-", "-"),
+            "live": ("-", "-", "A:submitted", "-", "-", "-", "-", "live_session", "-", "A:missed"),
+            "submitted": (
+                "-",
+                "-",
+                "-",
+                "A:verified",
+                "A:verified",
+                "A:disputed",
+                "-",
+                "-",
+                "-",
+                "-",
+            ),
+            "disputed": ("-", "A:live", "-", "-", "-", "-", "A:missed", "-", "-", "-"),
+            "verified": ("T", "T", "T", "T", "T", "T", "T", "T", "T", "T"),
+            "missed": ("T", "T", "T", "T", "T", "T", "T", "T", "A:rescued", "T"),
+            "rescued": ("T", "T", "T", "T", "T", "T", "T", "T", "T", "T"),
         },
     ),
     "snap_moment": (
@@ -167,8 +179,9 @@ def test_the_pinned_tables_cover_every_machine() -> None:
     assert set(PINNED) == {m.name for m in MACHINES}
 
 
-def test_the_five_machines_have_160_pairs() -> None:
-    assert len(PAIRS) == 35 + 8 + 72 + 20 + 25
+def test_the_five_machines_have_168_pairs() -> None:
+    # planned_session: 8 statuses x 10 kinds since EndForPact (W10, wp9-report-block-admin).
+    assert len(PAIRS) == 35 + 8 + 80 + 20 + 25
 
 
 @pytest.mark.parametrize(

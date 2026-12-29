@@ -5,7 +5,8 @@ Runs as ``ct_api`` or ``ct_jobs``, which hold ``INSERT`` on the five content col
 Projection writes go through ``identity``, ``pacts``, ``outbox`` (W5) and ``planning`` (W6) on the
 same connection,
 so they share the transaction; so do the game projections through ``stats`` (W7), built with the
-unit's ``Settings`` because the projection hook folds with them.
+unit's ``Settings`` because the projection hook folds with them, and reports, blocks and legal
+holds through ``trust`` (W10).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from cotraining.adapters.db.outbox import SqlOutboxStore
 from cotraining.adapters.db.pacts import SqlPactStore
 from cotraining.adapters.db.planning import SqlPlanningStore
 from cotraining.adapters.db.stats import SqlStatsStore
+from cotraining.adapters.db.trust import SqlTrustStore
 from cotraining.app.events import NewEvent
 from cotraining.settings import DEFAULTS, Settings
 
@@ -77,6 +79,11 @@ class SqlUnitOfWork:
     def stats(self) -> SqlStatsStore:
         """The game projections over this transaction's connection (W7)."""
         return SqlStatsStore(self.connection, self._settings)
+
+    @property
+    def trust(self) -> SqlTrustStore:
+        """Reports, blocks and legal holds over this transaction's connection (W10)."""
+        return SqlTrustStore(self.connection)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()

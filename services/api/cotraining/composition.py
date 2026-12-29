@@ -35,6 +35,7 @@ from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import PushSender
 from cotraining.app.stats.service import StatsService
+from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.settings import DEFAULTS, Settings
 
 
@@ -60,6 +61,8 @@ class Container:
     planning: PlanningService
     checkin: CheckInService
     stats: StatsService
+    reports: ReportService
+    admin: AdminService
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -90,6 +93,9 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         email_sender=LoggingEmailSender(),
         link_base_url=config.magic_link_base_url(),
         dev_gate=DevSignInPolicy(config.dev_signin(), config.environment(), settings),
+        # The admin claim (ARCHITECTURE 6, W10): unset allow-list means admin sign-in is 404.
+        admin_tokens=access,
+        admin_subjects=config.admin_subjects(),
     )
     # A pact is live while one of its sessions is live: the manual check-in (W7) starts them
     # (AC-2.4; this replaces W4's NoLiveSession, decision 9).
@@ -119,6 +125,18 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         checkin=checkin,
         stats=StatsService(
             uow_factory=lambda: SqlUnitOfWork(engine, settings), clock=clock, settings=settings
+        ),
+        reports=ReportService(
+            uow_factory=lambda: SqlUnitOfWork(engine, settings),
+            clock=clock,
+            ids=ids,
+            settings=settings,
+        ),
+        admin=AdminService(
+            uow_factory=lambda: SqlUnitOfWork(engine, settings),
+            clock=clock,
+            ids=ids,
+            settings=settings,
         ),
     )
 

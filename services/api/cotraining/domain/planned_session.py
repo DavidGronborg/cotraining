@@ -4,7 +4,8 @@ AC-4.15, AC-5.1, AC-5.3, AC-5.5).
 ``planned -> due -> live -> submitted -> verified``; ``live -> missed`` only when the session
 ends below ``session_min_minutes``; ``submitted -> disputed -> live`` for one re-proof (a new
 Start); a second dispute, or a dispute still open at the day end, gives ``missed``; ``due ->
-missed`` at the day end, ``missed -> rescued`` inside the rescue window. A live session at the
+missed`` at the day end, ``missed -> rescued`` inside the rescue window; ``live -> missed``
+(``pact_ended``) when a block ends the pact (``EndForPact``, AC-9.1, W10). A live session at the
 day end continues. A Start (or re-proof) at or after ``day_ends_at`` is refused
 ``window_closed`` (AC-5.5, AC-4.15), so a late Start cannot beat ``MarkMissed`` or
 ``ExpireDispute``. The partner's Approve and Dispute are refused ``window_closed`` from
@@ -63,6 +64,7 @@ class SessionMissedReason(StrEnum):
     DAY_ENDED = "day_ended"
     DISPUTED_AGAIN = "disputed_again"
     DISPUTE_EXPIRED = "dispute_expired"
+    PACT_ENDED = "pact_ended"  # a block ended the pact during the live session (AC-9.1, W10)
 
 
 class SessionCommandKind(StrEnum):
@@ -75,6 +77,7 @@ class SessionCommandKind(StrEnum):
     EXPIRE_DISPUTE = "expire_dispute"
     MARK_MISSED = "mark_missed"
     RESCUE = "rescue"
+    END_FOR_PACT = "end_for_pact"
 
 
 class SessionEventKind(StrEnum):
@@ -170,8 +173,26 @@ class Rescue:
     kind: SessionCommandKind = field(default=SessionCommandKind.RESCUE, init=False)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EndForPact:
+    """A block ended the session's pact while it was live (AC-9.1, W10 wp9-report-block-admin):
+    the session ends ``missed`` with ``pact_ended``, which no game fact counts against anyone."""
+
+    at: datetime
+    kind: SessionCommandKind = field(default=SessionCommandKind.END_FOR_PACT, init=False)
+
+
 type SessionCommand = (
-    BecomeDue | Start | End | Approve | AutoApprove | Dispute | ExpireDispute | MarkMissed | Rescue
+    BecomeDue
+    | Start
+    | End
+    | Approve
+    | AutoApprove
+    | Dispute
+    | ExpireDispute
+    | MarkMissed
+    | Rescue
+    | EndForPact
 )
 
 
@@ -428,6 +449,13 @@ def _rescue(state: PlannedSessionState, command: SessionCommand, ctx: _Context) 
     )
 
 
+def _end_for_pact(
+    state: PlannedSessionState, command: SessionCommand, ctx: _Context
+) -> SessionDecision:
+    cmd = expect(command, EndForPact)
+    return _missed(state, SessionMissedReason.PACT_ENDED, cmd.at)
+
+
 type SessionRule = Rule[PlannedSessionState, SessionCommand, _Context, SessionEvent]
 
 _ILLEGAL = Deny(reason=RefusalReason.ILLEGAL_TRANSITION)
@@ -446,6 +474,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.PLANNED, _K.EXPIRE_DISPUTE): _ILLEGAL,
     (_S.PLANNED, _K.MARK_MISSED): _ILLEGAL,
     (_S.PLANNED, _K.RESCUE): _ILLEGAL,
+    (_S.PLANNED, _K.END_FOR_PACT): _ILLEGAL,
     (_S.DUE, _K.BECOME_DUE): _ILLEGAL,
     (_S.DUE, _K.START): Allow(apply=_start),
     (_S.DUE, _K.END): _ILLEGAL,
@@ -455,6 +484,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.DUE, _K.EXPIRE_DISPUTE): _ILLEGAL,
     (_S.DUE, _K.MARK_MISSED): Allow(apply=_mark_missed),
     (_S.DUE, _K.RESCUE): _ILLEGAL,
+    (_S.DUE, _K.END_FOR_PACT): _ILLEGAL,
     (_S.LIVE, _K.BECOME_DUE): _ILLEGAL,
     (_S.LIVE, _K.START): _ILLEGAL,
     (_S.LIVE, _K.END): Allow(apply=_end),
@@ -464,6 +494,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.LIVE, _K.EXPIRE_DISPUTE): _ILLEGAL,
     (_S.LIVE, _K.MARK_MISSED): Deny(reason=RefusalReason.LIVE_SESSION),  # AC-5.5
     (_S.LIVE, _K.RESCUE): _ILLEGAL,
+    (_S.LIVE, _K.END_FOR_PACT): Allow(apply=_end_for_pact),
     (_S.SUBMITTED, _K.BECOME_DUE): _ILLEGAL,
     (_S.SUBMITTED, _K.START): _ILLEGAL,
     (_S.SUBMITTED, _K.END): _ILLEGAL,
@@ -473,6 +504,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.SUBMITTED, _K.EXPIRE_DISPUTE): _ILLEGAL,
     (_S.SUBMITTED, _K.MARK_MISSED): _ILLEGAL,  # a submitted session is never missed (AC-5.2)
     (_S.SUBMITTED, _K.RESCUE): _ILLEGAL,
+    (_S.SUBMITTED, _K.END_FOR_PACT): _ILLEGAL,
     (_S.DISPUTED, _K.BECOME_DUE): _ILLEGAL,
     (_S.DISPUTED, _K.START): Allow(apply=_reproof),
     (_S.DISPUTED, _K.END): _ILLEGAL,
@@ -482,6 +514,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.DISPUTED, _K.EXPIRE_DISPUTE): Allow(apply=_expire_dispute),
     (_S.DISPUTED, _K.MARK_MISSED): _ILLEGAL,
     (_S.DISPUTED, _K.RESCUE): _ILLEGAL,
+    (_S.DISPUTED, _K.END_FOR_PACT): _ILLEGAL,
     (_S.VERIFIED, _K.BECOME_DUE): _TERMINAL,
     (_S.VERIFIED, _K.START): _TERMINAL,
     (_S.VERIFIED, _K.END): _TERMINAL,
@@ -491,6 +524,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.VERIFIED, _K.EXPIRE_DISPUTE): _TERMINAL,
     (_S.VERIFIED, _K.MARK_MISSED): _TERMINAL,
     (_S.VERIFIED, _K.RESCUE): _TERMINAL,
+    (_S.VERIFIED, _K.END_FOR_PACT): _TERMINAL,
     (_S.MISSED, _K.BECOME_DUE): _TERMINAL,
     (_S.MISSED, _K.START): _TERMINAL,
     (_S.MISSED, _K.END): _TERMINAL,
@@ -500,6 +534,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.MISSED, _K.EXPIRE_DISPUTE): _TERMINAL,
     (_S.MISSED, _K.MARK_MISSED): _TERMINAL,
     (_S.MISSED, _K.RESCUE): Allow(apply=_rescue),
+    (_S.MISSED, _K.END_FOR_PACT): _TERMINAL,
     (_S.RESCUED, _K.BECOME_DUE): _TERMINAL,
     (_S.RESCUED, _K.START): _TERMINAL,
     (_S.RESCUED, _K.END): _TERMINAL,
@@ -509,6 +544,7 @@ RULES: Mapping[tuple[SessionStatus, SessionCommandKind], SessionRule] = {
     (_S.RESCUED, _K.EXPIRE_DISPUTE): _TERMINAL,
     (_S.RESCUED, _K.MARK_MISSED): _TERMINAL,
     (_S.RESCUED, _K.RESCUE): _TERMINAL,
+    (_S.RESCUED, _K.END_FOR_PACT): _TERMINAL,
 }
 
 

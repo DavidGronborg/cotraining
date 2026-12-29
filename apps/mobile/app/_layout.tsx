@@ -23,7 +23,8 @@ import { theme } from '../lib/theme';
  * `recap/[week]` (screen 20, a closed week's recap) are guarded by `hasPact`, which is false while the pacts list loads, on an error with
  * nothing cached, and with no pact that has not ended. Today (`index`) decides by data and offers only the invite
  * path then; the invite routes, the profile and settings (screen 22; sign-out lives in both) stay open to any
- * signed-in user (docs/DECISIONS.md W5 decisions 6 and 9, W6 decision 1).
+ * signed-in user (docs/DECISIONS.md W5 decisions 6 and 9, W6 decision 1). `admin/reports` (screen 25, W10) is open to
+ * a signed-in user by deep link only; without an admin token it shows the admin sign-in and nothing else.
  */
 function Routes({ status }: { status: SessionStatus }) {
   const signedIn = status === 'signed-in';
@@ -41,6 +42,8 @@ function Routes({ status }: { status: SessionStatus }) {
         <Stack.Screen name="settings" />
         <Stack.Screen name="invite/index" />
         <Stack.Screen name="invite/[code]" />
+        {/* Screen 25, the admin queue: linked from nowhere; its own admin sign-in gates the data (W10). */}
+        <Stack.Screen name="admin/reports" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && hasPact}>
         <Stack.Screen name="pact/index" />

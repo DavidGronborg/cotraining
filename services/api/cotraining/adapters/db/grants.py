@@ -33,7 +33,11 @@ update a session's ``status`` and its check-in columns; ``ct_jobs`` also updates
 ``game_facts`` and read, insert and delete ``xp_entries`` and ``badge_awards``; ``ct_api`` reads
 ``forfeit_entries`` except ``currency`` and ``amount_minor`` and updates only ``settled_at`` and
 ``settled_by``; ``ct_jobs`` keeps ``forfeit_entries`` SELECT and INSERT on 0006's seven columns
-only; ``ct_readonly`` reads the three tables and the four new ledger columns.
+only; ``ct_readonly`` reads the three tables and the four new ledger columns. The trust tables
+(revision 0009, W10 wp9-report-block-admin): ``ct_api`` reads and inserts ``reports``, ``blocks``
+and ``legal_holds``, updates only a report's ``status``, ``closed_at``, ``closed_by`` and
+``outcome`` and a hold's ``released_at`` and ``released_by``, and deletes nothing; ``ct_readonly``
+reads the three tables; ``ct_jobs`` and ``ct_erasure`` get nothing.
 """
 
 from __future__ import annotations
@@ -383,6 +387,19 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     "badge_awards": {
         API: _api(delete=True),
         JOBS: _api(delete=True),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    # The trust tables (revision 0009, W10 wp9-report-block-admin): no delete, no free text.
+    "reports": {
+        API: _api(update={"status", "closed_at", "closed_by", "outcome"}),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    "blocks": {
+        API: _api(),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    "legal_holds": {
+        API: _api(update={"released_at", "released_by"}),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
 }

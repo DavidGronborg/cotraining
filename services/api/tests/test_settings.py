@@ -114,6 +114,9 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "spike_s2_frame_max_bytes": (int, 256),
     "spike_s2_connections_max": (int, 4),
     "spike_s2_connection_max_seconds": (int, 10800),
+    # Trust (W10, wp9-report-block-admin)
+    "report_review_hours": (int, 24),
+    "admin_token_minutes": (int, 15),
 }
 
 
@@ -121,8 +124,8 @@ def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
-    # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys
-    assert len(names) == 88
+    # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
+    assert len(names) == 90
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

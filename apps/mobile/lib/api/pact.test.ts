@@ -2,6 +2,7 @@ import { BASE, invitePreview, opaque, pact, response } from '../testing/fixtures
 import { ApiError } from './http';
 import {
   acceptInvite,
+  blockPartner,
   createPact,
   issueInvite,
   listPacts,
@@ -120,5 +121,22 @@ describe('pactErrorKind', () => {
     expect(pactErrorKind(notFound)).toBe('expired');
     const conflict = await signPact(BASE, bearer, 'x', { weekly_target: 2 }, fetchWith(409, { detail: 'awaiting_partner' }) as unknown as typeof fetch).catch((e: unknown) => e);
     expect(pactErrorKind(conflict)).toBe('conflict');
+  });
+});
+
+describe('block (W10, wp9-report-block-admin)', () => {
+  it('posts the block with the bearer and no body', async () => {
+    const f = fetchWith(204);
+    await expect(blockPartner(BASE, bearer, 'pact-demo-1', f as unknown as typeof fetch)).resolves.toBeUndefined();
+    const c = lastCall(f);
+    expect(c).toMatchObject({ url: `${BASE}/v1/pacts/pact-demo-1/block`, method: 'POST', body: undefined });
+    expect(c.headers.Authorization).toBe(`Bearer ${bearer}`);
+  });
+
+  it('a refusal is the pact error kinds', async () => {
+    const f = fetchWith(404, { detail: 'not found' });
+    const err = await blockPartner(BASE, bearer, 'pact-demo-1', f as unknown as typeof fetch).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(pactErrorKind(err)).toBe('expired');
   });
 });

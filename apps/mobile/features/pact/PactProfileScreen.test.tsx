@@ -7,7 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { checkEachTest } from '../../lib/testing/a11y';
 import { ApiError } from '../../lib/api/http';
-import { listPacts } from '../../lib/api/pact';
+import { blockPartner, listPacts } from '../../lib/api/pact';
+import { fileReport } from '../../lib/api/report';
 import * as planning from '../../lib/api/planning';
 import * as stats from '../../lib/api/stats';
 import { useSession } from '../../lib/auth/session';
@@ -19,7 +20,14 @@ import PactProfileScreen, { formatDay, pactDays, statusKey } from './PactProfile
 import { PACTS_KEY } from './queries';
 
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
-jest.mock('../../lib/api/pact', () => ({ ...jest.requireActual('../../lib/api/pact'), listPacts: jest.fn() }));
+jest.mock('../../lib/api/pact', () => ({
+  ...jest.requireActual('../../lib/api/pact'),
+  listPacts: jest.fn(),
+  blockPartner: jest.fn(),
+}));
+jest.mock('../../lib/api/report', () => ({ ...jest.requireActual('../../lib/api/report'), fileReport: jest.fn() }));
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({ ...jest.requireActual('expo-router'), useRouter: () => mockRouter }));
 // Since wp5-manual-checkin-mobile an active pact reads this week: mocked, so no case reaches a network.
 jest.mock('../../lib/api/planning', () => ({
   ...jest.requireActual('../../lib/api/planning'),
@@ -35,6 +43,8 @@ function answerStats(o: Parameters<typeof pactStats>[0]) {
 }
 
 const mockedList = listPacts as jest.MockedFunction<typeof listPacts>;
+const mockedBlock = blockPartner as jest.MockedFunction<typeof blockPartner>;
+const mockedReport = fileReport as jest.MockedFunction<typeof fileReport>;
 const mockedPlanning = planning as jest.Mocked<typeof planning>;
 const realAuthed = useSession.getState().authed;
 let client: QueryClient;
@@ -135,8 +145,11 @@ describe('the pact profile (screen 21)', () => {
     expect(screen.getByText('synthetic forfeit: buy the coffee')).toBeTruthy();
     expect(await screen.findByTestId('pact-band')).toBeTruthy();
     expect(screen.queryByTestId('streak-chip')).toBeNull();
-    // Read-only: no pact actions.
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    // No pact actions: the partner's Report and Block only (W10, screen 23).
+    expect(screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      da.report.action,
+      da.block.action,
+    ]);
   });
 
   it("shows the server's streak, not a placeholder", async () => {
@@ -318,8 +331,11 @@ describe('the pact profile: this week (wp5-manual-checkin-mobile)', () => {
     expect(screen.getByText(new RegExp(`· ${c.checkin.state.approved}$`))).toBeTruthy();
     expect(screen.getByText(new RegExp(`· ${c.checkin.state.autoApproved}$`))).toBeTruthy();
     expect(screen.queryByTestId('verdict-a2')).toBeNull();
-    // Still read-only.
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    // Still no pact actions beyond the partner's Report and Block (W10, screen 23).
+    expect(screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      c.report.action,
+      c.block.action,
+    ]);
     expect(allText()).not.toMatch(/checkin\.|undefined|NaN/);
   });
 
@@ -348,5 +364,73 @@ describe('the pact profile: this week (wp5-manual-checkin-mobile)', () => {
     await waitFor(() => expect(screen.getByTestId('pact-profile')).toBeTruthy());
     expect(mockedPlanning.getCurrentWeek).not.toHaveBeenCalled();
     expect(screen.queryByTestId('pact-profile-week')).toBeNull();
+  });
+});
+
+describe('the pact profile: Report and Block on the partner (W10, screen 23)', () => {
+  checkEachTest();
+  it('the partner of an active pact gets Report and Block', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ weekly_target: 3 }, { weekly_target: 2 }) })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-safety')).toBeTruthy());
+    expect(screen.getByTestId('report-open')).toBeTruthy();
+    expect(screen.getByTestId('block-open')).toBeTruthy();
+  });
+
+  it('with no partner yet, neither is offered', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'pending' })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile')).toBeTruthy());
+    expect(screen.queryByTestId('pact-profile-safety')).toBeNull();
+    expect(screen.queryByTestId('report-open')).toBeNull();
+    expect(screen.queryByTestId('block-open')).toBeNull();
+  });
+
+  it('a partner who left is neither reported nor blocked here', async () => {
+    mockedList.mockResolvedValue([
+      pact({ status: 'active', members: twoMembers({ weekly_target: 3 }, { left_at: '2026-12-20T10:00:00Z' }) }),
+    ]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile')).toBeTruthy());
+    expect(screen.queryByTestId('pact-profile-safety')).toBeNull();
+    expect(screen.queryByTestId('report-open')).toBeNull();
+    expect(screen.queryByTestId('block-open')).toBeNull();
+  });
+
+  it('a paused pact with a partner offers Report and Block: a pause can still end', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'paused', members: twoMembers({ weekly_target: 3 }, { weekly_target: 2 }) })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-safety')).toBeTruthy());
+    expect(screen.getByTestId('report-open')).toBeTruthy();
+    expect(screen.getByTestId('block-open')).toBeTruthy();
+  });
+
+  it('block then report: Report stays on the profile after Block and files on the partner (review F-M2)', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ weekly_target: 3 }, { weekly_target: 2 }) })]);
+    mockedBlock.mockResolvedValue(undefined);
+    mockedReport.mockResolvedValue({ id: '00000000-0000-4000-8000-0000000000f1' });
+    const press = async (testID: string) => userEvent.setup().press(screen.getByTestId(testID));
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-safety')).toBeTruthy());
+    await press('block-open');
+    await press('block-confirm');
+    await waitFor(() => expect(screen.getByTestId('block-done')).toBeTruthy());
+    expect(mockedBlock).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await press('report-open');
+    await press('report-reason-harassment');
+    await press('report-confirm');
+    await waitFor(() => expect(screen.getByTestId('report-done')).toBeTruthy());
+    expect(mockedReport.mock.calls[0][2]).toEqual({ target_kind: 'profile', target_id: USER_B, reason: 'harassment' });
+    await press('block-finish');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('a completed pact offers Report but no Block: it can no longer end', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'completed', members: twoMembers({ weekly_target: 3 }, { weekly_target: 2 }) })]);
+    await render(<PactProfileScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('pact-profile-safety')).toBeTruthy());
+    expect(screen.getByTestId('report-open')).toBeTruthy();
+    expect(screen.queryByTestId('block-open')).toBeNull();
   });
 });

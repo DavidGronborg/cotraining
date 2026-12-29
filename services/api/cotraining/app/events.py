@@ -29,6 +29,7 @@ from cotraining.app.ports import (
     PactStore,
     PlanningStore,
     StatsStore,
+    TrustStore,
     UnitOfWork,
 )
 from cotraining.app.stats.projector import project
@@ -80,6 +81,10 @@ class _HandlerView:
     @property
     def stats(self) -> StatsStore:
         return self._uow.stats  # the forfeit ledger's settle (W7); facts are run_command's
+
+    @property
+    def trust(self) -> TrustStore:
+        return self._uow.trust  # reports, blocks and legal holds (W10)
 
     async def __aenter__(self) -> Self:
         return self

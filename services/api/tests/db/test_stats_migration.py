@@ -44,7 +44,7 @@ async def _seed_0007(db: TestDb) -> None:
 
 async def test_upgrade_adds_the_tables_owned_by_ct_owner(fresh_db: TestDb) -> None:
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
     for table in NEW_TABLES:
         owner = await _scalar(
             fresh_db,
@@ -158,7 +158,7 @@ async def test_downgrade_to_0007_drops_them_and_keeps_the_rows(fresh_db: TestDb)
     assert await _scalar(fresh_db, "SELECT count(*) FROM forfeit_entries") == 1
     # And up again.
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
 
 
 async def test_the_downgrade_refuses_while_an_entry_is_settled(fresh_db: TestDb) -> None:
@@ -171,5 +171,5 @@ async def test_the_downgrade_refuses_while_an_entry_is_settled(fresh_db: TestDb)
     )
     with pytest.raises(DBAPIError, match="settled forfeit entries exist"):
         await asyncio.to_thread(downgrade, fresh_db.name, "0007")
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0008"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
     assert await _scalar(fresh_db, "SELECT count(settled_at) FROM forfeit_entries") == 1

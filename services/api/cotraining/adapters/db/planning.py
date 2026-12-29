@@ -73,6 +73,12 @@ _GET_WEEK = text(f"SELECT {_WEEK_COLUMNS} FROM pact_weeks WHERE id = :id").bindp
 _LOCK_WEEK = text(
     f"SELECT {_WEEK_COLUMNS} FROM pact_weeks WHERE id = :id FOR UPDATE"  # noqa: S608 - constant column list
 ).bindparams(bindparam("id", type_=Uuid()))
+# The pact's locked weeks a block takes before it reads live sessions (W10 decision 17): a Start
+# locks its week first, so either its session is live and seen here, or it re-reads the ended pact.
+_LOCK_OPEN_WEEKS = text(
+    f"SELECT {_WEEK_COLUMNS} FROM pact_weeks "  # noqa: S608 - constant column list
+    "WHERE pact_id = :pact_id AND status = 'locked' ORDER BY id FOR UPDATE"
+).bindparams(bindparam("pact_id", type_=Uuid()))
 _SET_WEEK_STATUS = text(
     "UPDATE pact_weeks SET status = :status, locked_at = :locked_at WHERE id = :id"
 ).bindparams(bindparam("id", type_=Uuid()), bindparam("locked_at", type_=_TS))
@@ -194,6 +200,16 @@ _OPEN_SESSIONS = text(
     "WHERE w.status = 'locked' AND p.status = 'active' AND s.status = ANY(:statuses) "
     "ORDER BY s.slot_start_at, s.id"
 ).bindparams(bindparam("statuses", type_=ARRAY(Text())))
+# The live sessions a block ends (W10): the rows only (FOR UPDATE OF s); the block holds the pact's
+# lock and the pact's locked weeks (``lock_open_weeks``) already.
+_LIVE_OF = text(
+    "SELECT s.id, s.pact_week_id, s.user_id, s.scheduled_day, s.slot_start_at, s.label, s.tags, "
+    "s.status, s.rescheduled_from, s.created_at, s.started_at, s.ended_at, s.missed_at, "
+    "s.missed_reason, s.reproof_count, s.check_in_mode, s.snap_count, s.verdict_source, "
+    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at, s.rescue_of "
+    "FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
+    "WHERE w.pact_id = :pact_id AND s.status = 'live' ORDER BY s.id FOR UPDATE OF s"
+).bindparams(bindparam("pact_id", type_=Uuid()))
 _HAS_LIVE = text(
     "SELECT EXISTS (SELECT 1 FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
     "WHERE w.pact_id = :pact_id AND s.status = 'live')"
@@ -382,6 +398,10 @@ class SqlPlanningStore:
     async def lock_week(self, week_id: UUID) -> PactWeekRecord | None:
         row = (await self._connection.execute(_LOCK_WEEK, {"id": week_id})).mappings().first()
         return None if row is None else _week(row)
+
+    async def lock_open_weeks(self, pact_id: UUID) -> Sequence[PactWeekRecord]:
+        result = await self._connection.execute(_LOCK_OPEN_WEEKS, {"pact_id": pact_id})
+        return [_week(row) for row in result.mappings().all()]
 
     async def week(self, pact_id: UUID, week_start: date) -> PactWeekRecord | None:
         params = {"pact_id": pact_id, "week_start": week_start}
@@ -574,3 +594,7 @@ class SqlPlanningStore:
     async def has_live_session(self, pact_id: UUID) -> bool:
         result = await self._connection.execute(_HAS_LIVE, {"pact_id": pact_id})
         return bool(result.scalar())
+
+    async def live_sessions_of(self, pact_id: UUID) -> Sequence[PlannedSessionRecord]:
+        rows = (await self._connection.execute(_LIVE_OF, {"pact_id": pact_id})).mappings().all()
+        return [_session(row) for row in rows]

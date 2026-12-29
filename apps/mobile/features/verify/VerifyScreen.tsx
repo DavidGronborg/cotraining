@@ -16,6 +16,8 @@
 // The already-verified conflict: a verdict refused because the session moved on (decided, auto-approved, closed)
 // says it is already decided, and the session is read again so its state shows (W7 check-in-mobile decision 9).
 // Confirmations are inline text in a polite live region, never a toast, sheet or Modal.
+// Since W10 (wp9-report-block-admin, screen 23) my partner's checked-in session offers Report, inline: never on my own
+// session, never before a check-in (`started_at`). Block lives on the pact profile (plan decision D6).
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +37,7 @@ import { autoApproveAt, canSendDispute, canVerify, minutesOf, verdictOf } from '
 import { VerdictLine } from '../checkin/VerdictLine';
 import { sides, useCurrentPact } from '../pact/queries';
 import { Skeleton } from '../pact/Skeleton';
+import { ReportPanel } from '../report/ReportPanel';
 import { useNow } from '../plan/useNow';
 import { slotText } from '../plan/week';
 
@@ -237,6 +240,9 @@ export default function VerifyScreen(): ReactElement {
         <VerdictLine session={session} />
         {approvesAt !== null && <Text style={ui.label}>{t('verify.autoApproves', { time: at(approvesAt) })}</Text>}
         <Verdict key={session.id} session={session} myId={me.id} now={now} />
+        {!own && session.started_at != null && (
+          <ReportPanel key={`report-${session.id}`} targetKind="session" targetId={session.id} name={ownerName} />
+        )}
         {query.isError && (
           <View style={ui.block} testID="verify-stale">
             <ErrorText>{t('today.refreshError')}</ErrorText>
