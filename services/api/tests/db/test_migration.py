@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from cotraining.adapters.db.roles import ALL_ROLES, OWNER, password_env
-from tests.db.support import API_DIR, PLACEHOLDER, TestDb, downgrade, upgrade
+from tests.db.support import API_DIR, HEAD_REVISION, PLACEHOLDER, TestDb, downgrade, upgrade
 
 REVISION_0001 = API_DIR / "alembic" / "versions" / "0001_domain_events.py"
 
@@ -113,7 +113,7 @@ async def test_downgrade_then_upgrade_round_trips(fresh_db: TestDb) -> None:
 
     await asyncio.to_thread(upgrade, fresh_db.name)
     assert await _table_exists(fresh_db)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
     for table in (*IDENTITY_TABLES, *PACT_TABLES):
         exists = await _scalar(fresh_db, f"SELECT to_regclass('public.{table}') IS NOT NULL")
         assert exists is True, table

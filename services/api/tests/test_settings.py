@@ -117,6 +117,18 @@ EXPECTED: dict[str, tuple[type, object]] = {
     # Trust (W10, wp9-report-block-admin)
     "report_review_hours": (int, 24),
     "admin_token_minutes": (int, 15),
+    # Erasure, export, retention (W10, wp9-erasure-export-retention)
+    "erasure_completion_days": (int, 30),
+    "erasure_batch": (int, 10),
+    "export_ttl_hours": (int, 24),
+    "retention_outbox_days": (int, 30),
+    "retention_invite_grace_days": (int, 30),
+    "retention_magic_link_grace_hours": (int, 24),
+    "retention_batch": (int, 500),
+    # Erasure, export, retention rework round 2 (W10, wp9-erasure-export-retention-r2)
+    "erasure_settle_seconds": (int, 60),
+    "export_reuse_minutes": (int, 60),
+    "retention_max_pages": (int, 5),
 }
 
 
@@ -125,7 +137,8 @@ def test_exactly_the_expected_keys() -> None:
     assert sorted(names) == sorted(EXPECTED)
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
-    assert len(names) == 90
+    # + 10 erasure keys
+    assert len(names) == 100
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))
@@ -155,3 +168,12 @@ def test_default_values_are_the_flattened_numbers() -> None:
         assert number in values
     assert all(isinstance(v, int | float) and not isinstance(v, bool) for v in values)
     assert "sunday" not in values  # type: ignore[comparison-overlap]
+
+
+@pytest.mark.parametrize("key", ["erasure_settle_seconds", "export_reuse_minutes"])
+def test_round_two_windows_are_not_negative(key: str) -> None:
+    assert getattr(DEFAULTS, key) >= 0
+
+
+def test_retention_reads_at_least_one_page() -> None:
+    assert DEFAULTS.retention_max_pages >= 1

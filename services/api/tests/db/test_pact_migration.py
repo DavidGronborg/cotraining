@@ -11,7 +11,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from cotraining.adapters.db.roles import OWNER, READONLY
-from tests.db.support import INSUFFICIENT_PRIVILEGE, TestDb, downgrade, sqlstate, upgrade
+from tests.db.support import (
+    HEAD_REVISION,
+    INSUFFICIENT_PRIVILEGE,
+    TestDb,
+    downgrade,
+    sqlstate,
+    upgrade,
+)
 
 PACT_TABLES = ("pacts", "pact_members", "invites")
 IDENTITY_TABLES = ("users", "auth_identities", "refresh_tokens", "magic_links", "devices")
@@ -123,7 +130,7 @@ async def test_upgrade_creates_the_pact_tables_owned_by_ct_owner(fresh_db: TestD
             f"SELECT tableowner FROM pg_tables WHERE tablename = '{table}'",  # noqa: S608 - constant names
         )
         assert owner == OWNER
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
 
 
 async def test_downgrade_to_0002_keeps_identity_and_events(fresh_db: TestDb) -> None:

@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from cotraining.adapters.db.roles import ALL_ROLES, OWNER
-from tests.db.support import TestDb, downgrade, upgrade
+from tests.db.support import HEAD_REVISION, TestDb, downgrade, upgrade
 
 IDENTITY_TABLES = ("users", "auth_identities", "refresh_tokens", "magic_links", "devices")
 AT = datetime(2026, 12, 21, 9, 30, tzinfo=UTC)
@@ -200,4 +200,4 @@ async def test_downgrade_to_0001_keeps_the_event_store(fresh_db: TestDb) -> None
     for table in IDENTITY_TABLES:
         assert await _exists(fresh_db, table), table
     # The head is the planning revision now (W6); the identity tables are unchanged by it.
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION

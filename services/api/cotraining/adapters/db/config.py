@@ -21,3 +21,19 @@ def database_url() -> str:
     if not url:
         raise RuntimeError(f"{DATABASE_URL_ENV} is not set")
     return url
+
+
+# W10 (wp9-erasure-export-retention): the tick's erasure step logs in as ct_erasure with its own
+# URL, so the privileged credential never reaches the API; the export sink's local directory.
+ERASURE_DATABASE_URL_ENV = "COTRAINING_DATABASE_URL_ERASURE"
+EXPORT_DIR_ENV = "COTRAINING_EXPORT_DIR"
+
+
+def erasure_database_url() -> str | None:
+    """The ``ct_erasure`` login's URL from ``COTRAINING_DATABASE_URL_ERASURE``, or ``None``."""
+    return os.environ.get(ERASURE_DATABASE_URL_ENV) or None
+
+
+def export_dir() -> str | None:
+    """The export sink's directory from ``COTRAINING_EXPORT_DIR``, or ``None`` when unset."""
+    return os.environ.get(EXPORT_DIR_ENV) or None

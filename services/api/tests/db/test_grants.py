@@ -44,12 +44,13 @@ async def _refused(
     assert sqlstate(caught.value) == INSUFFICIENT_PRIVILEGE, caught.value
 
 
-@pytest.mark.parametrize("user", [READONLY, ERASURE])
+@pytest.mark.parametrize("user", [READONLY])
 async def test_role_without_insert_cannot_write(migrated_db: TestDb, user: str) -> None:
     await _refused(migrated_db, user, INSERT, PARAMS)
 
 
-@pytest.mark.parametrize("user", [API, JOBS])
+# ct_erasure inserts since revision 0010: the completion step writes its one event, user_erased.
+@pytest.mark.parametrize("user", [API, JOBS, ERASURE])
 async def test_api_and_jobs_insert_returning_seq(migrated_db: TestDb, user: str) -> None:
     rows = await _run(migrated_db, user, INSERT, PARAMS)
     assert isinstance(rows, list) and len(rows) == 1
@@ -156,3 +157,22 @@ async def test_grant_matrix_matches_database(migrated_db: TestDb) -> None:
     actual_tables, actual_columns = await _acl(migrated_db)
     assert actual_tables == expected_tables
     assert actual_columns == expected_columns
+
+
+# The legal-hold check (revision 0010, round 4 of wp9-erasure-export-retention, union F-M1):
+# ct_erasure and ct_jobs read three columns of legal_holds and nothing of reports or blocks.
+HOLD_COLUMNS = ("released_at", "subject_id", "subject_kind")
+
+
+@pytest.mark.parametrize("user", [JOBS, ERASURE])
+async def test_erasure_and_jobs_read_only_the_hold_check_columns(
+    migrated_db: TestDb, user: str
+) -> None:
+    rows = await _run(migrated_db, user, f"SELECT {', '.join(HOLD_COLUMNS)} FROM legal_holds")  # noqa: S608 - constant column names
+    assert isinstance(rows, list)
+    assert GRANTS["legal_holds"][user].column_privileges == {"SELECT": frozenset(HOLD_COLUMNS)}
+    assert not GRANTS["legal_holds"][user].table_privileges
+    for table in ("reports", "blocks"):
+        assert user not in GRANTS[table]
+        await _refused(migrated_db, user, f"SELECT count(*) FROM {table}")  # noqa: S608 - constant table names
+    await _refused(migrated_db, user, "SELECT placed_by FROM legal_holds")

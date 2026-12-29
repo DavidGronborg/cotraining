@@ -1,5 +1,7 @@
 """Revision 0009 adds reports, blocks and legal holds and widens the missed reason, and reverses
-(W10, wp9-report-block-admin; AC-9.1). The downgrade refuses while a row would lose meaning."""
+(W10, wp9-report-block-admin; AC-9.1). The downgrade refuses while a row would lose meaning.
+Revision 0010 (wp9-erasure-export-retention) follows it: the head is ``HEAD_REVISION``, and 0010
+grants ``ct_erasure`` and ``ct_jobs`` the legal-hold check's three columns (round 4, F-M1)."""
 
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ import pytest
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from cotraining.adapters.db.roles import API, ERASURE, JOBS, OWNER, READONLY
-from tests.db.support import TestDb, downgrade, upgrade
+from tests.db.support import HEAD_REVISION, TestDb, downgrade, upgrade
 from tests.db.test_planning_migration import (
     AT,
     PACT,
@@ -72,7 +74,7 @@ async def _with_users(db: TestDb) -> None:
 
 async def test_upgrade_adds_the_tables_owned_by_ct_owner(fresh_db: TestDb) -> None:
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
     for table in TRUST_TABLES:
         owner = await _scalar(
             fresh_db,
@@ -147,9 +149,24 @@ async def test_the_grants_are_least_privilege(fresh_db: TestDb) -> None:
     await _exec(fresh_db, _report(), _block(), _hold(), user=API)
     for table in TRUST_TABLES:
         await _refused(fresh_db, API, f"DELETE FROM {table}")  # noqa: S608 - constant names
-        await _refused(fresh_db, JOBS, f"SELECT count(*) FROM {table}")  # noqa: S608 - constant names
-        await _refused(fresh_db, ERASURE, f"SELECT count(*) FROM {table}")  # noqa: S608 - constant names
         assert await _scalar(fresh_db, f"SELECT count(*) FROM {table}", READONLY) == 1  # noqa: S608 - constant names
+    # ct_jobs and ct_erasure: nothing on reports and blocks; on legal_holds exactly the three
+    # columns the legal-hold check reads (revision 0010, round 4 of wp9-erasure-export-retention).
+    for user in (JOBS, ERASURE):
+        for table in ("reports", "blocks"):
+            await _refused(fresh_db, user, f"SELECT count(*) FROM {table}")  # noqa: S608 - constant names
+        assert (
+            await _scalar(
+                fresh_db,
+                "SELECT count(*) FROM (SELECT subject_id, subject_kind, released_at "
+                "FROM legal_holds) h",
+                user,
+            )
+            == 1
+        )
+        await _refused(fresh_db, user, "SELECT placed_by FROM legal_holds")
+        await _refused(fresh_db, user, "UPDATE legal_holds SET released_at = now()")
+        await _refused(fresh_db, user, "DELETE FROM legal_holds")
     await _refused(fresh_db, API, "UPDATE reports SET reason = 'other'")
     await _refused(fresh_db, API, "UPDATE legal_holds SET subject_id = report_id")
     await _refused(fresh_db, API, "UPDATE blocks SET created_at = now()")
@@ -172,7 +189,7 @@ async def test_downgrade_to_0008_and_up_again(fresh_db: TestDb) -> None:
             ),
         )
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
     assert await _scalar(fresh_db, "SELECT count(*) FROM planned_sessions") == 1
 
 
@@ -193,4 +210,5 @@ async def test_the_downgrade_refuses_while_a_row_would_lose_meaning(
     await _exec(fresh_db, statements[seed])
     with pytest.raises(DBAPIError, match="before downgrading 0009"):
         await asyncio.to_thread(downgrade, fresh_db.name, "0008")
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    # One transaction wraps every revision: the refusal in 0009 rolls back 0010's downgrade too.
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION

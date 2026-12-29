@@ -85,3 +85,5 @@ Before releasing an app beyond internal testing, the D8 test sign-in is off (`do
 - The cold-start time after idle (spike S-2).
 - The hosted `COTRAINING_ADMIN_SUBJECTS` wiring (a Key Vault value through `infra/`; wp9-report-block-admin left `infra/` untouched, its decision 8).
 - A signal when a report waits or nears its due time; paging the admin queue and a rate limit on `POST /v1/reports` and the admin sign-in (wp9-report-block-admin follow-ups).
+- The hosted erasure login: a Key Vault secret for `COTRAINING_DATABASE_URL_ERASURE` (the `ct_erasure` login), its wiring in `infra/main.bicep` and `infra/verify.mjs` (an infra slice). Until then the hosted tick logs `erasure step off` and no deletion completes hosted (wp9-erasure-export-retention decision 7).
+- The weekly check reads the tick's `overdue=` count of erasure requests past their 30-day due date; nothing alerts on it yet (wp9-erasure-export-retention item 15).

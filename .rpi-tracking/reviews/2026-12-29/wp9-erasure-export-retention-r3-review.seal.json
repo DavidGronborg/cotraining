@@ -1,0 +1,511 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp9-erasure-export-retention-r3",
+  "run": "wf-wave-wp9-report-block-admin-r3",
+  "label": "review:wp9-erasure-export-retention-r3",
+  "sealedAt": "2026-12-29T08:52:44.398Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-29/wp9-erasure-export-retention-r3-review.md",
+    "sha256": "83740218be16ae3b4db4c784f12085fec64570a6851c9192a8d778a49e42dfd3"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "94c463362d05d55a3d019372e365e1318696575c"
+  },
+  "head": "94c463362d05d55a3d019372e365e1318696575c",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "68c2e772aa82c31545ce03d669af00690a194e2c5f7d4415381ee00ab90723a5",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "44380af832fb606ee276633f7839243f0a85b649b41d933da1f8cdad0dba4885",
+      "delta": "bc9eee9b0b91e4e7695662aecce9527a2644d8e2ada5801df426da013879cf8e"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "e3a3e45a6c81ca004fc5dceafa6d46d47ca49208b0ae6a77800602c60404a422",
+      "delta": "0dc9aac6004c0f790ccd01d25c86815c000bb557b15e6f477b803e7438e75364"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0010_erasure_export_retention.py",
+      "sha256": "14b9fb13afce0b0a3aa501407475a6de8901514983db9036f11f39ea8003c724",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/blobs.py",
+      "sha256": "f6091217499b82fc48ea98442997bde860a7a868de769b2a7a2ddb2ae4c5f212",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/config.py",
+      "sha256": "90191f0e8164df8238ba1a5e59d6dab7fa9b96db1c1f6aa38f8f9927f551468e",
+      "delta": "81656d4bc1056af91c62949ba89f75c4e70b5564b96d27de1033076a39261886"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/erasure.py",
+      "sha256": "5d8d6e2a5ceea475be6a5e48d0d74c409bd210da9c7f265b373362f14ac35116",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/export.py",
+      "sha256": "6d250c21221290cbb23c50679852d8ce0c60d09c2965b2db6b0d59725aa9316d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "c35ccfe6521fb2140f8f270ec70ceb887d5fba8a894c2dc2372820d3d4ce4934",
+      "delta": "eff603fa72bf9f96aba2a992b775eeb4bec6ebf4fe30a35abc794fbe2501d21f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/identity.py",
+      "sha256": "4821e6046af82a71f7e0bb4cb248e7a11b8d3daf95dc867f0068975a2de7f1c3",
+      "delta": "28938e163a467a275065537840e5b003566b675adec67aad927e170b915f0021"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/retention.py",
+      "sha256": "3f9dce1ab47e9c4891fb6a5b2581960192da0b4cec250ffd448d008c89c4cf3d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "fe4c201dd007d075ddf02b7a23ce4ed18b9fc9684422b33a9f08671f097f5e2f",
+      "delta": "386aa74f6d4ce22910e19e17e094ce2bdd1933575d9e8ecf05dd155591905526"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/export_files.py",
+      "sha256": "2a584562b50e1d926de9cba51d68b377bd3713d706879faebad3255f4a9a986a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/legal_hold.py",
+      "sha256": "71251b67df9a51e84f522538d1a929fa22a7f2d20a09e08a624e0a8c4618f0fe",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/erasure/__init__.py",
+      "sha256": "ef75d3ee0b90041cfe338ec11e82deb44f499382101316949c2cbf0ea55d7516",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/erasure/commands.py",
+      "sha256": "5e747c24673e84b620fe0ad10b72c39e154bf50225c1c706b001d6423e0625be",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/erasure/model.py",
+      "sha256": "deb3c11efe88b8ba03ed171255e910f5f2428b3d65f57e974b0e70c7099b6a60",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/erasure/tick.py",
+      "sha256": "fba0c849649cb7fb50a9bec1b847c5fe85458bf80c2d08c62c60a837f170301a",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "675d8ba99bf84fc6654672de64b6ca31b8fc4c1c93785d4ff5ec2a635fd39a25",
+      "delta": "8dac250ee362914dd6a4ac0417f8819204c0b0add2f5ce4e3ddf898a2bc52c1e"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/export/__init__.py",
+      "sha256": "49bb798cf61c1aebb0d8087ba4405f78155636ad830a4ca396e83d01da2cd29c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/export/builder.py",
+      "sha256": "3cd02d3ea23fa33b5a10e565c22f005b61deb456f3d8cdd9f9978edf72671ff3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/export/service.py",
+      "sha256": "9baa4c31c92816b5a5492cc81a176f4f67618f06ce330e62df3e49d8cac241d6",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/identity/commands.py",
+      "sha256": "157e9d24f031708fed4c70507c63ab371c7068233ba2bf641a712d729e82fe58",
+      "delta": "7987d409b4096d551fbf8bb2a7baa58ef24c3a4c831037cf9295716640e4634e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/commands.py",
+      "sha256": "efae346294bd4320d3458028c774deb5ca732fbf5a300863ca388ec84a77c752",
+      "delta": "d7f2ce4f83bcd1d7b0c8167628be3b2e3cb7d7b1248b7d8b3dd90a5fd5467fc9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "99b87dc259d9031b5a73f0165619554422aaf712d37ae25d3ed776b0a7b0a2b7",
+      "delta": "96d2bc701061052e303707db08fa8988c347517d15d8efbc5a132524e7146b50"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/retention/__init__.py",
+      "sha256": "8d94f17c9fb06edb2251bb096b6f0a4ef2eb743922a67a35b753134d2ba92cce",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/retention/tick.py",
+      "sha256": "9944ac408ef00a0de71980f2b76e39dbdfdf68c9c17bd3be3bffdf50d5da3847",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "2852b9e53cc391f8af5b41f58c146189f0bee31a34ecc06b3e1d88e9fbf55447",
+      "delta": "52772c12a054206903ca49a6490204dab54493e27a6f1ba14802ce4e942fc0c8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "595339236e57b9dd88734af40e1e8f43ff50a95accd1b54b0a1fbf7eadc1b23c",
+      "delta": "a73f659220ab100d3b0b00a8e8b4026e2da0b6a26d4f61877e04332b373269cf"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/me.py",
+      "sha256": "bf6fd9122c58f413087c8466a9a112093789a2c27a15a486d93c0713216a8314",
+      "delta": "e4dd0b75b42f6eaa92e0326a413853d794016d938dd1118eb5d37fde65bb9fc9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "1458466034938bdfd0ddaf32328142e141aa8ae44e3e918359809f2434c31487",
+      "delta": "8a7d831c84409c128a9ae050c23be38b1b63a93a8b4a7501cbbe3c0268b4e33c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "51a03bc5cbcc6977f77f6d558839b5701b391a5c7ceffe8f962e002b66365714",
+      "delta": "c6edf769f04da3c05998939c73cbb2ae03ff7fbef11bbb316eaa34763c7e95e2"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/erasure_support.py",
+      "sha256": "e975f8d75edde4822e60de8002906f6907e81dda677dfeb32996c0e08444c6a0",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_erasure_commands.py",
+      "sha256": "94a00ac7387996dabe16cdfdf3d951abb6c3faf861b7cd4ee1f15b29ea21da0c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_erasure_tick.py",
+      "sha256": "374a81d66d1f85c6d4b91d84e28b2960d0da9b2a99ca62aa3d4dd1c1bbd92dc8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_export_builder.py",
+      "sha256": "a1d2086fe1b776957655a6f8ef9cd87ad83a7dcfcf06b936cfa479f9b50994c0",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_export_service.py",
+      "sha256": "ce65b435db4b1762b100e6e57531822536b99a5de23b8c55e6f62997bc8dce89",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_pact_commands.py",
+      "sha256": "c1481ab2e1083c7218b497303e1ec1fc5eae95f98fb0d999ffe67ab10e31e61b",
+      "delta": "7855794524b1155d80569351015181b7855245b208a0eccd8c1173b36c527ea8"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_retention_tick.py",
+      "sha256": "3dc9d87a871ddebd732c004c659e9092170db9f3700995ac3a9c69a564eca992",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "c3a4679e1013075c3742e09a7f4019117a2ab3d3fc48d9b631bc4e3afe1b3f24",
+      "delta": "7d4ef1076c575663073c1780231df3c2a462c25d912b8cb0ff0981261673a9b2"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_migration.py",
+      "sha256": "fb797f33309261fc831437d733269339c04e48c48cae045fbf809224e12115f6",
+      "delta": "13e09b64f287b4b2ce3fe5e18ddb7b5f6ce97fbcace545a4951f82b97f6625ed"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_erasure_coverage.py",
+      "sha256": "9c755dc24de2373738fb95d073157b69f3f9e5acf80547d26d71baae7cdd64bd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_erasure_migration.py",
+      "sha256": "ad2c2b2f30ea7319235b754ea975e4f9cc223a73b4f13d94cb84f80c9bf9b230",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_erasure_store.py",
+      "sha256": "f4498bf57234a1588e7d8a3e41309fd0294248416a046dd652071f1a955ce855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_export_store.py",
+      "sha256": "89c3aba37a590ef170cef922e340be6602e2affcd7ccbc8060a08aedd982a786",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_grants.py",
+      "sha256": "06c6e389bd67789b6c70db24041163faa7e14e071f08014b4f2b7b4a91bc8ebb",
+      "delta": "430964c16eddb404b4fb8fb9add1bca084593d1aef40c26331301618bbea5452"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_identity_migration.py",
+      "sha256": "0b94998350f7e3b5e710a313c0345dda96331ff268cc3c3069583778bcbf000b",
+      "delta": "1790477a740b3ffcaf255406b7ec2f3aa6b8720f7be441b9333804f5204e8f2c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "60e264b6e8d5d20ce45a4b682d89301f4feb9be4a0d40f38d862d7567894ec7a",
+      "delta": "8e3cd22c98291b9f17e5e2bccc700ac62b408931c6fc6656bb7ca37fdd8de2ee"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "d5ec6ae02150c31cd4976e8f740b5b42c9f435f2d11cd4c0c043ae960617c901",
+      "delta": "72502ff42e9e082697f6d2d2b4bb8f08552dd4397c4b513d56e87780924c4ff8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_outbox_migration.py",
+      "sha256": "8d039ac2c7266371186b0b53491376bd6a79e4b539acd7ab3853882267717d9f",
+      "delta": "f067f57dd8b8578922189bb342ee6ac5f7284a73d1e7b6379f1073c4f08fba92"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_pact_migration.py",
+      "sha256": "aab8226d790275e3794181862cda6f7edd5c6e3801a3a2faf122fb0af0592c26",
+      "delta": "80fe640f0532baed8645ea9284d7788463c6655b607ffdf9a0da527ae28ae3e5"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_migration.py",
+      "sha256": "172a3c229be707e8aa5cdcceeac8bf653fe674c6b4d6fc4d6768fd69805a30d8",
+      "delta": "bf44f64393fed84e70b953f47390fa9739419df864b684955475c0ceed33bf45"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_rescue_migration.py",
+      "sha256": "3c9cfe6e7221c7842fbc690f8d82ed55dd235e132de63bbd24f90b3b0c02acc7",
+      "delta": "0fd07f0c8b661a3bcf6611b84b2e5c56f8aa5455af1e5017b8cdce058b41638e"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_retention_store.py",
+      "sha256": "965e547af5375750fa0de6a0d131d48f2569c9efc23d792f8c4724763de8cf93",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_stats_migration.py",
+      "sha256": "d814ddc034dfb045bdafa3bd0d167add56cd071031074cd2c9c9a0b71dc908aa",
+      "delta": "58f19e18c83349b34d7b6e31c2886398323e531afc62198ecb4b763b8eaa7e20"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "9ae3c79c2f93db6eef04b22ce5a510efa35c88f5cd0c7448bf1122ddd9f6259c",
+      "delta": "514dd2885fd9416f65ad53a2083e69d59ed64cb25b5386392f4121f8a3f3a7fa"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "26018d381629c6a1beddda06876f071d6346917bfe6a5c87b17df4f5ac63cf14",
+      "delta": "3670b4ba35f2b77a2486472970d8eb3708c0336430b846c3fbedc2850d10f661"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_erasure_access.py",
+      "sha256": "3cf1111176a6bf46034df18648b7b00dd0ce97ae3bf478de4f8b7fe8c93fb4fe",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_erasure_routes.py",
+      "sha256": "bbdb5d56ad0baac6434387aeaf40e06ea544ef62312a089c2da55a39d62f54f1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_export_routes.py",
+      "sha256": "7cb0c3d8b3f3f748c35223b3528179a2c2628aa5d327162156103971be188b94",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_export_files.py",
+      "sha256": "8f75f2cffac69035e500de2da687d177dde00484d4f36200f4bdcd94b5af2200",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_legal_hold_seam.py",
+      "sha256": "11995a9d5ee2b4d686ed953ecf79f17684f6d4a0f04f9cdaaee29525018bc9a9",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "b3b27fdafd4a1283eeb087eddd1db351b3f22adb158c52029bf97315b7849e7a",
+      "delta": "7ebf901d635ff60357a600184302238d39db62a5c8482f8210975c04395ffa43"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "557844119e9dd91f2d19eaaeb3301add7c53e71f93357da30845b16d575a6c79",
+      "delta": "f7b295299de18c9722012aa90444879813ccaa30cc7cc869e302aa5d4a26cc55"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp9-erasure-export-retention-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp9-erasure-export-retention-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-29/wp9-erasure-export-retention-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp9-erasure-export-retention-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp9-erasure-export-retention.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-29/wp9-erasure-export-retention-r3.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp9-erasure-export-retention-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp9-erasure-export-retention-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-29/wp9-erasure-export-retention-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp9-erasure-export-retention-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp9-erasure-export-retention-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-29/wp9-erasure-export-retention-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp9-erasure-export-retention-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp9-erasure-export-retention-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-29/wp9-erasure-export-retention-r3-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

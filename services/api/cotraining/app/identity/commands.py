@@ -188,6 +188,8 @@ class IdentityService:
         now = self._clock.now()
         user = await store.find_user_by_identity(provider.value, subject)
         if user is not None:
+            if user.erasure_requested_at is not None:
+                raise InvalidCredentials  # the account is being deleted (W10, DELETE /v1/me)
             pair = await self._new_pair(store, user.id, now)
             return pair, _event("user_signed_in", user.id, provider=label)
         if age_confirmed_16_plus is not True:
@@ -404,6 +406,9 @@ class IdentityService:
             row = await store.find_refresh_token(digest)
             if row is None or now >= row.expires_at or now >= row.family_expires_at:
                 raise InvalidCredentials
+            owner = await store.get_user(row.user_id)
+            if owner is None or owner.erasure_requested_at is not None:
+                raise InvalidCredentials  # the account is being deleted (W10, DELETE /v1/me)
             reused = row.used_at is not None or row.revoked_at is not None
             if not reused and not await store.mark_refresh_used(row.id, now):
                 reused = True  # lost a race with another use of the same token
@@ -469,6 +474,14 @@ class IdentityService:
                 raise NotFound
             devices = await uow.identity.list_devices(user_id)
         return Profile(user=user, devices=devices)
+
+    async def access_open(self, user_id: UUID) -> bool:
+        """Whether the user may still call the API: false once erasure is requested (the request
+        cuts every route, reads included; rework round 2, F-M1). A missing user answers true, so
+        the command itself answers 404 as before."""
+        async with self._uow_factory() as uow:
+            user = await uow.identity.get_user(user_id)
+        return user is None or user.erasure_requested_at is None
 
     async def update_profile(
         self,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import uuid
 from collections.abc import Awaitable, Callable
@@ -384,6 +385,19 @@ async def test_complete_then_renew_makes_one_new_pending_pact(world: PactWorld) 
     assert (await world.pacts.sign(b, renewed.id, 3)).status == "active"
 
 
+async def test_renew_is_refused_when_a_member_has_requested_deletion(world: PactWorld) -> None:
+    """A member whose deletion is requested has left: no new pending pact holds them (F-M3)."""
+    a, b = await world.user("a"), await world.user("b")
+    pact = await world.active(a, b, length_weeks=1)
+    assert pact.ends_at is not None
+    world.clock.at = pact.ends_at
+    assert await world.pacts.complete_due() == 1
+    users = world.store.tables.users
+    users[a] = dataclasses.replace(users[a], erasure_requested_at=world.clock.now())
+    await _refused(world, lambda: world.pacts.renew(b, pact.id), PactConflict, "partner_left")
+    assert len(world.pact_store.tables.pacts) == 1
+
+
 async def test_list_for_names_the_current_pacts(world: PactWorld) -> None:
     a, b, c = await world.user("a"), await world.user("b"), await world.user("c")
     first = await world.joined(a, b)
@@ -539,6 +553,27 @@ async def test_renew_refuses_a_pair_one_of_whom_blocked_the_other(
     # no event, and the completed pact stays completed.
     await _refused(world, lambda: world.pacts.renew(blocked, done.id), PactConflict, "partner_left")
     await _refused(world, lambda: world.pacts.renew(blocker, done.id), PactConflict, "partner_left")
+    assert world.pact_store.tables.pacts[done.id].status == "completed"
+    assert not any(p.renewed_from == done.id for p in world.pact_store.tables.pacts.values())
+
+
+async def test_renew_refuses_once_for_a_blocked_pair_with_a_requested_deletion(
+    world: PactWorld,
+) -> None:
+    # Round 4 of wp9-erasure-export-retention: the renewal keeps both checks (main's block test,
+    # this slice's requested-deletion test); with both true it refuses once, the same answer.
+    a, b = await world.user("a"), await world.user("b")
+    done = await world.active(a, b, length_weeks=1)
+    running = await world.active(a, b)
+    assert done.ends_at is not None
+    world.clock.at = done.ends_at
+    assert await world.pacts.complete_due() == 1
+    await world.pacts.block(a, running.id)
+    users = world.store.tables.users
+    users[a] = dataclasses.replace(users[a], erasure_requested_at=world.clock.now())
+    before = len(world.events)
+    await _refused(world, lambda: world.pacts.renew(b, done.id), PactConflict, "partner_left")
+    assert len(world.events) == before
     assert world.pact_store.tables.pacts[done.id].status == "completed"
     assert not any(p.renewed_from == done.id for p in world.pact_store.tables.pacts.values())
 

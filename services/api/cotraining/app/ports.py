@@ -94,6 +94,17 @@ class UnitOfWork(Protocol):
         """Reports, blocks and legal holds in this unit (W10, wp9-report-block-admin)."""
         ...
 
+    @property
+    def erasure(self) -> ErasureStore:
+        """Account deletion: the request (as ``ct_api``) and the completion step (as
+        ``ct_erasure``) in this unit (W10, wp9-erasure-export-retention)."""
+        ...
+
+    @property
+    def exports(self) -> ExportStore:
+        """The data export's reads and its ``data_exports`` rows in this unit (W10)."""
+        ...
+
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
@@ -112,6 +123,7 @@ class UserRecord:
     timezone: str
     locale: str
     created_at: datetime
+    erasure_requested_at: datetime | None = None  # set by ``DELETE /v1/me`` (W10, AC-9.2)
 
 
 @dataclass(frozen=True, slots=True)
@@ -967,3 +979,248 @@ class TrustStore(Protocol):
     async def release_hold(self, hold: LegalHoldRecord) -> None:
         """Write ``released_at`` and ``released_by`` of the hold."""
         ...
+
+
+# --- Erasure, export and retention (W10, wp9-erasure-export-retention; AC-9.2, AC-9.3) ----------
+
+
+@dataclass(frozen=True, slots=True)
+class ErasureRequestRecord:
+    """An ``erasure_requests`` row: ``open`` until the completion step runs, ``held`` while a
+    legal hold defers it, ``done`` once the account is anonymised. It never stores the
+    tombstone id, so nothing links the anonymised events back to the user row."""
+
+    id: UUID
+    user_id: UUID
+    requested_at: datetime
+    due_at: datetime
+    status: str
+    completed_at: datetime | None = None
+    checked_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExportRecord:
+    """A ``data_exports`` row: one zip in the ``ExportSink`` under ``sink_key``, readable by its
+    user until ``expires_at``; ``expired`` once retention removed the file."""
+
+    id: UUID
+    user_id: UUID
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    size_bytes: int
+    sink_key: str
+
+
+@dataclass(frozen=True, slots=True)
+class ExportData:
+    """What the export builder packs: per group (``profile``, ``sign_in``, ...), the user's rows
+    with JSON-safe values, the user's own events among them. ``others`` are the ids of the
+    user's pact partners, which the builder replaces before anything is written."""
+
+    user_id: UUID
+    groups: Mapping[str, Sequence[Mapping[str, object]]]
+    others: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class ErasureResult:
+    """What one completion did: how many of the user's export rows it kept (their file could
+    not be deleted: retention expires them later, rework round 2), and the pacts whose
+    ``game_facts`` lost the user as verifier, whose projections are rebuilt."""
+
+    exports_kept: int
+    pacts: tuple[UUID, ...]
+
+
+class ErasureRequestTaken(Exception):
+    """The user's open request was inserted by a concurrent call first (the partial unique index
+    ``ux_erasure_requests_open``; review of round 2, F-m8); the command is rolled back and the
+    open request answered."""
+
+
+class ErasureStore(Protocol):
+    """Account deletion (W10). The request methods run as ``ct_api``; the completion methods
+    run as ``ct_erasure``, whose grants (revision 0010) allow exactly what ``erase_user`` does."""
+
+    # --- request phase (``ct_api``) -------------------------------------------------------
+
+    async def open_request(self, user_id: UUID) -> ErasureRequestRecord | None:
+        """The user's request that is not ``done``, if any."""
+        ...
+
+    async def insert_request(self, request: ErasureRequestRecord) -> None:
+        """Insert the request; raise ``ErasureRequestTaken`` when the user already has an open
+        one (a concurrent call won the race)."""
+        ...
+
+    async def mark_requested(self, user_id: UUID, at: datetime) -> None:
+        """Set ``users.erasure_requested_at``: sign-in and refresh are refused from now on."""
+        ...
+
+    async def revoke_all_refresh(self, user_id: UUID, at: datetime) -> int:
+        """Revoke every unrevoked refresh token of the user; return how many."""
+        ...
+
+    async def delete_devices(self, user_id: UUID) -> int:
+        """Delete every device (push token) of the user; return how many."""
+        ...
+
+    # --- completion phase (``ct_erasure``) ------------------------------------------------
+
+    async def pending_requests(
+        self, limit: int, settled_before: datetime
+    ) -> Sequence[ErasureRequestRecord]:
+        """Requests ``open`` or ``held`` made at or before ``settled_before``, at most ``limit``:
+        open before held, then the one looked at longest ago (``checked_at``, never first), then
+        the oldest; so no group of waiting requests starves the rest (rework round 2)."""
+        ...
+
+    async def mark_checked(self, request_id: UUID, at: datetime) -> None:
+        """Record that a beat looked at the request and did not complete it."""
+        ...
+
+    async def open_pacts(self, user_id: UUID) -> Sequence[UUID]:
+        """The ``active`` or ``paused`` pacts the user still sits in (``left_at`` unset):
+        completion waits while there is one. A ``pending`` pact never blocks: nobody can sign it
+        for the user after the request (rework round 3, F-M3)."""
+        ...
+
+    async def export_keys(self, user_id: UUID) -> Sequence[str]:
+        """The ``ExportSink`` keys of every export row of the user."""
+        ...
+
+    async def claim(self, request_id: UUID) -> ErasureRequestRecord | None:
+        """The request, row-locked for this unit, when it is not ``done`` and no other unit
+        holds it (``FOR UPDATE SKIP LOCKED``); ``None`` otherwise."""
+        ...
+
+    async def mark_held(self, request_id: UUID) -> None:
+        """Mark a request ``held``: a legal hold defers it; the next beat asks again."""
+        ...
+
+    async def erase_user(
+        self, user_id: UUID, tombstone_id: UUID, at: datetime, exports_deleted: Sequence[str]
+    ) -> ErasureResult:
+        """Anonymise the user in this unit: events get ``tombstone_id`` as actor and lose every
+        payload value equal to the user's id; personal rows are deleted and free text cleared
+        per ``cotraining.app.erasure.model.PERSONAL_DATA_MAP``; ``users.erased_at`` is set. Of
+        the user's export rows only those whose key is in ``exports_deleted`` (their file is
+        gone) are deleted; the rest are kept and counted."""
+        ...
+
+    async def complete(self, request_id: UUID, at: datetime) -> None:
+        """Mark the request ``done`` at ``at``."""
+        ...
+
+
+class ExportStore(Protocol):
+    """The data export's rows, as ``ct_api`` (W10). Events come through the one-actor function
+    ``ct_export_events`` (revision 0010), never a SELECT on ``domain_events``."""
+
+    async def export_data(self, user_id: UUID) -> ExportData | None:
+        """Everything the export packs for the user; ``None`` when the user does not exist."""
+        ...
+
+    async def insert_export(self, record: ExportRecord) -> None: ...
+
+    async def get_export(self, export_id: UUID) -> ExportRecord | None: ...
+
+    async def lock_user(self, user_id: UUID) -> None:
+        """Lock the user row for this unit, so one user's export requests run one at a time."""
+        ...
+
+    async def ready_export(
+        self, user_id: UUID, since: datetime, now: datetime
+    ) -> ExportRecord | None:
+        """The user's newest ``ready`` export created at or after ``since`` and expiring after
+        ``now``; ``None`` when there is none."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class RetentionCandidate:
+    """One row a retention step may delete: its id, the user it belongs to (``None`` for a
+    magic link, which names an address only) and, for an export, its sink key."""
+
+    id: UUID
+    user_id: UUID | None
+    sink_key: str | None = None
+
+
+class RetentionStore(Protocol):
+    """The tick's retention steps, as ``ct_jobs``: one transaction per step (W10). Deleting an
+    expired credential or a delivered push is bookkeeping, not domain state: it writes no
+    ``domain_events`` row, as the outbox drain does not (W10 decision 6)."""
+
+    async def __aenter__(self) -> Self: ...
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None: ...
+
+    async def due(
+        self, kind: str, before: datetime, limit: int, offset: int = 0
+    ) -> Sequence[RetentionCandidate]:
+        """Up to ``limit`` rows of ``kind`` whose retention ran out before ``before``, after
+        skipping the first ``offset`` in the same order (the step pages past held rows)."""
+        ...
+
+    async def remove(self, kind: str, ids: Sequence[UUID]) -> int:
+        """Delete these rows of ``kind`` (an export row is marked ``expired`` instead)."""
+        ...
+
+    async def mark_delete_failed(self, ids: Sequence[UUID], at: datetime) -> None:
+        """Record a failed file delete on these export rows (bookkeeping, no event), so they
+        sort behind untried rows (``delete_attempted_at``; review of round 2, F-m9)."""
+        ...
+
+    async def commit(self) -> None: ...
+
+
+# The subject kind ``LegalHold.held_subjects`` holds by user id; every adapter and caller reads it
+# from here, beside the port (review of round 4, F-m4).
+HOLD_USER = "user"
+
+
+class LegalHold(Protocol):
+    """Whether data is under a legal hold (slice wp9-report-block-admin owns the hold itself).
+    Erasure and retention ask it first and leave held data alone (W10 decision 4)."""
+
+    async def user_held(self, user_id: UUID) -> bool:
+        """Whether any hold names the user: erasure's completion is deferred while one does."""
+        ...
+
+    async def held_subjects(self, kind: str, ids: Sequence[UUID]) -> frozenset[UUID]:
+        """The ids among ``ids`` of subject ``kind`` (``user``, ``media_asset``, ...) a hold
+        names."""
+        ...
+
+
+class BlobEraser(Protocol):
+    """Removes a user's blobs at once on ``DELETE /v1/me`` (AC-9.2). No blob exists before the
+    WP4 gate (D6): production wires ``NoBlobsYet``; tests a recording fake."""
+
+    async def erase_user_blobs(self, user_id: UUID) -> int: ...
+
+
+class ExportSink(Protocol):
+    """Where an export zip is kept until it expires. A local-file adapter and an in-memory fake
+    exist; the blob adapter is the WP4 follow-up (D6)."""
+
+    async def put(self, key: str, data: bytes) -> None: ...
+
+    async def get(self, key: str) -> bytes | None: ...
+
+    async def delete(self, key: str) -> None: ...
+
+
+class AssetRetention(Protocol):
+    """Day-91 media expiry (AC-9.3) behind a port: no ``media_assets`` table exists before WP4,
+    so only a fake implements it; it must skip every asset ``held`` names."""
+
+    async def expire_due(self, now: datetime, held: LegalHold) -> int: ...

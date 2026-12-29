@@ -37,6 +37,9 @@ UNREACHABLE = (
 )
 INSUFFICIENT_PRIVILEGE = "42501"
 
+# The head revision every migration test expects: the next revision edits this one line.
+HEAD_REVISION = "0010"
+
 # The role passwords the migration reads: the local placeholder unless the environment sets one.
 for _role in ALL_ROLES:
     os.environ.setdefault(password_env(_role), PLACEHOLDER)

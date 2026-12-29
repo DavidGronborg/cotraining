@@ -1,4 +1,12 @@
-"""``/v1/me``: the signed-in user's profile and devices. Every route needs a bearer token."""
+"""``/v1/me``: the signed-in user's profile and devices, and (W10, AC-9.2) account deletion and
+the data export. Every route needs a bearer token.
+
+``DELETE /v1/me`` records the request and cuts access at once (202 with the request's id); the
+tick completes it within ``erasure_completion_days``. ``POST /v1/me/export`` builds the export
+(202 with its id, status and expiry); ``GET /v1/me/exports/{export_id}`` reads its status and
+``.../file`` the zip, for the export's own user only: 404 for anyone else's id, an unknown id or,
+for the file, an expired export. Without a configured export sink the export routes answer 503.
+"""
 
 from __future__ import annotations
 
@@ -9,9 +17,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from cotraining.app.erasure.commands import ErasureService
+from cotraining.app.export.service import ExportService, ExportUnavailable
 from cotraining.app.identity.commands import Profile
 from cotraining.app.identity.model import DualCapture, NotFound
-from cotraining.app.ports import DeviceRecord
+from cotraining.app.ports import DeviceRecord, ExportRecord
+from cotraining.composition import Container
 from cotraining.http.deps import ContainerDep, CurrentUser, current_user
 from cotraining.http.fields import LocaleCode, ShortText, Timezone
 from cotraining.settings import DEFAULTS
@@ -104,6 +115,46 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
 
 
+def _unavailable() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="service unavailable"
+    )
+
+
+class ErasureResponse(BaseModel):
+    erasure_request_id: UUID
+
+
+class ExportResponse(BaseModel):
+    export_id: UUID
+    status: Literal["ready", "expired"]
+    created_at: datetime
+    expires_at: datetime
+    size_bytes: int
+
+
+def _export(record: ExportRecord) -> ExportResponse:
+    return ExportResponse(
+        export_id=record.id,
+        status="ready" if record.status == "ready" else "expired",
+        created_at=record.created_at,
+        expires_at=record.expires_at,
+        size_bytes=record.size_bytes,
+    )
+
+
+def _erasure(container: Container) -> ErasureService:
+    if container.erasure is None:
+        raise _unavailable()
+    return container.erasure
+
+
+def _exports(container: Container) -> ExportService:
+    if container.exports is None:
+        raise _unavailable()
+    return container.exports
+
+
 @router.get("", response_model=MeResponse, operation_id="getMe")
 async def get_me(user_id: CurrentUser, container: ContainerDep) -> MeResponse:
     """The signed-in user's profile and devices."""
@@ -163,3 +214,89 @@ async def remove_device(device_id: UUID, user_id: CurrentUser, container: Contai
     except NotFound:
         raise _not_found() from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "",
+    response_model=ErasureResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    operation_id="deleteMe",
+    responses={status.HTTP_404_NOT_FOUND: {"description": "no such user"}},
+)
+async def delete_me(user_id: CurrentUser, container: ContainerDep) -> ErasureResponse:
+    """Delete the account: access ends now and the data is anonymised within 30 days (AC-9.2).
+
+    Every refresh token is revoked and every device removed at once, every open pact is left
+    (the partner's pact ends) and the user's blobs are erased. A repeated request answers the
+    open request's id."""
+    try:
+        request_id = await _erasure(container).request_erasure(user_id)
+    except NotFound:
+        raise _not_found() from None
+    return ErasureResponse(erasure_request_id=request_id)
+
+
+@router.post(
+    "/export",
+    response_model=ExportResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    operation_id="requestExport",
+    responses={status.HTTP_404_NOT_FOUND: {"description": "no such user"}},
+)
+async def request_export(user_id: CurrentUser, container: ContainerDep) -> ExportResponse:
+    """Build a zip of the user's data, readable for a limited time (AC-9.2)."""
+    try:
+        record = await _exports(container).request_export(user_id)
+    except ExportUnavailable:
+        raise _unavailable() from None
+    except NotFound:
+        raise _not_found() from None
+    return _export(record)
+
+
+@router.get(
+    "/exports/{export_id}",
+    response_model=ExportResponse,
+    operation_id="getExport",
+    responses={status.HTTP_404_NOT_FOUND: {"description": "not this user's export"}},
+)
+async def get_export(
+    export_id: UUID, user_id: CurrentUser, container: ContainerDep
+) -> ExportResponse:
+    """The status of one of the user's exports."""
+    try:
+        return _export(await _exports(container).get_export(user_id, export_id))
+    except NotFound:
+        raise _not_found() from None
+
+
+@router.get(
+    "/exports/{export_id}/file",
+    response_class=Response,
+    operation_id="getExportFile",
+    responses={
+        status.HTTP_200_OK: {
+            "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}},
+            "description": "the export zip",
+        },
+        status.HTTP_404_NOT_FOUND: {"description": "not this user's export, or expired"},
+    },
+)
+async def get_export_file(
+    export_id: UUID, user_id: CurrentUser, container: ContainerDep
+) -> Response:
+    """The zip of one of the user's unexpired exports."""
+    try:
+        data = await _exports(container).read_export_file(user_id, export_id)
+    except ExportUnavailable:
+        raise _unavailable() from None
+    except NotFound:
+        raise _not_found() from None
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="cotraining-export-{export_id}.zip"',
+            "Cache-Control": "no-store",
+        },
+    )

@@ -152,7 +152,7 @@ Play's questions: what is collected, what is shared, how it is protected, and ho
 
 - **Shared with third parties:** No, in this build. Hosting is Microsoft Azure in Sweden Central, a processor acting for DSG-IT (`SUB-PROCESSORS.md`), and a partner sees what the user puts into the pact, which the user starts. Planned: push text through Expo, Apple and Google (US-based processors). VERIFY (David): whether Play counts either as sharing.
 - **Encrypted in transit:** Yes. The app calls the API over HTTPS only; a preview or production build refuses a plain `http` or local address (`apps/mobile/app.config.test.ts`, the https rule).
-- **Deletion request:** VERIFY (David). The API's account deletion (`DELETE /me`, AC-9.2) is slice `wp9-erasure-export-retention`, not landed when this was written. Play also asks for a web link where a user can request deletion; none exists yet. Reports, blocks and legal holds are not erased by `DELETE /me` yet; their retention and erasure belong to `wp9-erasure-export-retention` (VERIFY, David).
+- **Deletion request:** VERIFY (David). The API's account deletion has landed: `DELETE /v1/me` (AC-9.2, slice `wp9-erasure-export-retention`) cuts sign-in and every route at once and anonymises the account within 30 days (the tick's completion step). The in-app screens for deletion and export and the web link Play asks for, where a user can request deletion, are still open. Reports, blocks and legal holds are kept after an erasure with the user's id as a pseudonym of the anonymised account (no name, address or text stays), and an active legal hold defers the completion until it is released (`docs/DECISIONS.md`, wp9-erasure-export-retention item 17, VERIFY David).
 - **Data stays in the EU:** account, pact and session data in PostgreSQL, Sweden Central (`DATA-MAP.md` section 3). Backups age out in 7 days.
 
 ## Content rating and audience
@@ -179,7 +179,7 @@ Every fact the record does not settle. Decide by: the first submission beyond in
 | Crash reporting declaration | Provider not chosen | `SUB-PROCESSORS.md` | When crash reporting lands (W17) |
 | Whether timezone, locale, the 16+ confirmation and server logs belong on the privacy label | Not settled | This doc | Each submission |
 | Whether partner visibility or push processors count as sharing on Play | Not settled | This doc | Each submission |
-| Account deletion: in-app and on the web | `DELETE /me` not landed; no web link | AC-9.2, `wp9-erasure-export-retention` | Before listing |
+| Account deletion: in-app and on the web | API landed (`DELETE /v1/me`); in-app screens and web link open | AC-9.2, `wp9-erasure-export-retention` | Before listing |
 | Age rating and target audience; minors 16 to 17 | 16+ is the rule; minors OPEN | `DATA-MAP.md` (Q-P5) | Before listing |
 | Whether the built reporting and blocking satisfies the stores' user-generated content rules | Built for the partner's profile and checked-in sessions, with a 24-hour admin queue and legal holds; snap and chat reports follow the WP4 gate | AC-9.1, AC-9.4; wp9-report-block-admin W10 decisions | Before listing |
 | Whether reports, blocks and legal holds change a privacy-label or data-safety answer | Covered by the existing user-content rows on the record; not settled | This doc | Each submission |

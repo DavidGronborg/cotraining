@@ -12,13 +12,20 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from cotraining.app.ports import (
+    HOLD_USER,
     BlockRecord,
     DeviceRecord,
+    ErasureRequestRecord,
+    ErasureRequestTaken,
+    ErasureResult,
+    ExportData,
+    ExportRecord,
     ForfeitEntryRecord,
     ForfeitRecord,
     IdentityTaken,
     InvalidProviderToken,
     InviteRecord,
+    LegalHold,
     LegalHoldRecord,
     MagicLinkRecord,
     OutboxMessage,
@@ -35,13 +42,16 @@ from cotraining.app.ports import (
     RefreshTokenRecord,
     ReportRecord,
     RescheduleRecord,
+    RetentionCandidate,
     UserRecord,
     VerifiedIdentity,
     WeekPlanRecord,
 )
+from cotraining.app.retention.tick import asset_expired
 from cotraining.app.stats.mapper import StoredEvent
 from cotraining.domain.badges import BadgeAward, BadgeOwner
 from cotraining.domain.game_facts import GameFact, SessionMissedFact, SessionVerifiedFact
+from cotraining.domain.media_asset import MediaAssetState, MediaStatus
 from cotraining.domain.xp import XpEntry
 from cotraining.settings import DEFAULTS, Settings
 
@@ -1112,6 +1122,8 @@ class FakeUnitOfWork:
         stats: InMemoryStatsStore | None = None,
         event_log: InMemoryEventLog | None = None,
         trust: InMemoryTrustStore | None = None,
+        exports: InMemoryExportStore | None = None,
+        erasure: InMemoryErasureStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -1128,6 +1140,12 @@ class FakeUnitOfWork:
         )
         self._stats = stats if stats is not None else InMemoryStatsStore(self._planning)
         self._trust = trust if trust is not None else InMemoryTrustStore()
+        self._exports = exports if exports is not None else InMemoryExportStore(self._identity)
+        self._erasure = (
+            erasure
+            if erasure is not None
+            else InMemoryErasureStore(self._identity, self._outbox, self._exports, self._pacts)
+        )
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
@@ -1135,6 +1153,8 @@ class FakeUnitOfWork:
         self._saved_planning: PlanningTables | None = None
         self._saved_stats: StatsTables | None = None
         self._saved_trust: TrustTables | None = None
+        self._saved_exports: ExportTables | None = None
+        self._saved_erasure: ErasureTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1160,6 +1180,14 @@ class FakeUnitOfWork:
     def trust(self) -> InMemoryTrustStore:
         return self._trust
 
+    @property
+    def exports(self) -> InMemoryExportStore:
+        return self._exports
+
+    @property
+    def erasure(self) -> InMemoryErasureStore:
+        return self._erasure
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
@@ -1168,6 +1196,8 @@ class FakeUnitOfWork:
         self._saved_planning = self._planning.snapshot()
         self._saved_stats = self._stats.snapshot()
         self._saved_trust = self._trust.snapshot()
+        self._saved_exports = self._exports.snapshot()
+        self._saved_erasure = self._erasure.snapshot()
         return self
 
     async def __aexit__(
@@ -1194,6 +1224,8 @@ class FakeUnitOfWork:
         self._saved_planning = None
         self._saved_stats = None
         self._saved_trust = None
+        self._saved_exports = None
+        self._saved_erasure = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
         for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
@@ -1227,6 +1259,12 @@ class FakeUnitOfWork:
         if self._saved_trust is not None:
             self._trust.restore(self._saved_trust)
             self._saved_trust = None
+        if self._saved_exports is not None:
+            self._exports.restore(self._saved_exports)
+            self._saved_exports = None
+        if self._saved_erasure is not None:
+            self._erasure.restore(self._saved_erasure)
+            self._saved_erasure = None
 
 
 class SequentialIds:
@@ -1274,3 +1312,396 @@ class RecordingEmailSender:
 
     def send_magic_link(self, *, to: str, link: str, link_id: uuid.UUID) -> None:
         self.sent.append(SentLink(to=to, link=link, link_id=link_id))
+
+
+# --- Erasure, export and retention (W10, wp9-erasure-export-retention) -------------------------
+
+
+@dataclass
+class ExportTables:
+    """The in-memory ``data_exports`` rows."""
+
+    rows: dict[uuid.UUID, ExportRecord] = field(default_factory=dict)
+
+
+class InMemoryExportStore:
+    """``ExportStore`` over dicts. ``export_data`` gives the user's profile plus whatever a test
+    put in ``extra`` (group -> rows) and ``others`` (partner ids). Tests only."""
+
+    def __init__(self, identity: InMemoryIdentityStore) -> None:
+        self._identity = identity
+        self.tables = ExportTables()
+        self.extra: dict[str, list[Mapping[str, object]]] = {}
+        self.others: frozenset[str] = frozenset()
+        self.locked: list[uuid.UUID] = []
+
+    def snapshot(self) -> ExportTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: ExportTables) -> None:
+        self.tables = saved
+
+    async def export_data(self, user_id: uuid.UUID) -> ExportData | None:
+        user = self._identity.tables.users.get(user_id)
+        if user is None:
+            return None
+        profile: dict[str, object] = {
+            "record": "profile",
+            "id": str(user.id),
+            "email": user.email,
+            "display_name": user.display_name,
+            "timezone": user.timezone,
+            "locale": user.locale,
+            "created_at": user.created_at.isoformat(),
+        }
+        groups: dict[str, list[Mapping[str, object]]] = {"profile": [profile]}
+        for group, rows in self.extra.items():
+            groups.setdefault(group, []).extend(rows)
+        return ExportData(user_id=user_id, groups=groups, others=self.others)
+
+    async def insert_export(self, record: ExportRecord) -> None:
+        if record.id in self.tables.rows:
+            raise ConstraintViolation("data_exports.id")
+        self.tables.rows[record.id] = record
+
+    async def get_export(self, export_id: uuid.UUID) -> ExportRecord | None:
+        return self.tables.rows.get(export_id)
+
+    async def lock_user(self, user_id: uuid.UUID) -> None:
+        self.locked.append(user_id)  # one event loop: nothing runs between the awaits
+
+    async def ready_export(
+        self, user_id: uuid.UUID, since: datetime, now: datetime
+    ) -> ExportRecord | None:
+        ready = [
+            r
+            for r in self.tables.rows.values()
+            if r.user_id == user_id
+            and r.status == "ready"
+            and r.created_at >= since
+            and r.expires_at > now
+        ]
+        return max(ready, key=lambda r: (r.created_at, r.id), default=None)
+
+
+@dataclass
+class ErasureTables:
+    """The in-memory erasure rows: requests, erased users and the completion calls."""
+
+    requests: dict[uuid.UUID, ErasureRequestRecord] = field(default_factory=dict)
+    erased: dict[uuid.UUID, datetime] = field(default_factory=dict)
+    tombstones: list[tuple[uuid.UUID, uuid.UUID]] = field(default_factory=list)
+
+
+class InMemoryErasureStore:
+    """``ErasureStore`` over the in-memory identity, outbox and export stores. The completion
+    deletes the user's identities, tokens, devices, links, outbox rows and exports and clears the
+    names; the event anonymisation itself is proven on the database (``tests/db``). Tests only."""
+
+    def __init__(
+        self,
+        identity: InMemoryIdentityStore,
+        outbox: InMemoryOutboxStore,
+        exports: InMemoryExportStore,
+        pacts: InMemoryPactStore | None = None,
+    ) -> None:
+        self._identity = identity
+        self._outbox = outbox
+        self._exports = exports
+        self._pacts = pacts if pacts is not None else InMemoryPactStore()
+        self.tables = ErasureTables()
+
+    def snapshot(self) -> ErasureTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: ErasureTables) -> None:
+        self.tables = saved
+
+    async def open_request(self, user_id: uuid.UUID) -> ErasureRequestRecord | None:
+        return next(
+            (
+                r
+                for r in self.tables.requests.values()
+                if r.user_id == user_id and r.status != "done"
+            ),
+            None,
+        )
+
+    async def insert_request(self, request: ErasureRequestRecord) -> None:
+        if await self.open_request(request.user_id) is not None:
+            raise ErasureRequestTaken("ux_erasure_requests_open")
+        self.tables.requests[request.id] = request
+
+    async def mark_requested(self, user_id: uuid.UUID, at: datetime) -> None:
+        users = self._identity.tables.users
+        user = users.get(user_id)
+        if user is not None and user.erasure_requested_at is None:
+            users[user_id] = replace(user, erasure_requested_at=at)
+
+    async def revoke_all_refresh(self, user_id: uuid.UUID, at: datetime) -> int:
+        refresh = self._identity.tables.refresh
+        live = [t for t in refresh.values() if t.user_id == user_id and t.revoked_at is None]
+        for token in live:
+            refresh[token.id] = replace(token, revoked_at=at)
+        return len(live)
+
+    async def delete_devices(self, user_id: uuid.UUID) -> int:
+        devices = self._identity.tables.devices
+        mine = [d.id for d in devices.values() if d.user_id == user_id]
+        for device_id in mine:
+            del devices[device_id]
+        return len(mine)
+
+    async def pending_requests(
+        self, limit: int, settled_before: datetime
+    ) -> Sequence[ErasureRequestRecord]:
+        pending = [
+            r
+            for r in self.tables.requests.values()
+            if r.status in ("open", "held") and r.requested_at <= settled_before
+        ]
+        # As the SQL: checked_at NULLS FIRST, then open before held, then the oldest (F-m7).
+        never = datetime.min.replace(tzinfo=UTC)
+        return sorted(
+            pending,
+            key=lambda r: (
+                r.checked_at is not None,
+                r.checked_at or never,
+                r.status == "held",
+                r.requested_at,
+                r.id,
+            ),
+        )[:limit]
+
+    async def mark_checked(self, request_id: uuid.UUID, at: datetime) -> None:
+        found = self.tables.requests[request_id]
+        self.tables.requests[request_id] = replace(found, checked_at=at)
+
+    async def open_pacts(self, user_id: uuid.UUID) -> Sequence[uuid.UUID]:
+        tables = self._pacts.tables
+        return sorted(
+            m.pact_id
+            for m in tables.members.values()
+            if m.user_id == user_id
+            and m.left_at is None
+            and tables.pacts[m.pact_id].status not in ("pending", "completed", "ended")
+        )
+
+    async def export_keys(self, user_id: uuid.UUID) -> Sequence[str]:
+        mine = [r for r in self._exports.tables.rows.values() if r.user_id == user_id]
+        return [r.sink_key for r in sorted(mine, key=lambda r: (r.created_at, r.id))]
+
+    async def claim(self, request_id: uuid.UUID) -> ErasureRequestRecord | None:
+        found = self.tables.requests.get(request_id)
+        return None if found is None or found.status == "done" else found
+
+    async def mark_held(self, request_id: uuid.UUID) -> None:
+        found = self.tables.requests[request_id]
+        if found.status == "open":
+            self.tables.requests[request_id] = replace(found, status="held")
+
+    async def erase_user(
+        self,
+        user_id: uuid.UUID,
+        tombstone_id: uuid.UUID,
+        at: datetime,
+        exports_deleted: Sequence[str],
+    ) -> ErasureResult:
+        tables = self._identity.tables
+        user = tables.users[user_id]
+        for key in [k for k, v in tables.identities.items() if v == user_id]:
+            del tables.identities[key]
+        tables.refresh = {k: v for k, v in tables.refresh.items() if v.user_id != user_id}
+        tables.devices = {k: v for k, v in tables.devices.items() if v.user_id != user_id}
+        if user.email is not None:
+            address = user.email.lower()
+            tables.links = {k: v for k, v in tables.links.items() if v.email.lower() != address}
+        rows = self._outbox.tables.rows
+        for row_id in [k for k, v in rows.items() if v.message.user_id == user_id]:
+            del self._outbox.tables.by_key[rows[row_id].message.dedupe_key]
+            del rows[row_id]
+        exports = self._exports.tables.rows
+        gone = set(exports_deleted)
+        self._exports.tables.rows = {
+            k: v for k, v in exports.items() if not (v.user_id == user_id and v.sink_key in gone)
+        }
+        kept = sum(1 for v in self._exports.tables.rows.values() if v.user_id == user_id)
+        tables.users[user_id] = replace(user, email=None, display_name=None)
+        self.tables.erased[user_id] = at
+        self.tables.tombstones.append((user_id, tombstone_id))
+        return ErasureResult(exports_kept=kept, pacts=())
+
+    async def complete(self, request_id: uuid.UUID, at: datetime) -> None:
+        found = self.tables.requests[request_id]
+        self.tables.requests[request_id] = replace(found, status="done", completed_at=at)
+
+
+class InMemoryExportSink:
+    """``ExportSink`` over a dict. Tests only."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+        self.deleted: list[str] = []
+
+    async def put(self, key: str, data: bytes) -> None:
+        self.files[key] = data
+
+    async def get(self, key: str) -> bytes | None:
+        return self.files.get(key)
+
+    async def delete(self, key: str) -> None:
+        self.deleted.append(key)
+        self.files.pop(key, None)
+
+
+class RecordingBlobEraser:
+    """``BlobEraser`` that records each call; no blob exists. Tests only."""
+
+    def __init__(self) -> None:
+        self.calls: list[uuid.UUID] = []
+
+    async def erase_user_blobs(self, user_id: uuid.UUID) -> int:
+        self.calls.append(user_id)
+        return 0
+
+
+class StubLegalHold:
+    """``LegalHold`` holding the users in ``users`` and the subjects in ``subjects``."""
+
+    def __init__(self) -> None:
+        self.users: set[uuid.UUID] = set()
+        self.subjects: dict[str, set[uuid.UUID]] = {}
+        self.asked: list[tuple[str, tuple[uuid.UUID, ...]]] = []
+
+    async def user_held(self, user_id: uuid.UUID) -> bool:
+        self.asked.append(("user", (user_id,)))
+        return user_id in self.users
+
+    async def held_subjects(self, kind: str, ids: Sequence[uuid.UUID]) -> frozenset[uuid.UUID]:
+        self.asked.append((kind, tuple(ids)))
+        named = self.users if kind == "user" else self.subjects.get(kind, set())
+        return frozenset(i for i in ids if i in named)
+
+
+class TrustLegalHold:
+    """``LegalHold`` over the in-memory trust and planning rows, with ``SqlLegalHold``'s rule
+    (round 4): a user is held while an active ``report_target`` hold names the user or a planned
+    session the user owns; no other kind is held. It reads the stores' current tables on every
+    call, since a rolled-back unit swaps them for its snapshot. Tests only."""
+
+    def __init__(
+        self, trust: InMemoryTrustStore, planning: InMemoryPlanningStore | None = None
+    ) -> None:
+        self.trust = trust
+        self.planning = planning
+
+    def _held(self) -> frozenset[uuid.UUID]:
+        subjects = {
+            h.subject_id
+            for h in self.trust.tables.holds.values()
+            if h.released_at is None and h.subject_kind == "report_target"
+        }
+        sessions = self.planning.tables.sessions.values() if self.planning is not None else ()
+        owners = {s.user_id for s in sessions if s.id in subjects}
+        return frozenset(subjects | owners)
+
+    async def user_held(self, user_id: uuid.UUID) -> bool:
+        return user_id in self._held()
+
+    async def held_subjects(self, kind: str, ids: Sequence[uuid.UUID]) -> frozenset[uuid.UUID]:
+        if kind != HOLD_USER:
+            return frozenset()
+        held = self._held()
+        return frozenset(i for i in ids if i in held)
+
+
+class FakeAssetRetention:
+    """``AssetRetention`` over in-memory media states, with the pure day-91 rule. Tests only."""
+
+    def __init__(self, settings: Settings = DEFAULTS) -> None:
+        self.settings = settings
+        self.assets: dict[uuid.UUID, MediaAssetState] = {}
+
+    async def expire_due(self, now: datetime, held: LegalHold) -> int:
+        due = [
+            asset_id
+            for asset_id, state in sorted(self.assets.items())
+            if state.status != MediaStatus.EXPIRED and asset_expired(state, now, self.settings)
+        ]
+        kept = await held.held_subjects("media_asset", due) if due else frozenset()
+        expired = 0
+        for asset_id in due:
+            if asset_id in kept:
+                continue
+            self.assets[asset_id] = replace(self.assets[asset_id], status=MediaStatus.EXPIRED)
+            expired += 1
+        return expired
+
+
+@dataclass
+class RetentionRow:
+    """One row a retention step may prune: its candidate and the instant its retention runs out
+    from (``family_expires_at``, ``expires_at``, or the outbox row's sent or given-up instant;
+    ``None`` for an outbox row still due), and when its file delete last failed (an export's
+    ``delete_attempted_at``, rework round 3)."""
+
+    candidate: RetentionCandidate
+    at: datetime | None
+    attempted_at: datetime | None = None
+
+
+class InMemoryRetentionUnit:
+    """``RetentionStore`` over ``rows`` (kind -> rows), shared between units. Tests only."""
+
+    def __init__(self, rows: dict[str, list[RetentionRow]]) -> None:
+        self.rows = rows
+        self._pending: list[tuple[str, set[uuid.UUID]]] = []
+        self._marks: list[tuple[set[uuid.UUID], datetime]] = []
+        self.committed = False
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self._pending = []
+        self._marks = []
+
+    async def due(
+        self, kind: str, before: datetime, limit: int, offset: int = 0
+    ) -> Sequence[RetentionCandidate]:
+        due = [r for r in self.rows.get(kind, []) if r.at is not None and r.at < before]
+        # As the SQL: untried rows first, then failed ones by their last attempt (F-m9).
+        never = datetime.min.replace(tzinfo=UTC)
+        due.sort(
+            key=lambda r: (
+                r.attempted_at is not None,
+                r.attempted_at or never,
+                r.at or never,
+                r.candidate.id,
+            )
+        )
+        return [r.candidate for r in due[offset : offset + limit]]
+
+    async def remove(self, kind: str, ids: Sequence[uuid.UUID]) -> int:
+        self._pending.append((kind, set(ids)))
+        return len(set(ids) & {r.candidate.id for r in self.rows.get(kind, [])})
+
+    async def mark_delete_failed(self, ids: Sequence[uuid.UUID], at: datetime) -> None:
+        self._marks.append((set(ids), at))
+
+    async def commit(self) -> None:
+        for ids, at in self._marks:
+            for kind, rows in self.rows.items():
+                self.rows[kind] = [
+                    replace(r, attempted_at=at) if r.candidate.id in ids else r for r in rows
+                ]
+        for kind, ids in self._pending:
+            self.rows[kind] = [r for r in self.rows.get(kind, []) if r.candidate.id not in ids]
+        self._pending = []
+        self._marks = []
+        self.committed = True

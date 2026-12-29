@@ -1,6 +1,7 @@
 """The tick job (W5, W6, W7): the outbox drain step, off without a push sender, and the planning
 steps (auto-plan, then plan-lock) and the check-in steps (auto-end, expire-dispute, mark-missed,
-auto-approve, week close), off without a database; the idle heartbeat with none of them.
+auto-approve, week close), off without a database; the retention steps, off without a database,
+and the erasure step, off without the erasure login (W10); the idle heartbeat with none of them.
 """
 
 from __future__ import annotations
@@ -14,9 +15,12 @@ import pytest
 
 from cotraining import composition
 from cotraining.app.checkin.tick import CheckInTick
+from cotraining.app.erasure.model import ErasureCounts
+from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.outbox import DrainReport, OutboxDrainer
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import OutboxMessage
+from cotraining.app.retention.tick import RetentionCounts, RetentionTick
 from cotraining.jobs import tick
 from cotraining.settings import DEFAULTS, Settings
 from tests.fakes import (
@@ -69,13 +73,14 @@ def test_without_a_drainer_the_tick_is_the_idle_heartbeat(
     lines: list[str] = []
     assert tick.run_tick(DEFAULTS, None, None, log=lines.append) == 0
     assert calls == [("tick", DEFAULTS)]
-    assert lines == [tick.DRAIN_OFF, tick.PLANNING_OFF]
+    assert lines == [tick.DRAIN_OFF, tick.PLANNING_OFF, tick.RETENTION_OFF, tick.ERASURE_OFF]
 
 
 def test_main_wires_no_drainer_and_no_planner_without_a_database(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+    monkeypatch.delenv("COTRAINING_DATABASE_URL_ERASURE", raising=False)
     seen: list[object] = []
 
     def fake_run_tick(
@@ -84,13 +89,15 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
         planner: PlanningTick | None,
         *,
         checkin: CheckInTick | None = None,
+        retention: RetentionTick | None = None,
+        erasure: ErasureTick | None = None,
     ) -> int:
-        seen.append((drainer, planner, checkin))
+        seen.append((drainer, planner, checkin, retention, erasure))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [(None, None, None)]
+    assert seen == [(None, None, None, None, None)]
 
 
 async def test_the_loop_drains_and_beats_and_outlives_a_failed_drain(tmp_path: Path) -> None:
@@ -181,6 +188,8 @@ def test_with_a_drainer_run_tick_runs_the_drain_loop(
     assert path.exists()
     assert lines == [
         tick.PLANNING_OFF,
+        tick.RETENTION_OFF,
+        tick.ERASURE_OFF,
         "tick: outbox sent=1 retried=0 given_up=0 held=0",
         "tick: outbox drain failed: RuntimeError",
         "tick stopped",
@@ -264,6 +273,8 @@ def test_with_a_planner_run_tick_runs_the_beat_loop(
     assert tick.run_tick(settings, None, planner, log=lines.append) == 0  # type: ignore[arg-type]
     assert lines == [
         tick.DRAIN_OFF,
+        tick.RETENTION_OFF,
+        tick.ERASURE_OFF,
         "tick: planning auto_planned=1 locked=2",
         "tick stopped",
     ]
@@ -397,7 +408,14 @@ def test_with_only_a_check_in_run_tick_runs_the_beat_loop(
     settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
     checkin = _CheckIn([])
     assert tick.run_tick(settings, None, None, checkin=checkin, log=lines.append) == 0  # type: ignore[arg-type]
-    assert lines == [tick.DRAIN_OFF, tick.PLANNING_OFF, CHECKIN_LINE, "tick stopped"]
+    assert lines == [
+        tick.DRAIN_OFF,
+        tick.PLANNING_OFF,
+        tick.RETENTION_OFF,
+        tick.ERASURE_OFF,
+        CHECKIN_LINE,
+        "tick stopped",
+    ]
 
 
 def test_no_database_builds_no_check_in_and_creates_no_engine(
@@ -423,3 +441,229 @@ def test_a_database_url_builds_a_check_in_on_its_engine(monkeypatch: pytest.Monk
     monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
     assert isinstance(composition.build_checkin_tick(DEFAULTS), CheckInTick)
     assert len(made) == 1
+
+
+# --- W10 (wp9-erasure-export-retention): retention and erasure ---------------------------------
+
+
+class _Retention:
+    def __init__(
+        self, calls: list[str], *, fail: bool = False, errors: tuple[str, ...] = ()
+    ) -> None:
+        self.calls = calls
+        self.fail = fail
+        self.errors = errors
+
+    async def run_once(self) -> RetentionCounts:
+        self.calls.append("retention")
+        if self.fail:
+            raise RuntimeError("synthetic failure: user-synthetic-a")
+        return RetentionCounts(
+            pruned={"refresh_token": 2, "outbox": 1}, held=1, assets=0, export_errors=self.errors
+        )
+
+
+class _Erasure:
+    def __init__(
+        self,
+        calls: list[str],
+        *,
+        fail: bool = False,
+        errors: tuple[str, ...] = (),
+        overdue: int = 0,
+        failures: tuple[str, ...] = (),
+    ) -> None:
+        self.calls = calls
+        self.fail = fail
+        self.errors = errors
+        self.overdue = overdue
+        self.failures = failures
+
+    async def complete_due(self) -> ErasureCounts:
+        self.calls.append("erasure")
+        if self.fail:
+            raise RuntimeError("synthetic failure: user-synthetic-a")
+        return ErasureCounts(
+            done=1,
+            held=2,
+            blocked=3,
+            exports_kept=4,
+            export_errors=self.errors,
+            overdue=self.overdue,
+            failures=self.failures,
+        )
+
+
+RETENTION_LINE = "tick: retention refresh_token=2 outbox=1 held=1 assets=0"
+ERASURE_LINE = "tick: erasure done=1 held=2 blocked=3 exports_kept=4"
+
+
+async def test_each_beat_runs_retention_and_erasure_after_check_in_and_before_the_drain(
+    tmp_path: Path,
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=_OrderedDrainer(calls),  # type: ignore[arg-type]
+        planner=_OrderedPlanner(calls),  # type: ignore[arg-type]
+        checkin=_CheckIn(calls),  # type: ignore[arg-type]
+        retention=_Retention(calls),  # type: ignore[arg-type]
+        erasure=_Erasure(calls),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert calls == ["auto_plan", "lock", *_CheckIn.STEPS, "retention", "erasure", "drain"]
+    assert RETENTION_LINE in lines
+    assert ERASURE_LINE in lines
+
+
+async def test_a_failed_retention_or_erasure_is_logged_by_class_and_the_beat_goes_on(
+    tmp_path: Path,
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    path = tmp_path / "hb"
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        path,
+        retention=_Retention(calls, fail=True),  # type: ignore[arg-type]
+        erasure=_Erasure(calls, fail=True),  # type: ignore[arg-type]
+        stop=_Stop(after=2),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert beats == 2
+    assert path.exists()
+    assert calls == ["retention", "erasure", "retention", "erasure"]
+    assert (
+        lines
+        == [
+            "tick: retention failed: RuntimeError",
+            "tick: erasure failed: RuntimeError",
+        ]
+        * 2
+    )
+    assert all("user-synthetic" not in line for line in lines)
+
+
+async def test_a_failed_export_delete_is_logged_by_class_only(tmp_path: Path) -> None:
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        erasure=_Erasure([], errors=("OSError", "OSError")),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert ERASURE_LINE + " export_errors=OSError,OSError" in lines
+
+
+async def test_failed_requests_overdue_and_failed_export_files_are_logged_by_class_only(
+    tmp_path: Path,
+) -> None:
+    # Review of round 2: F-M1 failures, F-m2 overdue, F-M2 retention export errors.
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        retention=_Retention([], errors=("OSError",)),  # type: ignore[arg-type]
+        erasure=_Erasure([], overdue=1, failures=("RuntimeError",)),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert RETENTION_LINE + " export_errors=OSError" in lines
+    assert ERASURE_LINE + " overdue=1 failures=RuntimeError" in lines
+    assert all("user-synthetic" not in line for line in lines)
+
+
+def test_with_only_retention_and_erasure_run_tick_runs_the_beat_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(name: str, settings: Settings) -> int:
+        raise AssertionError("the idle heartbeat must not run when there is a step")
+
+    monkeypatch.setattr(tick, "run_job", refuse)
+    monkeypatch.setattr(tick, "heartbeat_path", lambda: tmp_path / "heartbeat")
+    monkeypatch.setattr(tick, "StopOnSignal", lambda: _Stop(after=1))
+    lines: list[str] = []
+    settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
+    assert (
+        tick.run_tick(
+            settings,
+            None,
+            None,
+            retention=_Retention([]),  # type: ignore[arg-type]
+            erasure=_Erasure([]),  # type: ignore[arg-type]
+            log=lines.append,
+        )
+        == 0
+    )
+    assert lines == [
+        tick.DRAIN_OFF,
+        tick.PLANNING_OFF,
+        RETENTION_LINE,
+        ERASURE_LINE,
+        "tick stopped",
+    ]
+
+
+def test_no_database_builds_no_retention_and_creates_no_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+
+    def refuse() -> object:
+        raise AssertionError("no engine may be created without a database URL")
+
+    monkeypatch.setattr(composition, "create_engine_from_env", refuse)
+    assert composition.build_retention_tick(DEFAULTS) is None
+
+
+def test_a_database_url_builds_retention_on_its_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://synthetic@127.0.0.1/x")
+    monkeypatch.delenv("COTRAINING_EXPORT_DIR", raising=False)
+    made: list[object] = []
+
+    def fake_engine() -> object:
+        made.append(object())
+        return made[-1]
+
+    monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
+    assert isinstance(composition.build_retention_tick(DEFAULTS), RetentionTick)
+    assert len(made) == 1
+
+
+def test_no_erasure_login_builds_no_erasure_step_and_creates_no_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The tick's ct_jobs URL is not enough: only the erasure login may run the step (ADR-05).
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://synthetic@127.0.0.1/x")
+    monkeypatch.delenv("COTRAINING_DATABASE_URL_ERASURE", raising=False)
+
+    def refuse(*_: object) -> object:
+        raise AssertionError("no engine may be created without the erasure login")
+
+    monkeypatch.setattr(composition, "create_engine", refuse)
+    monkeypatch.setattr(composition, "create_engine_from_env", refuse)
+    assert composition.build_erasure_tick(DEFAULTS) is None
+
+
+def test_an_erasure_url_builds_the_erasure_step_on_that_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "postgresql+asyncpg://synthetic-erasure@127.0.0.1/x"
+    monkeypatch.setenv("COTRAINING_DATABASE_URL_ERASURE", url)
+    seen: list[object] = []
+
+    def fake_engine(value: object) -> object:
+        seen.append(value)
+        return object()
+
+    monkeypatch.setattr(composition, "create_engine", fake_engine)
+    assert isinstance(composition.build_erasure_tick(DEFAULTS), ErasureTick)
+    assert seen == [url]

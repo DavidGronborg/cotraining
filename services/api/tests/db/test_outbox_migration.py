@@ -11,7 +11,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from cotraining.adapters.db.roles import API, JOBS, OWNER, READONLY
-from tests.db.support import INSUFFICIENT_PRIVILEGE, TestDb, downgrade, sqlstate, upgrade
+from tests.db.support import (
+    HEAD_REVISION,
+    INSUFFICIENT_PRIVILEGE,
+    TestDb,
+    downgrade,
+    sqlstate,
+    upgrade,
+)
 
 AT = datetime(2026, 12, 26, 9, 30, tzinfo=UTC)
 USER = uuid.UUID(int=1)
@@ -87,7 +94,7 @@ async def test_upgrade_creates_the_outbox_owned_by_ct_owner(fresh_db: TestDb) ->
         "SELECT count(*) FROM pg_indexes WHERE indexname = 'notification_outbox_due_idx'",
     )
     assert index == 1
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
 
 
 async def test_a_duplicate_dedupe_key_is_refused(fresh_db: TestDb) -> None:
@@ -128,7 +135,7 @@ async def test_downgrade_to_0003_drops_the_outbox_and_the_token_grant(fresh_db: 
     assert await _scalar(fresh_db, "SELECT count(*) FROM devices") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
 
 
 async def test_ct_readonly_never_reads_the_push_text(fresh_db: TestDb) -> None:
@@ -150,8 +157,15 @@ async def test_ct_jobs_updates_only_the_delivery_columns(fresh_db: TestDb) -> No
         ),
         user=JOBS,
     )
-    await _refused(fresh_db, JOBS, "DELETE FROM notification_outbox")
     await _refused(fresh_db, JOBS, "UPDATE notification_outbox SET payload = '{}'::jsonb")
+    # Since revision 0010 (W10) retention deletes delivered rows as ct_jobs; ct_api never deletes.
+    await _refused(fresh_db, API, "DELETE FROM notification_outbox")
+
+
+async def test_at_0008_ct_jobs_cannot_delete_the_outbox(fresh_db: TestDb) -> None:
+    await asyncio.to_thread(upgrade, fresh_db.name, "0008")
+    await _exec(fresh_db, _user(), _device(), _message(2))
+    await _refused(fresh_db, JOBS, "DELETE FROM notification_outbox")
 
 
 async def test_at_0004_ct_jobs_neither_inserts_nor_reads_the_key(fresh_db: TestDb) -> None:

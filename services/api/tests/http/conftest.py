@@ -98,6 +98,9 @@ def container_for(world: World, *, google: bool = True) -> Container:
         stats=_stats(world),
         reports=_reports(world),
         admin=_admin(world),
+        # W10: an ``ErasureWorld`` carries them; any other world answers 503 on their routes.
+        erasure=getattr(world, "erasure", None),
+        exports=getattr(world, "exports", None),
     )
 
 

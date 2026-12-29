@@ -11,7 +11,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from cotraining.adapters.db.roles import API, JOBS, OWNER, READONLY
-from tests.db.support import INSUFFICIENT_PRIVILEGE, TestDb, downgrade, sqlstate, upgrade
+from tests.db.support import (
+    HEAD_REVISION,
+    INSUFFICIENT_PRIVILEGE,
+    TestDb,
+    downgrade,
+    sqlstate,
+    upgrade,
+)
 
 PLANNING_TABLES = ("pact_weeks", "week_plans", "planned_sessions", "reschedule_requests")
 AT = datetime(2026, 12, 26, 9, 30, tzinfo=UTC)
@@ -94,7 +101,7 @@ async def test_upgrade_creates_the_planning_tables_owned_by_ct_owner(fresh_db: T
             f"SELECT tableowner FROM pg_tables WHERE tablename = '{table}'",  # noqa: S608 - constant names
         )
         assert owner == OWNER, table
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION
 
 
 async def test_a_week_starts_on_a_monday_and_is_unique_per_pact(fresh_db: TestDb) -> None:
@@ -218,4 +225,4 @@ async def test_downgrade_to_0004_drops_the_planning_tables_and_the_jobs_grants(
     assert await _scalar(fresh_db, "SELECT count(*) FROM pacts") == 1
 
     await asyncio.to_thread(upgrade, fresh_db.name)
-    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == "0009"
+    assert await _scalar(fresh_db, "SELECT version_num FROM alembic_version") == HEAD_REVISION

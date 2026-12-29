@@ -1,12 +1,13 @@
 """The SQLAlchemy unit of work: one connection, one explicit transaction, ``INSERT ... RETURNING``.
 
 Runs as ``ct_api`` or ``ct_jobs``, which hold ``INSERT`` on the five content columns and
-``SELECT (seq)`` on ``domain_events`` and nothing else there (``cotraining.adapters.db.grants``).
-Projection writes go through ``identity``, ``pacts``, ``outbox`` (W5) and ``planning`` (W6) on the
-same connection,
+``SELECT (seq)`` on ``domain_events`` and nothing else there (``cotraining.adapters.db.grants``),
+and, for the tick's erasure step, as ``ct_erasure`` (W10), which also updates ``actor_id`` and
+``payload``. Projection writes go through ``identity``, ``pacts``, ``outbox`` (W5) and
+``planning`` (W6) on the same connection,
 so they share the transaction; so do the game projections through ``stats`` (W7), built with the
-unit's ``Settings`` because the projection hook folds with them, and reports, blocks and legal
-holds through ``trust`` (W10).
+unit's ``Settings`` because the projection hook folds with them, reports, blocks and legal
+holds through ``trust`` (W10), and ``erasure`` and ``exports`` (W10).
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from sqlalchemy import DateTime, Uuid, bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncTransaction
 
+from cotraining.adapters.db.erasure import SqlErasureStore
+from cotraining.adapters.db.export import SqlExportStore
 from cotraining.adapters.db.identity import SqlIdentityStore
 from cotraining.adapters.db.outbox import SqlOutboxStore
 from cotraining.adapters.db.pacts import SqlPactStore
@@ -84,6 +87,17 @@ class SqlUnitOfWork:
     def trust(self) -> SqlTrustStore:
         """Reports, blocks and legal holds over this transaction's connection (W10)."""
         return SqlTrustStore(self.connection)
+
+    @property
+    def erasure(self) -> SqlErasureStore:
+        """Account deletion over this transaction's connection (W10): the request as ``ct_api``,
+        the completion step when the engine's login is ``ct_erasure``."""
+        return SqlErasureStore(self.connection)
+
+    @property
+    def exports(self) -> SqlExportStore:
+        """The data export's reads and rows over this transaction's connection (W10)."""
+        return SqlExportStore(self.connection)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()

@@ -2,7 +2,10 @@
 
 ``current_user`` answers 401 to a missing or malformed ``Authorization`` header before the
 container is built, so an unconfigured service still answers 401, never 503, to an
-unauthenticated request. Every non-public router depends on it.
+unauthenticated request. Every non-public router depends on it. It also answers 401, with the
+same body, to a valid token of a user whose erasure is requested: the request cuts every route,
+reads included, in this one place (W10 rework round 2, F-M1; ``tests/http/test_erasure_access.py``
+enumerates the routes).
 
 ``require_member`` is the one membership check of every ``/v1/pacts/{pact_id}`` route (AC-X7,
 E2-6): it runs after ``current_user`` and before the body is validated, and answers 404 with one
@@ -51,18 +54,22 @@ def get_container(request: Request) -> Container:
     return container
 
 
-def current_user(
+async def current_user(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)],
 ) -> UUID:
-    """The signed-in user's id from a valid access token; 401 otherwise."""
+    """The signed-in user's id from a valid access token of a user whose erasure is not
+    requested; 401 otherwise."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _UNAUTHORIZED
     container = get_container(request)
     try:
-        return container.access_tokens.verify(credentials.credentials)
+        user_id = container.access_tokens.verify(credentials.credentials)
     except InvalidAccessToken:
         raise _UNAUTHORIZED from None
+    if not await container.identity.access_open(user_id):
+        raise _UNAUTHORIZED
+    return user_id
 
 
 ContainerDep = Annotated[Container, Depends(get_container)]

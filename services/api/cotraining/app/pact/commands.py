@@ -500,6 +500,9 @@ class PactService:
 
         One command, one event: ``pact_renewed`` carries ``new_pact_id``, so replay derives the
         next pact from it (AC-X2). Both members sign the new pact again (AC-2.3).
+
+        A member whose deletion is requested or done has left: the renewal is refused with
+        ``partner_left``, so no new pending pact holds them (W10 rework round 3, F-M3).
         """
         new_id = self._ids.new_id()
 
@@ -510,6 +513,10 @@ class PactService:
             if pact.status == PactStatus.ENDED.value:
                 raise PactConflict(PactHandlerCode.PARTNER_LEFT.value)
             current = _current(members)
+            for member in current:
+                user = await uow.identity.get_user(member.user_id)
+                if user is None or user.erasure_requested_at is not None:
+                    raise PactConflict(PactHandlerCode.PARTNER_LEFT.value)
             for i, first in enumerate(current):
                 for second in current[i + 1 :]:
                     if await uow.trust.blocked_between(first.user_id, second.user_id):

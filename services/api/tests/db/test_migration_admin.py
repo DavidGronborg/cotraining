@@ -3,10 +3,11 @@
 The Azure Flexible Server admin is not a superuser. On PostgreSQL 16 a role it creates gives it
 ADMIN only (no SET, no INHERIT), and ``ALTER ... OWNER TO ct_owner`` needs SET ROLE on
 ``ct_owner`` and CREATE on schema ``public`` for ``ct_owner``. Revision 0001 grants the first, and
-revisions 0001 to 0006, 0008 and 0009 grant the second, when ``current_user`` is not a superuser (W4
-hosting round 2 decisions 13 and 14; 0004 is W5's outbox, 0005 W6's planning, 0006 W7's
-check-in; 0007, W7's rescue, changes no ownership and needs no such grant; 0008 is W7's game
-projections; 0009 is W10's reports, blocks and legal holds). These tests run
+revisions 0001 to 0006, 0008, 0009 and 0010 grant the second, when ``current_user`` is not a
+superuser (W4 hosting round 2 decisions 13 and 14; 0004 is W5's outbox, 0005 W6's planning, 0006
+W7's check-in; 0007, W7's rescue, changes no ownership and needs no such grant; 0008 is W7's game
+projections; 0009 is W10's reports, blocks and legal holds; 0010 is W10's erasure and export
+tables). These tests run
 every revision, ``upgrade head`` and ``downgrade base``, logged in as such an admin that owns the
 database, and show, on stripped copies of the revisions, that each grant is what makes it pass.
 
@@ -35,6 +36,7 @@ from cotraining.adapters.db.roles import ALL_ROLES, OWNER
 from tests.db.support import (
     ALEMBIC_INI,
     API_DIR,
+    HEAD_REVISION,
     HOST,
     PLACEHOLDER,
     PORT,
@@ -115,7 +117,9 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
         cfg = _admin_config(fresh_db.name, admin)
         await asyncio.to_thread(command.upgrade, cfg, "head")
 
-        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0009",)]
+        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [
+            (HEAD_REVISION,)
+        ]
         superuser = f"SELECT rolsuper FROM pg_roles WHERE rolname = '{admin}'"  # noqa: S608 - generated letters only
         assert await _rows(fresh_db, superuser) == [(False,)]
         owners = await _rows(fresh_db, "SELECT tablename, tableowner FROM pg_tables")
@@ -143,7 +147,9 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
 
         # A rerun at head changes nothing.
         await asyncio.to_thread(command.upgrade, cfg, "head")
-        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [("0009",)]
+        assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [
+            (HEAD_REVISION,)
+        ]
 
         kept = await _roles_used_elsewhere(fresh_db)
         await asyncio.to_thread(command.downgrade, cfg, "base")
@@ -222,6 +228,12 @@ STRIPPED = [
         "    op.execute(_SCHEMA_CREATE_GRANT)\n",
         "permission denied for schema public",
         id="0009-without-schema-create",
+    ),
+    pytest.param(
+        "0010_erasure_export_retention.py",
+        "    op.execute(_SCHEMA_CREATE_GRANT)\n",
+        "permission denied for schema public",
+        id="0010-without-schema-create",
     ),
 ]
 

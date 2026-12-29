@@ -37,7 +37,16 @@ only; ``ct_readonly`` reads the three tables and the four new ledger columns. Th
 (revision 0009, W10 wp9-report-block-admin): ``ct_api`` reads and inserts ``reports``, ``blocks``
 and ``legal_holds``, updates only a report's ``status``, ``closed_at``, ``closed_by`` and
 ``outcome`` and a hold's ``released_at`` and ``released_by``, and deletes nothing; ``ct_readonly``
-reads the three tables; ``ct_jobs`` and ``ct_erasure`` get nothing.
+reads the three tables; ``ct_jobs`` and ``ct_erasure`` get nothing in 0009. Erasure, export and
+retention (revision 0010, W10 wp9-erasure-export-retention): ``ct_erasure`` gains INSERT on the
+event content columns and exactly the reads, updates and deletes of the deletion step
+(``cotraining.adapters.db.erasure``); ``ct_api`` sets ``users.erasure_requested_at`` and reads and
+inserts ``erasure_requests`` and ``data_exports`` (and executes ``ct_export_events``, a function,
+which this matrix does not list); ``ct_jobs`` deletes expired refresh tokens, magic links, stale
+invites and delivered outbox rows and marks an export expired or its failed delete attempt;
+``ct_readonly`` reads the new tables and columns; ``ct_erasure`` and ``ct_jobs`` read
+``legal_holds (released_at, subject_id, subject_kind)``, for the legal-hold check, and nothing of
+``reports`` or ``blocks`` (round 4).
 """
 
 from __future__ import annotations
@@ -93,6 +102,18 @@ _CHECKIN_UPDATE: frozenset[str] = frozenset(
 )
 
 
+# ct_erasure on a table whose rows of the erased user it deletes (W10).
+_DELETER = RoleGrant(table_privileges=frozenset({"SELECT", "DELETE"}))
+
+
+def _pruner(*columns: str) -> RoleGrant:
+    """ct_jobs on a table retention prunes: DELETE, and SELECT on the columns it filters on."""
+    return RoleGrant(
+        table_privileges=frozenset({"DELETE"}),
+        column_privileges={"SELECT": frozenset(columns)},
+    )
+
+
 def _readonly(*columns: str) -> RoleGrant:
     """ct_readonly on an identity table: SELECT on the named columns only."""
     return RoleGrant(column_privileges={"SELECT": frozenset(columns)})
@@ -106,25 +127,48 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             column_privileges={
                 "UPDATE": frozenset({"actor_id", "payload"}),
                 "SELECT": frozenset({"seq", "pact_id", "actor_id", "payload"}),
+                # The completion step writes its one event, user_erased (W10).
+                "INSERT": frozenset({"pact_id", "actor_id", "type", "payload", "occurred_at"}),
             },
         ),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
     "users": {
-        API: _api(update={"email", "display_name", "timezone", "locale"}),
+        API: _api(update={"email", "display_name", "timezone", "locale", "erasure_requested_at"}),
         # The plan-lock step reads the recipients' name, zone and language (W6).
         JOBS: RoleGrant(
             column_privileges={"SELECT": frozenset({"id", "display_name", "timezone", "locale"})}
         ),
-        READONLY: _readonly("id", "display_name", "timezone", "locale", "created_at"),
+        # The completion step clears the names and stamps erased_at (W10).
+        ERASURE: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset(
+                    {"id", "email", "display_name", "erasure_requested_at", "erased_at"}
+                ),
+                "UPDATE": frozenset({"email", "display_name", "erased_at"}),
+            }
+        ),
+        READONLY: _readonly(
+            "id",
+            "display_name",
+            "timezone",
+            "locale",
+            "created_at",
+            "erasure_requested_at",
+            "erased_at",
+        ),
     },
     "auth_identities": {
         API: _api(),
+        ERASURE: _DELETER,
         # Not subject: for the email provider it is the address (W3 decision 11).
         READONLY: _readonly("id", "user_id", "provider", "created_at"),
     },
     "refresh_tokens": {
         API: _api(update={"used_at", "revoked_at"}),
+        ERASURE: _DELETER,
+        # Retention deletes a family once it can no longer be used (W10).
+        JOBS: _pruner("id", "user_id", "family_expires_at"),
         READONLY: _readonly(
             "id",
             "family_id",
@@ -138,6 +182,8 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     },
     "magic_links": {
         API: _api(update={"consumed_at"}),
+        ERASURE: _DELETER,
+        JOBS: _pruner("id", "expires_at"),
         READONLY: _readonly("id", "issued_at", "expires_at", "consumed_at"),
     },
     "devices": {
@@ -154,6 +200,7 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
         ),
         # The drain reads the push tokens of a recipient's devices (W5 decision 6).
         JOBS: RoleGrant(column_privileges={"SELECT": frozenset({"user_id", "expo_push_token"})}),
+        ERASURE: _DELETER,
         READONLY: _readonly(
             "id", "user_id", "platform", "dual_capture", "os_version", "app_version", "last_seen_at"
         ),
@@ -181,6 +228,14 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 )
             }
         ),
+        # The forfeit text of a pact the erased user created is cleared (W10); completion waits
+        # while the user sits in a pact that has not ended (status, rework round 2).
+        ERASURE: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"id", "created_by", "status"}),
+                "UPDATE": frozenset({"forfeit_text"}),
+            }
+        ),
         READONLY: _readonly(
             "id",
             "status",
@@ -204,21 +259,36 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 "SELECT": frozenset({"pact_id", "user_id", "weekly_target", "left_at"})
             }
         ),
+        ERASURE: RoleGrant(
+            column_privileges={"SELECT": frozenset({"pact_id", "user_id", "left_at"})}
+        ),
         READONLY: _readonly(
             "pact_id", "user_id", "joined_at", "signed_at", "weekly_target", "left_at"
         ),
     },
     "invites": {
         API: _api(update={"accepted_by", "accepted_at"}),
+        # An unaccepted invite the erased user issued is deleted; retention deletes stale ones.
+        ERASURE: RoleGrant(
+            table_privileges=frozenset({"DELETE"}),
+            column_privileges={"SELECT": frozenset({"id", "issued_by", "accepted_by"})},
+        ),
+        JOBS: _pruner("id", "issued_by", "expires_at", "accepted_by"),
         READONLY: _readonly(
             "id", "pact_id", "issued_by", "issued_at", "expires_at", "accepted_by", "accepted_at"
         ),
     },
-    # The outbox (revision 0004, W5 decision 6): no DELETE for anyone. ct_jobs inserts since 0005
-    # (W6: the plan-lock step enqueues plan_locked), with SELECT (dedupe_key) for ON CONFLICT.
+    # The outbox (revision 0004, W5 decision 6). ct_jobs inserts since 0005 (W6: the plan-lock
+    # step enqueues plan_locked), with SELECT (dedupe_key) for ON CONFLICT. Since 0010 retention
+    # deletes delivered or given-up rows (ct_jobs) and erasure the user's rows (ct_erasure).
     "notification_outbox": {
         API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        ERASURE: RoleGrant(
+            table_privileges=frozenset({"DELETE"}),
+            column_privileges={"SELECT": frozenset({"id", "user_id", "payload"})},
+        ),
         JOBS: RoleGrant(
+            table_privileges=frozenset({"DELETE"}),
             column_privileges={
                 "SELECT": frozenset(
                     {
@@ -258,6 +328,7 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     # The planning tables (revision 0005, W6 wp3-planning-api).
     "pact_weeks": {
         API: _api(update={"status", "locked_at"}),
+        ERASURE: RoleGrant(column_privileges={"SELECT": frozenset({"id", "pact_id"})}),
         # Week close writes the outcome, its instant and the streak (W7).
         JOBS: _api(update={"status", "locked_at", "closed_at", "streak_after"}),
         READONLY: _readonly(
@@ -283,6 +354,13 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             delete=True,
         ),
         JOBS: _api(update=set(_CHECKIN_UPDATE)),
+        # Erasure clears a session's free text (W10).
+        ERASURE: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"id", "pact_week_id", "user_id"}),
+                "UPDATE": frozenset({"label", "tags", "dispute_reason"}),
+            }
+        ),
         # Not label, tags or dispute_reason: a session's free text (W6, W7).
         READONLY: _readonly(
             "id",
@@ -358,6 +436,13 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 for privilege in ("SELECT", "INSERT")
             }
         ),
+        # The copied forfeit text of a pact the erased user created is cleared (W10).
+        ERASURE: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"id", "pact_id"}),
+                "UPDATE": frozenset({"forfeit_text"}),
+            }
+        ),
         # Not forfeit_text: the pact's free text.
         READONLY: _readonly(
             "id",
@@ -377,16 +462,41 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     "game_facts": {
         API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
         JOBS: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        # The erased verifier's id goes, as the replay drops it with the payload's "by" (W10).
+        ERASURE: RoleGrant(
+            table_privileges=frozenset({"SELECT"}),
+            column_privileges={"UPDATE": frozenset({"verifier_id"})},
+        ),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
     "xp_entries": {
         API: _api(delete=True),
         JOBS: _api(delete=True),
+        ERASURE: _api(delete=True),  # rebuilt after the verifier is cleared (W10)
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
     "badge_awards": {
         API: _api(delete=True),
         JOBS: _api(delete=True),
+        ERASURE: _api(delete=True),  # rebuilt after the verifier is cleared (W10)
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    # Erasure, export and retention (revision 0010, W10 wp9-erasure-export-retention).
+    "erasure_requests": {
+        API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        ERASURE: RoleGrant(
+            table_privileges=frozenset({"SELECT"}),
+            column_privileges={"UPDATE": frozenset({"status", "completed_at", "checked_at"})},
+        ),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    "data_exports": {
+        API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        ERASURE: _DELETER,
+        JOBS: RoleGrant(
+            table_privileges=frozenset({"SELECT"}),
+            column_privileges={"UPDATE": frozenset({"status", "delete_attempted_at"})},
+        ),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
     # The trust tables (revision 0009, W10 wp9-report-block-admin): no delete, no free text.
@@ -401,5 +511,13 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     "legal_holds": {
         API: _api(update={"released_at", "released_by"}),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+        # The legal-hold check before an erasure completes and before retention deletes a row
+        # (revision 0010, round 4 of wp9-erasure-export-retention, union review F-M1).
+        ERASURE: RoleGrant(
+            column_privileges={"SELECT": frozenset({"released_at", "subject_id", "subject_kind"})}
+        ),
+        JOBS: RoleGrant(
+            column_privileges={"SELECT": frozenset({"released_at", "subject_id", "subject_kind"})}
+        ),
     },
 }

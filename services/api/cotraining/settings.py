@@ -166,6 +166,19 @@ class Settings:
     # --- Trust (W10, wp9-report-block-admin): see docs/DECISIONS.md W10 decisions ---
     report_review_hours: int = 24  # SPEC:220 AC-9.1: a report is reviewed within 24 hours
     admin_token_minutes: int = 15  # ARCHITECTURE 6: the admin token's lifetime, no refresh
+    # --- Erasure, export, retention (W10, wp9-erasure-export-retention): see docs/DECISIONS.md
+    # W10 (wp9-erasure-export-retention); proposals ---
+    erasure_completion_days: int = 30  # AC-9.2: DELETE /me completes within 30 days (W10 item 2)
+    erasure_batch: int = 10  # W10 decision 2: erasure requests one beat completes at most
+    export_ttl_hours: int = 24  # W10 decision 2: how long an export zip is readable (proposal)
+    retention_outbox_days: int = 30  # W10 decision 2: a sent or given-up push row (proposal)
+    retention_invite_grace_days: int = 30  # W10 decision 2: unaccepted invite after expiry
+    retention_magic_link_grace_hours: int = 24  # W10 decision 2: magic link after its expiry
+    retention_batch: int = 500  # W10 decision 2: rows one retention step deletes at most
+    # Rework round 2 (W10, wp9-erasure-export-retention-r2); proposals:
+    erasure_settle_seconds: int = 60  # a request completes no sooner: an in-flight call lands first
+    export_reuse_minutes: int = 60  # a ready export this young is returned again; 0 builds anew
+    retention_max_pages: int = 5  # pages of held rows one retention step looks past (proposal)
 
 
 DEFAULTS = Settings()

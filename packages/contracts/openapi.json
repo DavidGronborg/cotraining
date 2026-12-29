@@ -360,6 +360,60 @@
         "title": "DisputeBody",
         "type": "object"
       },
+      "ErasureResponse": {
+        "properties": {
+          "erasure_request_id": {
+            "format": "uuid",
+            "title": "Erasure Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "erasure_request_id"
+        ],
+        "title": "ErasureResponse",
+        "type": "object"
+      },
+      "ExportResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "export_id": {
+            "format": "uuid",
+            "title": "Export Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export_id",
+          "status",
+          "created_at",
+          "expires_at",
+          "size_bytes"
+        ],
+        "title": "ExportResponse",
+        "type": "object"
+      },
       "ForfeitResponse": {
         "description": "A ledger entry: the pact's forfeit text owed to the creditor; never an amount (E6-4).",
         "properties": {
@@ -2725,6 +2779,40 @@
       }
     },
     "/v1/me": {
+      "delete": {
+        "description": "Delete the account: access ends now and the data is anonymised within 30 days (AC-9.2).\n\nEvery refresh token is revoked and every device removed at once, every open pact is left\n(the partner's pact ends) and the user's blobs are erased. A repeated request answers the\nopen request's id.",
+        "operationId": "deleteMe",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such user"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete Me",
+        "tags": [
+          "me"
+        ]
+      },
       "get": {
         "description": "The signed-in user's profile and devices.",
         "operationId": "getMe",
@@ -2907,6 +2995,159 @@
           }
         ],
         "summary": "Remove Device",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/export": {
+      "post": {
+        "description": "Build a zip of the user's data, readable for a limited time (AC-9.2).",
+        "operationId": "requestExport",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such user"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Request Export",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/exports/{export_id}": {
+      "get": {
+        "description": "The status of one of the user's exports.",
+        "operationId": "getExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "not this user's export"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Export",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/exports/{export_id}/file": {
+      "get": {
+        "description": "The zip of one of the user's unexpired exports.",
+        "operationId": "getExportFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "the export zip"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "not this user's export, or expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Export File",
         "tags": [
           "me"
         ]

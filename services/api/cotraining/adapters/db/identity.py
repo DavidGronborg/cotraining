@@ -27,7 +27,9 @@ _TS = DateTime(timezone=True)
 _UNIQUE_VIOLATION = "23505"
 _PROFILE_COLUMNS = frozenset({"email", "display_name", "timezone", "locale"})
 
-_USER_COLUMNS = "u.id, u.email, u.display_name, u.timezone, u.locale, u.created_at"
+_USER_COLUMNS = (
+    "u.id, u.email, u.display_name, u.timezone, u.locale, u.created_at, u.erasure_requested_at"
+)
 _REFRESH_COLUMNS = (
     "id, family_id, user_id, token_hash, issued_at, expires_at, family_expires_at, used_at, "
     "revoked_at"
@@ -130,6 +132,7 @@ def _user(row: RowMapping) -> UserRecord:
         timezone=row["timezone"],
         locale=row["locale"],
         created_at=row["created_at"],
+        erasure_requested_at=row["erasure_requested_at"],
     )
 
 

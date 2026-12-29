@@ -14,6 +14,9 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from cotraining.adapters.auth import config
 from cotraining.adapters.auth.config import AuthNotConfigured
@@ -22,18 +25,26 @@ from cotraining.adapters.auth.email_logging import LoggingEmailSender
 from cotraining.adapters.auth.ids import Uuid7Ids
 from cotraining.adapters.auth.jwt_tokens import AccessTokenService
 from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifier, https_jwks
-from cotraining.adapters.db.config import database_configured
-from cotraining.adapters.db.engine import create_engine_from_env
+from cotraining.adapters.blobs import NoBlobsYet
+from cotraining.adapters.db.config import database_configured, erasure_database_url, export_dir
+from cotraining.adapters.db.engine import create_engine, create_engine_from_env
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
+from cotraining.adapters.db.retention import SqlRetentionUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
+from cotraining.adapters.export_files import LocalFileExportSink
+from cotraining.adapters.legal_hold import SqlLegalHold
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.checkin.tick import CheckInTick
+from cotraining.app.erasure.commands import ErasureService
+from cotraining.app.erasure.tick import ErasureTick
+from cotraining.app.export.service import ExportService
 from cotraining.app.identity.commands import IdentityService
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
-from cotraining.app.ports import PushSender
+from cotraining.app.ports import ExportSink, LegalHold, PushSender
+from cotraining.app.retention.tick import RetentionTick
 from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.settings import DEFAULTS, Settings
@@ -63,6 +74,29 @@ class Container:
     stats: StatsService
     reports: ReportService
     admin: AdminService
+    # W10 (wp9-erasure-export-retention): None answers 503 on their routes.
+    erasure: ErasureService | None = None
+    exports: ExportService | None = None
+
+
+def legal_hold(engine: AsyncEngine) -> LegalHold:
+    """The legal-hold port erasure and retention ask (W10 decision 5), over ``engine``.
+
+    ``SqlLegalHold`` reads revision 0009's ``legal_holds`` (round 4): the erasure tick passes its
+    ``ct_erasure`` engine and the retention tick its ``ct_jobs`` engine, the two logins revision
+    0010 grants the three columns the check reads. ``tests/test_legal_hold_seam.py`` fails if this
+    returns anything else while a migration has the hold.
+    """
+    return SqlLegalHold(engine)
+
+
+def export_sink() -> ExportSink | None:
+    """The export sink: a local directory from ``COTRAINING_EXPORT_DIR``, or ``None`` (W10).
+
+    The blob sink is the WP4 follow-up (D6); without a directory the export routes answer 503.
+    """
+    root = export_dir()
+    return None if root is None else LocalFileExportSink(Path(root))
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -116,6 +150,22 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         settings=settings,
         planning=planning,
     )
+    # DELETE /v1/me: the request phase as ct_api; no blob exists before WP4 (D6).
+    erasure = ErasureService(
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
+        clock=clock,
+        ids=ids,
+        settings=settings,
+        pacts=pacts,
+        blobs=NoBlobsYet(),
+    )
+    exports = ExportService(
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
+        clock=clock,
+        ids=ids,
+        settings=settings,
+        sink=export_sink(),
+    )
     return Container(
         identity=identity,
         access_tokens=access,
@@ -138,6 +188,8 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
             ids=ids,
             settings=settings,
         ),
+        erasure=erasure,
+        exports=exports,
     )
 
 
@@ -197,6 +249,48 @@ def build_checkin_tick(settings: Settings = DEFAULTS) -> CheckInTick | None:
         clock=clock,
         ids=Uuid7Ids(clock),
         settings=settings,
+    )
+
+
+def build_erasure_tick(settings: Settings = DEFAULTS) -> ErasureTick | None:
+    """The tick's erasure step (W10, ADR-05), or ``None`` without an erasure login.
+
+    It connects with ``COTRAINING_DATABASE_URL_ERASURE``, whose login is ``ct_erasure``: the one
+    credential that may anonymise events, kept out of the API. Without it nothing else is read
+    and no engine is created; hosted, no erasure login is wired yet (W10 decision 7, a named infra
+    follow-up), so the step is off there. Never a seeded random source (T7).
+    """
+    url = erasure_database_url()
+    if url is None:
+        return None
+    engine = create_engine(url)
+    clock = SystemClock()
+    return ErasureTick(
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
+        clock=clock,
+        ids=Uuid7Ids(clock),
+        settings=settings,
+        legal_hold=legal_hold(engine),
+        exports=export_sink(),
+    )
+
+
+def build_retention_tick(settings: Settings = DEFAULTS) -> RetentionTick | None:
+    """The tick's retention steps (W10, AC-9.3), or ``None`` without a database.
+
+    As ``build_planning_tick``: with ``COTRAINING_DATABASE_URL`` the steps connect as the tick's
+    login, ``ct_jobs``. Media expiry has no adapter before WP4 (D6), so none is wired.
+    """
+    if not database_configured():
+        return None
+    engine = create_engine_from_env()
+    return RetentionTick(
+        unit_factory=lambda: SqlRetentionUnit(engine),
+        clock=SystemClock(),
+        settings=settings,
+        legal_hold=legal_hold(engine),
+        exports=export_sink(),
+        assets=None,
     )
 
 

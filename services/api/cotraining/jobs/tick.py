@@ -14,10 +14,17 @@ W7 (``wp5-manual-checkin-api``): the check-in steps, through
 disputes and misses unstarted sessions at their day end, auto-approves submitted sessions whose
 verify window has closed and closes the ended weeks with the streak and forfeit entries. They run
 only with a database too: ``composition.build_checkin_tick``.
+W10 (``wp9-erasure-export-retention``): the retention steps, through
+``cotraining.app.retention.tick.RetentionTick`` (expired refresh families, magic links, stale
+invites, delivered outbox rows, expired export files; held rows are kept), with a database
+(``composition.build_retention_tick``, as ``ct_jobs``); and the erasure step, through
+``cotraining.app.erasure.tick.ErasureTick``, which completes requested account deletions as
+``ct_erasure`` and runs only with ``COTRAINING_DATABASE_URL_ERASURE``
+(``composition.build_erasure_tick``; hosted, none is wired yet).
 
-Each beat runs auto-plan, lock, the check-in steps and drain (each when present), then writes the
-heartbeat. With no drainer, planner or check-in the tick is the W0 idle heartbeat and needs no
-database secret.
+Each beat runs auto-plan, lock, the check-in steps, retention, erasure and drain (each when
+present), then writes the heartbeat. With none of them the tick is the W0 idle heartbeat and
+needs no database secret.
 It logs only counts and an exception's class name, never a name, a token or a body.
 Run: ``python -m cotraining.jobs.tick``.
 """
@@ -30,14 +37,24 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from cotraining.app.checkin.tick import CheckInTick
+from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.planning.tick import PlanningTick
-from cotraining.composition import build_checkin_tick, build_outbox_drainer, build_planning_tick
+from cotraining.app.retention.tick import RetentionTick
+from cotraining.composition import (
+    build_checkin_tick,
+    build_erasure_tick,
+    build_outbox_drainer,
+    build_planning_tick,
+    build_retention_tick,
+)
 from cotraining.jobs.heartbeat import StopOnSignal, heartbeat_path, run_job, write_heartbeat
 from cotraining.settings import DEFAULTS, Settings
 
 DRAIN_OFF = "tick: outbox drain off: no push sender before the WP4 gate (D6)"
 PLANNING_OFF = "tick: planning steps off: no database configured"
+RETENTION_OFF = "tick: retention steps off: no database configured"
+ERASURE_OFF = "tick: erasure step off: no erasure database login configured"
 
 
 def _log(message: str) -> None:
@@ -79,6 +96,38 @@ async def _check_in(checkin: CheckInTick, log: Callable[[str], None]) -> None:
         log("tick: check-in " + " ".join(f"{name}={counts[name]}" for name, _ in steps))
 
 
+async def _retain(retention: RetentionTick, log: Callable[[str], None]) -> None:
+    try:
+        counts = await retention.run_once()
+    except Exception as exc:  # the tick outlives a failed step; the rows stay due
+        log(f"tick: retention failed: {type(exc).__name__}")
+    else:
+        pruned = " ".join(f"{kind}={n}" for kind, n in counts.pruned.items())
+        line = f"tick: retention {pruned} held={counts.held} assets={counts.assets}"
+        if counts.export_errors:  # exception classes only, never a message
+            line += " export_errors=" + ",".join(counts.export_errors)
+        log(line)
+
+
+async def _erase(erasure: ErasureTick, log: Callable[[str], None]) -> None:
+    try:
+        counts = await erasure.complete_due()
+    except Exception as exc:  # the tick outlives a failed step; the request stays pending
+        log(f"tick: erasure failed: {type(exc).__name__}")
+    else:
+        line = (
+            f"tick: erasure done={counts.done} held={counts.held} blocked={counts.blocked} "
+            f"exports_kept={counts.exports_kept}"
+        )
+        if counts.overdue:  # blocked past due_at: the 30 days are missed (F-m2)
+            line += f" overdue={counts.overdue}"
+        if counts.export_errors:  # exception classes only, never a message
+            line += " export_errors=" + ",".join(counts.export_errors)
+        if counts.failures:  # requests whose completion failed, moved to the back (F-M1)
+            line += " failures=" + ",".join(counts.failures)
+        log(line)
+
+
 async def _drain(drainer: OutboxDrainer, log: Callable[[str], None]) -> None:
     try:
         report = await drainer.drain_once()
@@ -98,6 +147,8 @@ async def beat_loop(
     drainer: OutboxDrainer | None = None,
     planner: PlanningTick | None = None,
     checkin: CheckInTick | None = None,
+    retention: RetentionTick | None = None,
+    erasure: ErasureTick | None = None,
     stop: Callable[[], bool],
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     wall: Callable[[], float] = time.time,
@@ -114,6 +165,10 @@ async def beat_loop(
             await _plan(planner, log)
         if checkin is not None:
             await _check_in(checkin, log)
+        if retention is not None:
+            await _retain(retention, log)
+        if erasure is not None:
+            await _erase(erasure, log)
         if drainer is not None:
             await _drain(drainer, log)
         write_heartbeat(path, wall())
@@ -128,15 +183,21 @@ def run_tick(
     planner: PlanningTick | None,
     *,
     checkin: CheckInTick | None = None,
+    retention: RetentionTick | None = None,
+    erasure: ErasureTick | None = None,
     log: Callable[[str], None] = _log,
 ) -> int:
-    """The tick body: the beat loop when there is a drainer, a planner or a check-in, else the
-    W0 idle heartbeat."""
+    """The tick body: the beat loop when any step is present, else the W0 idle heartbeat."""
     if drainer is None:
         log(DRAIN_OFF)
     if planner is None:
         log(PLANNING_OFF)
-    if drainer is None and planner is None and checkin is None:
+    if retention is None:
+        log(RETENTION_OFF)
+    if erasure is None:
+        log(ERASURE_OFF)
+    steps = (drainer, planner, checkin, retention, erasure)
+    if all(step is None for step in steps):
         return run_job("tick", settings)
     stop = StopOnSignal()
     asyncio.run(
@@ -146,6 +207,8 @@ def run_tick(
             drainer=drainer,
             planner=planner,
             checkin=checkin,
+            retention=retention,
+            erasure=erasure,
             stop=stop,
             log=log,
         )
@@ -160,6 +223,8 @@ def main() -> int:
         build_outbox_drainer(None),
         build_planning_tick(DEFAULTS),
         checkin=build_checkin_tick(DEFAULTS),
+        retention=build_retention_tick(DEFAULTS),
+        erasure=build_erasure_tick(DEFAULTS),
     )
 
 
