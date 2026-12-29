@@ -28,6 +28,9 @@
       "ios": {
         "autoIncrement": true
       },
+      "android": {
+        "autoIncrement": true
+      },
       "env": {
         "COTRAINING_IOS_BUNDLE_ID": "dk.dsgit.cotraining",
         "COTRAINING_EAS_PROJECT_ID": "427d868c-8c2a-404e-8268-90caca56f70d",
@@ -37,6 +40,11 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
   }
 }

@@ -33,7 +33,7 @@ Layout today:
 | `lib/i18n/` | `da.ts`, `en.ts` (catalogues), `index.ts` (i18next), `locale-store.ts` (Zustand) |
 | `lib/tokens/` | the design tokens: OKLCH source for light and dark plus space, radius, type and motion (`source.ts`), the OKLCH-to-sRGB converter (`oklch.ts`), WCAG contrast maths (`contrast.ts`), the derived sRGB themes and scales (`index.ts`), and the AA contrast test (`tokens.contrast.test.ts`); a new text/background pair goes into that test |
 | `lib/theme.ts` | the shell's named colours and sizes, mapped from the `lib/tokens` light theme until a `useTheme()` hook switches themes |
-| `app.config.ts`, `eas.json` | configuration from the environment; the EAS build profiles |
+| `app.config.ts`, `eas.json` | configuration from the environment; the EAS build profiles (production raises the iOS build number and the Android version code, guarded by `eas-submit.test.ts`); the submit profile (Android internal track as a draft, no credential; guarded by `eas-submit.test.ts`) |
 
 ## Stack
 
@@ -53,7 +53,7 @@ Layout today:
 - Development and release builds only, never Expo Go (AC-0.4).
 - Tokens live only in `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), never in a plaintext key-value store; `lib/auth/no-async-storage.test.ts` fails on an import of one, a dependency on one, or a session that writes to one. Only `lib/auth/session.ts` touches the token store.
 - Synthetic data only; no secrets in the app bundle or its config. No Apple or Expo credential, token, key or id in any file: the ids come from the environment, EAS holds the signing material.
-- An agent never runs `eas login`, `eas init`, `eas build` or `eas submit`: those are David's (`docs/RELEASE-IOS.md`).
+- An agent never runs `eas login`, `eas init`, `eas build` or `eas submit`: those are David's (`docs/RELEASE-IOS.md`, `docs/RELEASE-ANDROID.md`).
 
 ## Commands
 

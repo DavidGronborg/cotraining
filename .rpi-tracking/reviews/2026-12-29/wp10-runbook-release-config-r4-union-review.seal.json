@@ -1,0 +1,211 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp10-runbook-release-config-r4",
+  "run": "wf-wave-wp9-report-block-admin-r4",
+  "label": "union-review:wp9-report-block-admin-r4",
+  "sealedAt": "2026-12-29T17:19:59.499Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-29/wf-wave-wp9-report-block-admin-r4-union-review.md",
+    "sha256": "52b21298968f64feb6eb330242687fc79b3d942b2243c28780d9af156ded313e"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "15ae3bd6383f59107d149eea39f456f2dcec6299"
+  },
+  "head": "15ae3bd6383f59107d149eea39f456f2dcec6299",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "a41b7cb8df1b3e4b1ee81359c79fd0389855b5b2b1262ce7ac927c3301aea9e9",
+  "files": [
+    {
+      "status": "M",
+      "path": "CLAUDE.md",
+      "sha256": "fa276c9a7e68d411d37d22f19d3b82509df8786c113390f5d94be2a53b0ed43e",
+      "delta": "53ef82925f312c5989a31449b022dee4d710e10620b5f96208f8ab6946ce0a09"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/eas-submit.test.ts",
+      "sha256": "b7afa126097f26e53f6155b2b6de2b2e5c09d935a923a033cce018be86a4a1c6",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/eas.json",
+      "sha256": "3bfef3e91cecea5929ddc5b81abc4dda6e9c3608b048fa2fbd5effa9a684123c",
+      "delta": "5482c5e040008031cc2fb97a5bc44a1335b119be72b18e32cd67fd7714c5e666"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp10-runbook-release-config-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-28/wp10-runbook-release-config-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-29/wp10-runbook-release-config-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-29/wp10-runbook-release-config-r4-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp10-runbook-release-config-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-28/wp10-runbook-release-config.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-29/wp10-runbook-release-config-r3.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-29/wp10-runbook-release-config-r4.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp10-runbook-release-config-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-28/wp10-runbook-release-config-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-29/wp10-runbook-release-config-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-29/wp10-runbook-release-config-r4-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp10-runbook-release-config-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-28/wp10-runbook-release-config-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-29/wp10-runbook-release-config-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-29/wp10-runbook-release-config-r4-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp10-runbook-release-config-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp10-runbook-release-config-r2-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-28/wp10-runbook-release-config-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-29/wp10-runbook-release-config-r3-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-29/wp10-runbook-release-config-r3-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-29/wp10-runbook-release-config-r4-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-29/wp10-runbook-release-config-r4-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/RELEASE-ANDROID.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/RELEASE-IOS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/RUNBOOK.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/STORE-METADATA.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

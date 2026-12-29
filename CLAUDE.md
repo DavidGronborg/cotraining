@@ -22,7 +22,7 @@ CoTraining is a two-person accountability app: two partners sign a pact, plan se
 | `packages/contracts/` | OpenAPI schema and the generated TypeScript client (`@cotraining/contracts`) |
 | `e2e/` | Maestro device flows (empty until WP10) |
 | `infra/` | `compose.yaml` (local environment); Bicep and `verify.mjs` (W1a) |
-| `docs/` | `DECISIONS.md`, the ADRs `docs/adr/0001` to `0005`, the release and deploy guides, and `docs/legal/` (DRAFT policies for counsel, not published; `QUESTIONS-FOR-COUNSEL.md`) |
+| `docs/` | `DECISIONS.md`, the ADRs `docs/adr/0001` to `0005`, the release guides (`RELEASE-IOS.md`, `RELEASE-ANDROID.md`), the deploy guide and the operations runbook (`DEPLOY.md`, `RUNBOOK.md`), the store listing and privacy answers (`STORE-METADATA.md`), and `docs/legal/` (DRAFT policies for counsel, not published; `QUESTIONS-FOR-COUNSEL.md`) |
 | `scripts/` | `check.mjs`, the one verification entry point; `secret-scan.mjs`, the secret scan; their tests |
 | `design/` | Art direction originals (not code) |
 
