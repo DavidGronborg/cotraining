@@ -1,0 +1,1250 @@
+[
+  {
+    "args": [
+      "account",
+      "show",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "name": "AgentFabrikken-Central"
+    }
+  },
+  {
+    "args": [
+      "group",
+      "show",
+      "-n",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "id": "/subscriptions/<guid>/resourceGroups/rg-cotraining",
+      "location": "swedencentral",
+      "managedBy": null,
+      "name": "rg-cotraining",
+      "properties": {
+        "provisioningState": "Succeeded"
+      },
+      "tags": {
+        "af-billed-to": "dsg-it",
+        "af-decommission": "2027-03-26",
+        "af-env": "demo",
+        "af-project": "cotraining"
+      },
+      "type": "Microsoft.Resources/resourceGroups"
+    }
+  },
+  {
+    "args": [
+      "extension",
+      "list",
+      "--query",
+      "[].name",
+      "-o",
+      "json"
+    ],
+    "value": [
+      "account",
+      "application-insights",
+      "azure-devops",
+      "communication",
+      "containerapp",
+      "log-analytics",
+      "quota",
+      "resource-graph",
+      "scheduled-query"
+    ]
+  },
+  {
+    "args": [
+      "storage",
+      "account",
+      "list",
+      "-g",
+      "rg-cotraining",
+      "--query",
+      "[].name",
+      "-o",
+      "json"
+    ],
+    "value": [
+      "<storage>"
+    ]
+  },
+  {
+    "args": [
+      "containerapp",
+      "show",
+      "-n",
+      "ca-cotraining-api",
+      "-g",
+      "rg-cotraining",
+      "--query",
+      "properties.configuration.ingress.fqdn",
+      "-o",
+      "json"
+    ],
+    "value": "<api-host>"
+  },
+  {
+    "args": [
+      "containerapp",
+      "show",
+      "-n",
+      "ca-cotraining-api",
+      "-g",
+      "rg-cotraining",
+      "--query",
+      "properties.template.scale.minReplicas",
+      "-o",
+      "json"
+    ],
+    "value": 0
+  },
+  {
+    "args": [
+      "containerapp",
+      "show",
+      "-n",
+      "ca-cotraining-api",
+      "-g",
+      "rg-cotraining",
+      "--query",
+      "properties.template.containers[0].env[?name=='COTRAINING_SPIKE_S2'].value",
+      "-o",
+      "json"
+    ],
+    "value": [
+      "on"
+    ]
+  },
+  {
+    "args": [
+      "monitor",
+      "log-analytics",
+      "workspace",
+      "show",
+      "-g",
+      "rg-cotraining",
+      "-n",
+      "log-cotraining",
+      "--query",
+      "customerId",
+      "-o",
+      "json"
+    ],
+    "value": "<guid>"
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 1,
+    "polls": 102,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 20,
+        "executions": [],
+        "omitted": 0
+      },
+      {
+        "poll": 2,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-nwp42",
+            "startTime": "2026-12-29T23:04:02+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-nwp42",
+          "startTime": "2026-12-29T23:04:02+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-1",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-1",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:04:00+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:04:00+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:05:30+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-nwp42",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-nwp42, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 2,
+    "polls": 93,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 20,
+        "executions": [],
+        "omitted": 0
+      },
+      {
+        "poll": 2,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-ht7xv",
+            "startTime": "2026-12-29T23:12:42+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-ht7xv",
+          "startTime": "2026-12-29T23:12:42+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-2",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-2",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:12:39+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:12:39+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:14:09+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-ht7xv",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-ht7xv, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 3,
+    "polls": 94,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 20,
+        "executions": [],
+        "omitted": 0
+      },
+      {
+        "poll": 2,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-gs6n8",
+            "startTime": "2026-12-29T23:21:22+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-gs6n8",
+          "startTime": "2026-12-29T23:21:22+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-3",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-3",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:21:18+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:21:18+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:22:48+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-gs6n8",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-gs6n8, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 4,
+    "polls": 93,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-wsf89",
+            "startTime": "2026-12-29T23:30:02+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-wsf89",
+          "startTime": "2026-12-29T23:30:02+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-4",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-4",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:30:01+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:30:01+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:31:31+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-wsf89",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-wsf89, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 5,
+    "polls": 88,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-bqsjt",
+            "startTime": "2026-12-29T23:38:47+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-bqsjt",
+          "startTime": "2026-12-29T23:38:47+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-5",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-5",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:38:45+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:38:45+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:40:15+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-bqsjt",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-bqsjt, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 6,
+    "polls": 88,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-bpt48",
+            "startTime": "2026-12-29T23:47:32+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-bpt48",
+          "startTime": "2026-12-29T23:47:32+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-6",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-6",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:47:29+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:47:29+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:48:59+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-bpt48",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-bpt48, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 7,
+    "polls": 94,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 20,
+        "executions": [],
+        "omitted": 0
+      },
+      {
+        "poll": 2,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-krrp6",
+            "startTime": "2026-12-29T23:56:17+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-krrp6",
+          "startTime": "2026-12-29T23:56:17+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-7",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-7",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-05T23:56:13+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-29T23:56:13+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-29T23:57:43+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-krrp6",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-krrp6, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 8,
+    "polls": 93,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 20,
+        "executions": [],
+        "omitted": 0
+      },
+      {
+        "poll": 2,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-2fxdb",
+            "startTime": "2026-12-30T00:04:57+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-2fxdb",
+          "startTime": "2026-12-30T00:04:57+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-8",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-8",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-06T00:04:54+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-30T00:04:54+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-30T00:06:24+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-2fxdb",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-2fxdb, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 9,
+    "polls": 94,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-28b7g",
+            "startTime": "2026-12-30T00:13:37+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-28b7g",
+          "startTime": "2026-12-30T00:13:37+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-9",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-9",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-06T00:13:36+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-30T00:13:36+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-30T00:15:06+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-28b7g",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-28b7g, stopped successfully."
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "execution",
+      "list",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "-o",
+      "json"
+    ],
+    "trial": 10,
+    "polls": 29,
+    "kept": [
+      {
+        "poll": 1,
+        "older": 19,
+        "executions": [
+          {
+            "name": "caj-cotraining-moment-cskc4",
+            "startTime": "2026-12-30T00:22:17+00:00",
+            "status": "Running"
+          }
+        ],
+        "omitted": 0
+      }
+    ],
+    "droppedLists": 0,
+    "cleanup": {
+      "older": 19,
+      "executions": [
+        {
+          "name": "caj-cotraining-moment-cskc4",
+          "startTime": "2026-12-30T00:22:17+00:00",
+          "status": "Running"
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "put",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--content",
+      "synthetic-s2-trial-10",
+      "--visibility-timeout",
+      "90",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "content": "synthetic-s2-trial-10",
+      "dequeueCount": null,
+      "expirationTime": "2027-01-06T00:22:16+00:00",
+      "id": "<guid>",
+      "insertionTime": "2026-12-30T00:22:16+00:00",
+      "popReceipt": "<pop-receipt>",
+      "timeNextVisible": "2026-12-30T00:23:46+00:00"
+    }
+  },
+  {
+    "args": [
+      "storage",
+      "message",
+      "delete",
+      "--queue-name",
+      "moment-fires",
+      "--account-name",
+      "<storage>",
+      "--auth-mode",
+      "login",
+      "--id",
+      "<guid>",
+      "--pop-receipt",
+      "<pop-receipt>",
+      "-o",
+      "json"
+    ],
+    "value": {
+      "deleted": null
+    }
+  },
+  {
+    "args": [
+      "containerapp",
+      "job",
+      "stop",
+      "-n",
+      "caj-cotraining-moment",
+      "-g",
+      "rg-cotraining",
+      "--job-execution-name",
+      "caj-cotraining-moment-cskc4",
+      "-o",
+      "json"
+    ],
+    "value": "Job Execution: caj-cotraining-moment-cskc4, stopped successfully."
+  }
+]
