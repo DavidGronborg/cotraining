@@ -17,7 +17,7 @@ answers them as a bad code and ``renew`` as a partner who left (W10 decisions 7,
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import datetime, time, timedelta
 from uuid import UUID
@@ -28,6 +28,7 @@ from cotraining.app.events import JsonValue, NewEvent, run_command
 from cotraining.app.identity.rate_limit import SlidingWindowLimiter
 from cotraining.app.identity.secrets_util import hash_token, new_opaque_token
 from cotraining.app.pact.model import (
+    DueReport,
     InviteNotFound,
     InvitePreview,
     InviteRateLimited,
@@ -67,6 +68,8 @@ from cotraining.domain.pact import (
     Sign,
     decide,
 )
+from cotraining.domain.pact_week import TERMINAL as WEEK_TERMINAL
+from cotraining.domain.pact_week import WeekStatus
 from cotraining.domain.planned_session import EndForPact
 from cotraining.domain.planned_session import decide as decide_session
 from cotraining.domain.planning_rules import plan_lock_at
@@ -116,6 +119,18 @@ def _state(pact: PactRecord, members: Sequence[PactMemberRecord]) -> PactState:
         renewed_at=pact.renewed_at,
         activated_at=pact.activated_at,
     )
+
+
+async def _weeks_closed(uow: UnitOfWork, pact: PactRecord) -> None:
+    """``PactConflict(weeks_open)`` while any week of the pact is not closed (W12a decision 3).
+
+    Week rows exist only inside ``[starts_on, ends_at)``, and the last one closes at ``ends_at``
+    or up to ``rescue_window_hours`` later; ``close_week`` refuses a pact that is no longer
+    active, so completing earlier would lose the last week's streak and forfeit entries.
+    """
+    for week in await uow.planning.pact_weeks(pact.id):
+        if WeekStatus(week.status) not in WEEK_TERMINAL:
+            raise PactConflict(PactHandlerCode.WEEKS_OPEN.value)
 
 
 def _with_state(pact: PactRecord, state: PactState) -> PactRecord:
@@ -546,15 +561,24 @@ class PactService:
         await run_command(self._uow_factory, self._clock, handler)
         return await self.get(user_id, new_id)
 
-    # --- due transitions (commands only; the tick job does not call them yet, W4 decision 9) ---
+    # --- due transitions: ``complete_ended`` runs in the tick after week close (W12a);
+    # ``expire_pauses`` is not wired (W12a decision 5) ---
 
-    async def _due(self, pact_id: UUID, command: Callable[[datetime], PactCommand]) -> bool:
+    async def _due(
+        self,
+        pact_id: UUID,
+        command: Callable[[datetime], PactCommand],
+        *,
+        guard: Callable[[UnitOfWork, PactRecord], Awaitable[None]] | None = None,
+    ) -> bool:
         async def handler(uow: UnitOfWork) -> tuple[None, NewEvent]:
             store = uow.pacts
             now = self._clock.now()
             pact = await store.lock_pact(pact_id)
             if pact is None:
                 raise PactNotFound
+            if guard is not None:  # read under the pact's row lock, in the same transaction
+                await guard(uow, pact)
             members = list(await store.members(pact_id))
             state, domain_event = self._decide(pact, members, command(now))
             await store.update_pact(_with_state(pact, state))
@@ -578,12 +602,27 @@ class PactService:
             done += await self._due(pact_id, lambda at: Resume(member_id=None, at=at))
         return done
 
-    async def complete_due(self) -> int:
-        """Complete every active pact at or past its ``ends_at``; one command per pact."""
+    async def complete_ended(self) -> DueReport:
+        """The tick's completion step (W12a): complete every active pact at or past its
+        ``ends_at`` whose weeks have all closed; one command per pact.
+
+        A pact with a week still open is refused (``weeks_open``) with no event, so the next beat
+        retries it. A pact whose command raises anything else is rolled back, counted by its
+        exception class and skipped, so it never stops the pacts behind it (W12a decision 2).
+        """
         done = 0
+        failures: list[str] = []
         for pact_id in await self._due_pacts(PactStatus.ACTIVE):
-            done += await self._due(pact_id, lambda at: Complete(at=at))
-        return done
+            try:
+                done += await self._due(pact_id, lambda at: Complete(at=at), guard=_weeks_closed)
+            except Exception as exc:  # rolled back; the next beat retries it (F-M1 pattern)
+                failures.append(type(exc).__name__)
+        return DueReport(done=done, failures=tuple(failures))
+
+    async def complete_due(self) -> int:
+        """Complete every active pact at or past its ``ends_at`` whose weeks have all closed;
+        one command per pact (``complete_ended``'s count)."""
+        return (await self.complete_ended()).done
 
     # --- reads ---------------------------------------------------------------------------------
 

@@ -19,7 +19,7 @@ from cotraining.app.pact.model import (
     PactConflict,
     PactNotFound,
 )
-from cotraining.app.ports import LiveSessionProbe
+from cotraining.app.ports import LiveSessionProbe, PactRecord
 from cotraining.settings import DEFAULTS
 from tests.app.checkin_support import CheckInWorld, first_session, locked_week
 from tests.app.pact_support import PactWorld
@@ -652,3 +652,51 @@ async def test_a_block_locks_pacts_in_id_order_and_open_weeks_before_reading_liv
         assert calls.index(("lock_open_weeks", pact_id)) < calls.index(
             ("live_sessions_of", pact_id)
         )
+
+
+# --- completion after the last week (W12a) ---------------------------------------------------
+
+
+async def test_complete_due_waits_while_a_week_is_open() -> None:
+    world = CheckInWorld()
+    pair = await world.pair(length_weeks=1)
+    await locked_week(world, pair)
+    pact = world.pact_store.tables.pacts[pair.pact_id]
+    assert pact.ends_at is not None
+    world.clock.at = pact.ends_at
+    (week,) = world.planning_store.tables.weeks.values()
+    assert week.status == "locked"
+    events = len(world.events)
+
+    assert await world.pacts.complete_due() == 0  # refused weeks_open: no event, still active
+    assert world.pact_store.tables.pacts[pair.pact_id].status == "active"
+    assert len(world.events) == events
+
+    world.planning_store.tables.weeks[week.id] = replace(week, status="failed")
+    assert await world.pacts.complete_due() == 1
+    assert world.event_types()[events:] == ["pact_completed"]
+    assert await world.pacts.complete_due() == 0  # AC-X3
+    assert len(world.events) == events + 1
+
+
+async def test_complete_ended_skips_a_failing_pact_and_counts_it(
+    world: PactWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b, c, d = [await world.user(n) for n in "abcd"]
+    first = await world.active(a, b, length_weeks=1)
+    second = await world.active(c, d, length_weeks=1)
+    assert first.ends_at is not None and second.ends_at is not None
+    world.clock.at = max(first.ends_at, second.ends_at)
+    real = world.pact_store.lock_pact
+
+    async def failing(pact_id: uuid.UUID) -> PactRecord | None:
+        if pact_id == first.id:
+            raise RuntimeError("synthetic fault")
+        return await real(pact_id)
+
+    monkeypatch.setattr(world.pact_store, "lock_pact", failing)
+
+    report = await world.pacts.complete_ended()
+    assert (report.done, report.failures) == (1, ("RuntimeError",))
+    assert world.pact_store.tables.pacts[first.id].status == "active"
+    assert world.pact_store.tables.pacts[second.id].status == "completed"

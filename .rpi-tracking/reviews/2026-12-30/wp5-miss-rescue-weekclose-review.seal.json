@@ -1,0 +1,173 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp5-miss-rescue-weekclose",
+  "run": "wf-wave-wp6-projections-replay-ledger",
+  "label": "review:wp5-miss-rescue-weekclose",
+  "sealedAt": "2026-12-30T02:34:18.107Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-30/wp5-miss-rescue-weekclose-review.md",
+    "sha256": "dcbb3e25ed099b7450f658cfd17fb61ae67975d4067fe853161c399afc8c3e7c"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "ea24027a1d2db131fb7b5aa926c95891bb849308"
+  },
+  "head": "ea24027a1d2db131fb7b5aa926c95891bb849308",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "2ab2c957ab64ef755631b393ebd2ad545f7b6b16d023f4f7ba5f1d2b7389caf4",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0012_pact_completion_grants.py",
+      "sha256": "e0b4bde87b05f8fbbbbc87f41b3ed723d5ced938f5de6b8435960f8b696f31e5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "fe373d185641f6846055ef9977776a925edf53e947dea36628a05c8fc1f1ba82",
+      "delta": "0d90637e3b73c2c4fe1abbe482eb416a5382ea2efb3470479edac9078d9cf118"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/tick.py",
+      "sha256": "e3e384505e246f2cc9eb96a2b4f9035fc293d84330f6ffd006dad9e16fb11b5d",
+      "delta": "c19d2e55d7815e1c5fe4bfcf8b2ae9ada414af6316e11e976728b614dd558efb"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/commands.py",
+      "sha256": "ac5a4008208c50788c9a4f150422324ff01c7bb74322b62c8a6a8677603f449a",
+      "delta": "5f3a7ffa509a056e710d54e14d7f249f7552bcad02c7c31991ea3fdc10f69577"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/model.py",
+      "sha256": "a921b71e56b82f6086ecd23ffc69519f442ebcfc639e56b1145596e3d7f2dc2a",
+      "delta": "b24354793dbe15f7d2bbda4d2e76ebaecf7c7005e9b492fccff78cddb13d2a11"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "13640627206bc0d97a8226c111185faf9878f4a360411b540e79f7e67305a737",
+      "delta": "b13c078420aa973f46afe60c73a8dfd2b42667d44d7d75925d8e8f30f15ff5a5"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "41ba918dd3e576c80ebd7ec11c93d0e09802721b73e0462ee96c1d3553f4dc1b",
+      "delta": "b082fad590dae340e92a96914c3da9eabe5a85fe8e1cea83106fa22e54ae2413"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_checkin_tick.py",
+      "sha256": "837ac88995e328bfc2a7e7490078cd3c5bcc279e0e35a37d0ffaad6dc92b7611",
+      "delta": "06fc106d1b0774978ec01e761e181ac83fcdc2367591ce89d2b636208f8a161c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_pact_commands.py",
+      "sha256": "184338efecf3ca2d6ecaef19b0a34751139825e90795c7b057f5e2b5cb8d5933",
+      "delta": "258a2d8f36ba80959cf2f7cb819d4c7a8c5c960e6c64bdaafc7c0e66690cc794"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_rescue_tick.py",
+      "sha256": "ebb3cbcffd459d39650767ebbe501a123cb1a3122e37f84c892dc11160144b3b",
+      "delta": "2a874021fb8dd199647356185cb8dad378647c67b092d89ddaa192f069f2bca3"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "1883be95ddf7da668c93f59966227c15ac94656ea01996b40c482a8c01cd0af4",
+      "delta": "f7739abc35a6b15a94879ee1077dc4829fb04b230d2696621af0c28f237e1975"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_events.py",
+      "sha256": "5414659db52158f0818bef8d5b92fc4cefe2539ac02f35b97c71d217ccc5b9a9",
+      "delta": "1609cfd27b3d68daaa23feabec9a250707e4092f60b000e01f7a7e631601e18b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_completion_migration.py",
+      "sha256": "8920df4775593e60bc60833b8a974a45f2c3c42cef12e2fff5abd4c8aef3d56b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_migration.py",
+      "sha256": "a31f6ac9ed2d4f6f0b900b277a9745782d00ea7a75b444a065aeb770c97fbccc",
+      "delta": "13c4dc75510496ab4bb1b927e0bed6bc3c7fecca0fabff7c8b0aade72a03f985"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "6816fc249c4169189b282898a6ce01904c09a75615ac5ef37ac359ced4bfb7ba",
+      "delta": "85783fac4f39d207606cac36b101a0d42ff7b6ddc56334a32a46a57631b8d574"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp5-miss-rescue-weekclose-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp5-miss-rescue-weekclose.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp5-miss-rescue-weekclose-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp5-miss-rescue-weekclose-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp5-miss-rescue-weekclose-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

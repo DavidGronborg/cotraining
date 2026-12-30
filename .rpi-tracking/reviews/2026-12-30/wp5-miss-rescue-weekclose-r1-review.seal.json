@@ -1,0 +1,203 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp5-miss-rescue-weekclose-r1",
+  "run": "wf-wave-wp5-miss-rescue-weekclose-r1",
+  "label": "review:wp5-miss-rescue-weekclose-r1",
+  "sealedAt": "2026-12-30T09:43:53.067Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-30/wp5-miss-rescue-weekclose-r1-review.md",
+    "sha256": "373efb99b1010d8b68b5e128dace4cd72ccb291a4693fda0211d9df2c66cc7f0"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "a961e6a2d227784ce57d51bc89fb1ddd9f11a6b7"
+  },
+  "head": "a961e6a2d227784ce57d51bc89fb1ddd9f11a6b7",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "a49c0f27d889c8a3e86bd1455c3474361d419478c07f7b135b7788551c2f0540",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0012_pact_completion_grants.py",
+      "sha256": "aaa65f50eaa78032ade0a858d5f5472dd73e3b6d2d5471cd1a43d52cf4f6bbe6",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "fe373d185641f6846055ef9977776a925edf53e947dea36628a05c8fc1f1ba82",
+      "delta": "0d90637e3b73c2c4fe1abbe482eb416a5382ea2efb3470479edac9078d9cf118"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/tick.py",
+      "sha256": "e3e384505e246f2cc9eb96a2b4f9035fc293d84330f6ffd006dad9e16fb11b5d",
+      "delta": "c19d2e55d7815e1c5fe4bfcf8b2ae9ada414af6316e11e976728b614dd558efb"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/commands.py",
+      "sha256": "5cfa44701dbfa35add859e2b3c76c0e61c260985397f150f40fbd5ba7040a6a2",
+      "delta": "38f0a5e5b37a4258ae5da2df4efc38e96d50b52bf665b10e16fec697bb680853"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/pact/model.py",
+      "sha256": "a921b71e56b82f6086ecd23ffc69519f442ebcfc639e56b1145596e3d7f2dc2a",
+      "delta": "b24354793dbe15f7d2bbda4d2e76ebaecf7c7005e9b492fccff78cddb13d2a11"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "6541d3902a0ff7b52e40aced11b712c44dea53f5443f96ccc0d8637390b64363",
+      "delta": "b13c078420aa973f46afe60c73a8dfd2b42667d44d7d75925d8e8f30f15ff5a5"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "41ba918dd3e576c80ebd7ec11c93d0e09802721b73e0462ee96c1d3553f4dc1b",
+      "delta": "b082fad590dae340e92a96914c3da9eabe5a85fe8e1cea83106fa22e54ae2413"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_checkin_tick.py",
+      "sha256": "93c680b0b57b8c54e28a960443ccf3e70bfe10fcd71d222c27b998659ee3f0ac",
+      "delta": "75c9bd9e4c0dcb4c2b6b5d0f8d25dda46f4b0e917d8aaeeb1220edb1b829472e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_pact_commands.py",
+      "sha256": "184338efecf3ca2d6ecaef19b0a34751139825e90795c7b057f5e2b5cb8d5933",
+      "delta": "258a2d8f36ba80959cf2f7cb819d4c7a8c5c960e6c64bdaafc7c0e66690cc794"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_rescue_tick.py",
+      "sha256": "41ad089c7405f07fdeb2e1357bc37b125886ad6759511b4535c2161a99cb74ff",
+      "delta": "6384f7f00274e5634c894432fc5d87d08d1b3eb563fae33ae1a32e7717718df8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "1883be95ddf7da668c93f59966227c15ac94656ea01996b40c482a8c01cd0af4",
+      "delta": "f7739abc35a6b15a94879ee1077dc4829fb04b230d2696621af0c28f237e1975"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_events.py",
+      "sha256": "5414659db52158f0818bef8d5b92fc4cefe2539ac02f35b97c71d217ccc5b9a9",
+      "delta": "1609cfd27b3d68daaa23feabec9a250707e4092f60b000e01f7a7e631601e18b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_pact_completion_migration.py",
+      "sha256": "3c155514504633c73b7fb5d562e4b5fef305d6fcfe3dbadc4cecfb7cd51fe7b8",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_migration.py",
+      "sha256": "a31f6ac9ed2d4f6f0b900b277a9745782d00ea7a75b444a065aeb770c97fbccc",
+      "delta": "13c4dc75510496ab4bb1b927e0bed6bc3c7fecca0fabff7c8b0aade72a03f985"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "6816fc249c4169189b282898a6ce01904c09a75615ac5ef37ac359ced4bfb7ba",
+      "delta": "85783fac4f39d207606cac36b101a0d42ff7b6ddc56334a32a46a57631b8d574"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp5-miss-rescue-weekclose-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp5-miss-rescue-weekclose-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp5-miss-rescue-weekclose-r1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp5-miss-rescue-weekclose.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp5-miss-rescue-weekclose-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp5-miss-rescue-weekclose-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp5-miss-rescue-weekclose-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp5-miss-rescue-weekclose-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp5-miss-rescue-weekclose-r1-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp5-miss-rescue-weekclose-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp5-miss-rescue-weekclose-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

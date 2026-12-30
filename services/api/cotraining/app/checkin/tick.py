@@ -29,6 +29,10 @@ step, or a stale candidate replayed, changes nothing and writes no event (AC-X3)
   forfeit entry with the pact's forfeit text and the other member as creditor. A rescue landing
   after the week's end still counts for its week, because the close waits for it.
 
+A candidate whose command raises anything but that refusal is rolled back with no event, counted
+by its exception class in ``take_failures()`` and skipped, so it never stops the candidates behind
+it in its step; the next beat retries it (W12a decision 2, the F-M1 rule of W10).
+
 Every step that makes a planned session ``missed`` (auto-end below minimum, expire-dispute,
 mark-missed) offers the owner's partner a rescue in the outbox (``session_missed``, W7c), keyed by
 session and recipient, so a rerun adds nothing.
@@ -94,7 +98,8 @@ _VERIFIED = SessionStatus.VERIFIED.value
 
 
 class CheckInTick:
-    """The five check-in steps; each returns how many commands it completed."""
+    """The five check-in steps; each returns how many commands it completed; a candidate that
+    raised is counted in ``take_failures()`` by class name."""
 
     def __init__(
         self,
@@ -108,6 +113,13 @@ class CheckInTick:
         self._clock = clock
         self._ids = ids
         self._settings = settings
+        self._failures: list[str] = []
+
+    def take_failures(self) -> list[str]:
+        """The exception class names of the candidates that raised since the last call, in order;
+        the list is cleared. Class names only, never a message (W12a decision 2)."""
+        failures, self._failures = self._failures, []
+        return failures
 
     # --- shared --------------------------------------------------------------------------------
 
@@ -118,6 +130,11 @@ class CheckInTick:
             await run_command(self._uow_factory, self._clock, handler)
         except (PlanningConflict, PlanningNotFound):
             return False  # handled since it was listed, or nothing to do: a no-op
+        except Exception as exc:
+            # The candidate's command rolled back; the step goes on to the next candidate and the
+            # next beat retries this one (F-M1 pattern, W12a decision 2).
+            self._failures.append(type(exc).__name__)
+            return False
         return True
 
     async def _due_sessions(

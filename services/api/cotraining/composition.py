@@ -271,6 +271,25 @@ def build_checkin_tick(settings: Settings = DEFAULTS) -> CheckInTick | None:
     )
 
 
+def build_pact_tick(settings: Settings = DEFAULTS) -> PactService | None:
+    """The tick job's completion step (W12a): a ``PactService`` whose ``complete_ended`` the tick
+    runs after week close, or ``None`` without a database, as ``build_checkin_tick``. With
+    ``COTRAINING_DATABASE_URL`` it connects as the tick's login, ``ct_jobs``, which needs revision
+    0012's grants on ``pacts`` and ``pact_members``. Never a seeded random source (T7).
+    """
+    if not database_configured():
+        return None
+    engine = create_engine_from_env()
+    clock = SystemClock()
+    return PactService(
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
+        clock=clock,
+        ids=Uuid7Ids(clock),
+        settings=settings,
+        live_sessions=PlanningLiveSessions(lambda: SqlUnitOfWork(engine, settings)),
+    )
+
+
 def build_erasure_tick(settings: Settings = DEFAULTS) -> ErasureTick | None:
     """The tick's erasure step (W10, ADR-05), or ``None`` without an erasure login.
 

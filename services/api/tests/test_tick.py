@@ -1,7 +1,8 @@
 """The tick job (W5, W6, W7): the outbox drain step, off without a push sender, and the planning
 steps (auto-plan, then plan-lock) and the check-in steps (auto-end, expire-dispute, mark-missed,
 auto-approve, week close), off without a database; the retention steps, off without a database,
-and the erasure step, off without the erasure login (W10); the idle heartbeat with none of them.
+and the erasure step, off without the erasure login (W10); the completion step after the
+check-in steps, off without a database (W12a); the idle heartbeat with none of them.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.model import ErasureCounts
 from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.outbox import DrainReport, OutboxDrainer
+from cotraining.app.pact.commands import PactService
+from cotraining.app.pact.model import DueReport
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import OutboxMessage
 from cotraining.app.retention.tick import RetentionCounts, RetentionTick
@@ -89,15 +92,16 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
         planner: PlanningTick | None,
         *,
         checkin: CheckInTick | None = None,
+        pacts: PactService | None = None,
         retention: RetentionTick | None = None,
         erasure: ErasureTick | None = None,
     ) -> int:
-        seen.append((drainer, planner, checkin, retention, erasure))
+        seen.append((drainer, planner, checkin, pacts, retention, erasure))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [(None, None, None, None, None)]
+    assert seen == [(None, None, None, None, None, None)]
 
 
 async def test_the_loop_drains_and_beats_and_outlives_a_failed_drain(tmp_path: Path) -> None:
@@ -311,9 +315,14 @@ class _CheckIn:
 
     STEPS = ("end", "expire", "missed", "approve", "close")
 
-    def __init__(self, calls: list[str], fail: str = "") -> None:
+    def __init__(self, calls: list[str], fail: str = "", failures: tuple[str, ...] = ()) -> None:
         self.calls = calls
         self.fail = fail
+        self.failures = list(failures)
+
+    def take_failures(self) -> list[str]:
+        failures, self.failures = self.failures, []
+        return failures
 
     async def _step(self, name: str, count: int) -> int:
         self.calls.append(name)
@@ -440,6 +449,151 @@ def test_a_database_url_builds_a_check_in_on_its_engine(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
     assert isinstance(composition.build_checkin_tick(DEFAULTS), CheckInTick)
+    assert len(made) == 1
+
+
+# --- W12a (wp5-miss-rescue-weekclose): the completion step ------------------------------------
+
+
+class _Pacts:
+    """Records ``complete_ended`` into a shared call list; raises with ``fail``."""
+
+    def __init__(
+        self, calls: list[str], *, fail: bool = False, report: DueReport | None = None
+    ) -> None:
+        self.calls = calls
+        self.fail = fail
+        self.report = report or DueReport(done=2, failures=())
+
+    async def complete_ended(self) -> DueReport:
+        self.calls.append("complete")
+        if self.fail:
+            raise RuntimeError("synthetic failure: user-synthetic-a")
+        return self.report
+
+
+class _OrderedRetention:
+    def __init__(self, calls: list[str]) -> None:
+        self.calls = calls
+
+    async def run_once(self) -> RetentionCounts:
+        self.calls.append("retention")
+        return RetentionCounts(pruned={}, held=0, assets=0, export_errors=())
+
+
+async def test_each_beat_runs_completion_after_check_in_and_before_retention(
+    tmp_path: Path,
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        checkin=_CheckIn(calls),  # type: ignore[arg-type]
+        pacts=_Pacts(calls),  # type: ignore[arg-type]
+        retention=_OrderedRetention(calls),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert calls == [*_CheckIn.STEPS, "complete", "retention"]
+    assert lines[:2] == [CHECKIN_LINE, "tick: pacts completed=2"]
+
+
+async def test_a_failed_completion_or_failing_candidates_are_logged_by_class_only(
+    tmp_path: Path,
+) -> None:
+    lines: list[str] = []
+    for pacts in (
+        _Pacts([], fail=True),
+        _Pacts([], report=DueReport(done=1, failures=("ValueError",))),
+    ):
+        await tick.beat_loop(
+            DEFAULTS,
+            tmp_path / "hb",
+            pacts=pacts,  # type: ignore[arg-type]
+            stop=_Stop(after=1),
+            sleep=_no_sleep,
+            log=lines.append,
+        )
+    checkin = _CheckIn([], failures=("RuntimeError",))
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        checkin=checkin,  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert lines == [
+        "tick: pacts failed: RuntimeError",
+        "tick: pacts completed=1 failures=ValueError",
+        CHECKIN_LINE + " failures=RuntimeError",
+    ]
+    assert checkin.take_failures() == []  # drained by the beat
+    assert all("synthetic" not in line for line in lines)
+
+
+async def test_a_failed_check_in_step_still_drains_the_candidate_failures(tmp_path: Path) -> None:
+    lines: list[str] = []
+    checkin = _CheckIn([], fail="close", failures=("RuntimeError",))
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        checkin=checkin,  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert lines == ["tick: check-in failed: RuntimeError"]
+    assert checkin.take_failures() == []
+
+
+def test_with_only_completion_run_tick_runs_the_beat_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(name: str, settings: Settings) -> int:
+        raise AssertionError("the idle heartbeat must not run when there is a completion step")
+
+    monkeypatch.setattr(tick, "run_job", refuse)
+    monkeypatch.setattr(tick, "heartbeat_path", lambda: tmp_path / "heartbeat")
+    monkeypatch.setattr(tick, "StopOnSignal", lambda: _Stop(after=1))
+    lines: list[str] = []
+    settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
+    pacts = _Pacts([])
+    assert tick.run_tick(settings, None, None, pacts=pacts, log=lines.append) == 0  # type: ignore[arg-type]
+    assert lines == [
+        tick.DRAIN_OFF,
+        tick.PLANNING_OFF,
+        tick.RETENTION_OFF,
+        tick.ERASURE_OFF,
+        "tick: pacts completed=2",
+        "tick stopped",
+    ]
+
+
+def test_no_database_builds_no_pact_tick_and_creates_no_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+
+    def refuse() -> object:
+        raise AssertionError("no engine may be created without a database URL")
+
+    monkeypatch.setattr(composition, "create_engine_from_env", refuse)
+    assert composition.build_pact_tick(DEFAULTS) is None
+
+
+def test_a_database_url_builds_a_pact_tick_on_its_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://synthetic@127.0.0.1/x")
+    made: list[object] = []
+
+    def fake_engine() -> object:
+        made.append(object())
+        return made[-1]
+
+    monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
+    assert isinstance(composition.build_pact_tick(DEFAULTS), PactService)
     assert len(made) == 1
 
 

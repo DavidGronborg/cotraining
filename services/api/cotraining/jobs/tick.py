@@ -22,8 +22,15 @@ invites, delivered outbox rows, expired export files; held rows are kept), with 
 ``ct_erasure`` and runs only with ``COTRAINING_DATABASE_URL_ERASURE``
 (``composition.build_erasure_tick``; hosted, none is wired yet).
 
-Each beat runs auto-plan, lock, the check-in steps, retention, erasure and drain (each when
-present), then writes the heartbeat. With none of them the tick is the W0 idle heartbeat and
+W12a (``wp5-miss-rescue-weekclose``): the completion step, through
+``cotraining.app.pact.commands.PactService.complete_ended``: each beat, after week close, it
+completes every active pact at or past its ``ends_at`` whose weeks have all closed, so the last
+week keeps its streak and forfeit entries. It runs with a database as ``ct_jobs``
+(``composition.build_pact_tick``) and needs revision 0012's grants. A check-in candidate or a pact
+whose command raised is skipped and named by class in ``failures=``.
+
+Each beat runs auto-plan, lock, the check-in steps, completion, retention, erasure and drain (each
+when present), then writes the heartbeat. With none of them the tick is the W0 idle heartbeat and
 needs no database secret.
 It logs only counts and an exception's class name, never a name, a token or a body.
 Run: ``python -m cotraining.jobs.tick``.
@@ -39,12 +46,14 @@ from pathlib import Path
 from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.outbox import OutboxDrainer
+from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.retention.tick import RetentionTick
 from cotraining.composition import (
     build_checkin_tick,
     build_erasure_tick,
     build_outbox_drainer,
+    build_pact_tick,
     build_planning_tick,
     build_retention_tick,
 )
@@ -92,8 +101,25 @@ async def _check_in(checkin: CheckInTick, log: Callable[[str], None]) -> None:
         except Exception as exc:  # the tick outlives a failed step; the next beat retries it
             log(f"tick: check-in failed: {type(exc).__name__}")
             failed = True
+    failures = checkin.take_failures()  # drained on every path: nothing carries into the next beat
     if not failed:
-        log("tick: check-in " + " ".join(f"{name}={counts[name]}" for name, _ in steps))
+        line = "tick: check-in " + " ".join(f"{name}={counts[name]}" for name, _ in steps)
+        if failures:  # candidates whose command raised, skipped (class names only, W12a)
+            line += " failures=" + ",".join(failures)
+        log(line)
+
+
+async def _complete(pacts: PactService, log: Callable[[str], None]) -> None:
+    """Complete the ended pacts whose weeks have all closed (W12a); runs after week close."""
+    try:
+        report = await pacts.complete_ended()
+    except Exception as exc:  # the tick outlives a failed step; the pacts stay due
+        log(f"tick: pacts failed: {type(exc).__name__}")
+    else:
+        line = f"tick: pacts completed={report.done}"
+        if report.failures:  # pacts whose command raised, skipped (class names only)
+            line += " failures=" + ",".join(report.failures)
+        log(line)
 
 
 async def _retain(retention: RetentionTick, log: Callable[[str], None]) -> None:
@@ -147,6 +173,7 @@ async def beat_loop(
     drainer: OutboxDrainer | None = None,
     planner: PlanningTick | None = None,
     checkin: CheckInTick | None = None,
+    pacts: PactService | None = None,
     retention: RetentionTick | None = None,
     erasure: ErasureTick | None = None,
     stop: Callable[[], bool],
@@ -165,6 +192,8 @@ async def beat_loop(
             await _plan(planner, log)
         if checkin is not None:
             await _check_in(checkin, log)
+        if pacts is not None:
+            await _complete(pacts, log)
         if retention is not None:
             await _retain(retention, log)
         if erasure is not None:
@@ -183,6 +212,7 @@ def run_tick(
     planner: PlanningTick | None,
     *,
     checkin: CheckInTick | None = None,
+    pacts: PactService | None = None,
     retention: RetentionTick | None = None,
     erasure: ErasureTick | None = None,
     log: Callable[[str], None] = _log,
@@ -196,7 +226,7 @@ def run_tick(
         log(RETENTION_OFF)
     if erasure is None:
         log(ERASURE_OFF)
-    steps = (drainer, planner, checkin, retention, erasure)
+    steps = (drainer, planner, checkin, pacts, retention, erasure)
     if all(step is None for step in steps):
         return run_job("tick", settings)
     stop = StopOnSignal()
@@ -207,6 +237,7 @@ def run_tick(
             drainer=drainer,
             planner=planner,
             checkin=checkin,
+            pacts=pacts,
             retention=retention,
             erasure=erasure,
             stop=stop,
@@ -223,6 +254,7 @@ def main() -> int:
         build_outbox_drainer(None),
         build_planning_tick(DEFAULTS),
         checkin=build_checkin_tick(DEFAULTS),
+        pacts=build_pact_tick(DEFAULTS),
         retention=build_retention_tick(DEFAULTS),
         erasure=build_erasure_tick(DEFAULTS),
     )

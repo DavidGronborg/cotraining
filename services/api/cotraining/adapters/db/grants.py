@@ -46,7 +46,9 @@ which this matrix does not list); ``ct_jobs`` deletes expired refresh tokens, ma
 invites and delivered outbox rows and marks an export expired or its failed delete attempt;
 ``ct_readonly`` reads the new tables and columns; ``ct_erasure`` and ``ct_jobs`` read
 ``legal_holds (released_at, subject_id, subject_kind)``, for the legal-hold check, and nothing of
-``reports`` or ``blocks`` (round 4).
+``reports`` or ``blocks`` (round 4). Pact completion (revision 0012, W12a
+wp5-miss-rescue-weekclose): ``ct_jobs`` reads every ``pacts`` and ``pact_members`` column and
+updates the seven ``pacts`` columns the pact machine owns, so the tick can complete an ended pact.
 """
 
 from __future__ import annotations
@@ -219,13 +221,39 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 "renewed_at",
             }
         ),
-        # The tick's planning steps read which pacts are active, their zone and their weeks (W6);
-        # week close copies the forfeit text into a forfeit entry (W7).
+        # The planning steps (W6), week close's forfeit text (W7) and the completion step, which
+        # locks, reads and updates the pact and projects its length (W12a, revision 0012).
         JOBS: RoleGrant(
             column_privileges={
                 "SELECT": frozenset(
-                    {"id", "status", "timezone", "starts_on", "ends_at", "forfeit_text"}
-                )
+                    {
+                        "id",
+                        "status",
+                        "created_by",
+                        "created_at",
+                        "timezone",
+                        "length_weeks",
+                        "forfeit_text",
+                        "starts_on",
+                        "ends_at",
+                        "activated_at",
+                        "pause_requested_by",
+                        "paused_until",
+                        "renewed_at",
+                        "renewed_from",
+                    }
+                ),
+                "UPDATE": frozenset(
+                    {
+                        "status",
+                        "starts_on",
+                        "ends_at",
+                        "activated_at",
+                        "pause_requested_by",
+                        "paused_until",
+                        "renewed_at",
+                    }
+                ),
             }
         ),
         # The forfeit text of a pact the erased user created is cleared (W10); completion waits
@@ -254,9 +282,12 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     },
     "pact_members": {
         API: _api(update={"signed_at", "weekly_target", "left_at"}),
+        # The completion step reads every member column (W12a, revision 0012).
         JOBS: RoleGrant(
             column_privileges={
-                "SELECT": frozenset({"pact_id", "user_id", "weekly_target", "left_at"})
+                "SELECT": frozenset(
+                    {"pact_id", "user_id", "joined_at", "signed_at", "weekly_target", "left_at"}
+                )
             }
         ),
         ERASURE: RoleGrant(

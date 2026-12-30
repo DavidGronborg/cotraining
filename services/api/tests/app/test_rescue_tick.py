@@ -275,3 +275,32 @@ async def test_every_check_in_step_is_idempotent_with_rescue_rows(
         await beat(world)
         assert state(world) == first_run
     assert world.week_record(ready).status in {"succeeded", "failed"}
+
+
+async def test_completion_waits_for_the_last_weeks_rescue_window(world: CheckInWorld) -> None:
+    # A one-week pact whose Sunday session is missed at the week's end, the week's rescue unused:
+    # the pact ends there, but it completes only after the rescue window has closed the week, so
+    # the week keeps its outcome, streak and forfeit entry (W12a decision 3).
+    pair = await world.pair(length_weeks=1)
+    await locked_week_days(world, pair)
+    sunday = _sunday(world, pair)
+    await _verify_all_but(world, pair, sunday.id)
+    week_end = world.week_end(pair)
+    assert world.pact_store.tables.pacts[pair.pact_id].ends_at == week_end
+    deadline = week_end + timedelta(hours=world.settings.rescue_window_hours)
+
+    for instant in (week_end, deadline - timedelta(seconds=1)):
+        world.at(instant)
+        await beat(world)  # the first beat misses the Sunday session
+        assert (await world.pacts.complete_ended()).done == 0
+        assert world.week_record(pair).status == "locked"
+        assert world.pact_store.tables.pacts[pair.pact_id].status == "active"
+
+    world.at(deadline)
+    assert await beat(world) == 1  # the week closes (beat runs the check-in steps only)
+    assert (await world.pacts.complete_ended()).done == 1  # then the pact completes
+    week = world.week_record(pair)
+    assert (week.status, week.streak_after) == ("failed", 0)
+    assert len(world.planning_store.tables.forfeits) == 1
+    assert world.pact_store.tables.pacts[pair.pact_id].status == "completed"
+    assert world.event_types()[-2:] == ["week_closed", "pact_completed"]

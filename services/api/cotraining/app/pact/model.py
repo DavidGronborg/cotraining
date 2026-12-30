@@ -17,6 +17,7 @@ class PactHandlerCode(enum.StrEnum):
     PACT_FULL = "pact_full"  # a pact already has both members: no further invite
     LENGTH_OUT_OF_RANGE = "length_out_of_range"  # outside ``pact_length_weeks_range``
     NO_PARTNER = "no_partner"  # a block needs a partner to block (W10)
+    WEEKS_OPEN = "weeks_open"  # a pact completes only once all its weeks have closed (W12a)
 
 
 class PactNotFound(Exception):
@@ -41,6 +42,15 @@ class PactConflict(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+@dataclass(frozen=True, slots=True)
+class DueReport:
+    """The tick's completion step (W12a): how many pacts completed, and the exception class names
+    of the pacts whose command failed, never a message."""
+
+    done: int
+    failures: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)

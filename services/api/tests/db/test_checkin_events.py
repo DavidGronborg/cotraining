@@ -5,7 +5,8 @@ steps as ``ct_jobs``, the logins production uses, so the grants of revision 0006
 the roles that need them. Each command adds exactly one ``domain_events`` row with its projection
 change in its transaction, and a refusal adds none; each tick step run twice, and its candidate
 replayed, leaves the same rows and the same event count (the database twins of
-``tests/app/test_checkin_commands.py`` and ``tests/app/test_checkin_tick.py``).
+``tests/app/test_checkin_commands.py`` and ``tests/app/test_checkin_tick.py``). The tick's
+completion step (W12a) runs as ``ct_jobs`` too, exercising revision 0012's grants.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ from cotraining.adapters.db.roles import API, JOBS
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.checkin.tick import CheckInTick
+from cotraining.app.pact.commands import PactService
+from cotraining.app.pact.model import DueReport
 from cotraining.app.planning.model import PlanningConflict, SessionView
 from cotraining.domain.planning import week_bounds
 from cotraining.domain.planning_rules import day_close_at, plan_lock_at
@@ -61,6 +64,13 @@ class CheckInRig(PlanningRig):
             clock=self.clock,
             ids=Uuid7Ids(self.clock),
             settings=DEFAULTS,
+        )
+        self.pact_tick = PactService(
+            uow_factory=lambda: SqlUnitOfWork(jobs),
+            clock=self.clock,
+            ids=Uuid7Ids(self.clock),
+            settings=DEFAULTS,
+            live_sessions=PlanningLiveSessions(lambda: SqlUnitOfWork(jobs)),
         )
 
     async def snapshot(self) -> tuple[dict[str, int], list[tuple[object, ...]]]:
@@ -354,3 +364,53 @@ async def test_an_auto_approved_rescue_as_ct_jobs_and_a_waiting_week_close(
     assert await rig.checkin_tick.close_weeks() == 1
     closed = await rig.planning.week(a, pact_id, pact.starts_on)
     assert (closed.status, closed.streak) == ("succeeded", 1)
+
+
+# --- the completion step as ct_jobs (W12a, revision 0012) -------------------------------------
+
+
+async def _count(rig: CheckInRig, sql: str, **params: object) -> int:
+    superuser = rig.db.engine()
+    try:
+        async with superuser.connect() as conn:
+            return int((await conn.execute(text(sql), params)).scalar() or 0)
+    finally:
+        await superuser.dispose()
+
+
+async def test_completion_as_ct_jobs_writes_one_event_and_its_fact(rig: CheckInRig) -> None:
+    a, _, pact_id, _ = await rig.two_week_pair()  # signed, never planned: no week rows
+    pact = await rig.pacts.get(a, pact_id)
+    assert pact.ends_at is not None
+    rig.clock.at = pact.ends_at
+    before, _ = await rig.snapshot()
+
+    assert await rig.pact_tick.complete_ended() == DueReport(done=1, failures=())
+    after, _ = await rig.snapshot()
+    assert after["domain_events"] == before["domain_events"] + 1
+    assert await rig.last_event_type() == "pact_completed"
+    assert (await rig.pacts.get(a, pact_id)).status == "completed"
+    facts = await _count(
+        rig,
+        "SELECT count(*) FROM game_facts WHERE kind = 'pact_completed' AND pact_id = :p "
+        "AND length_weeks = :n",
+        p=pact_id,
+        n=pact.length_weeks,
+    )
+    assert facts == 1
+
+    assert await rig.pact_tick.complete_ended() == DueReport(done=0, failures=())  # AC-X3
+    again, _ = await rig.snapshot()
+    assert again == after
+
+
+async def test_completion_as_ct_jobs_waits_for_a_locked_week(rig: CheckInRig) -> None:
+    a, _, pact_id, _, _ = await _locked_pair(rig)
+    pact = await rig.pacts.get(a, pact_id)
+    assert pact.ends_at is not None
+    rig.clock.at = pact.ends_at
+    before = await rig.snapshot()
+
+    assert await rig.pact_tick.complete_ended() == DueReport(done=0, failures=())
+    assert await rig.snapshot() == before
+    assert (await rig.pacts.get(a, pact_id)).status == "active"

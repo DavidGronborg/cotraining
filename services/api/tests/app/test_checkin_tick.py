@@ -14,6 +14,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from cotraining.app.ports import PlannedSessionRecord
 from cotraining.domain.pact_week import WeekOutcome
 from cotraining.domain.streak import fold_streak
 from tests.app.checkin_support import (
@@ -395,3 +396,65 @@ async def test_a_week_waits_for_an_earlier_open_week(world: CheckInWorld, pair: 
     assert await world.checkin_tick.close_weeks() == 0
     assert world.week_record(pair, FIRST).status == "locked"
     assert world.week_record(pair, SECOND).status == "locked"
+
+
+# --- isolation and completion after the last week (W12a) ------------------------------------
+
+
+async def test_a_candidate_that_raises_is_skipped_and_counted_by_class(
+    world: CheckInWorld, ready: Pair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two candidates at Tuesday's day end: A's Monday and B's Tuesday session. A's command raises
+    # an unexpected error; it is rolled back and counted, and B's is still missed (W12a decision 2).
+    monday = first_session(world, ready.a)
+    tuesday = first_session(world, ready.b)
+    world.at(world.day_end(ready, tuesday))
+    store = world.planning_store
+    real = store.update_session_progress
+
+    async def failing(session: PlannedSessionRecord) -> None:
+        if session.id == monday.id:
+            raise RuntimeError("synthetic fault")
+        await real(session)
+
+    monkeypatch.setattr(store, "update_session_progress", failing)
+    events = len(world.events)
+
+    assert await world.checkin_tick.mark_missed() == 1
+    assert world.row(tuesday.id).status == "missed"
+    assert world.row(monday.id).status == monday.status
+    assert world.event_types()[events:] == ["session_missed"]
+    assert world.checkin_tick.take_failures() == ["RuntimeError"]
+    assert world.checkin_tick.take_failures() == []
+
+    # The next beat retries it once the fault is gone (AC-X3: the other is not missed twice).
+    monkeypatch.setattr(store, "update_session_progress", real)
+    assert await world.checkin_tick.mark_missed() == 1
+    assert world.row(monday.id).status == "missed"
+    assert world.checkin_tick.take_failures() == []
+
+
+async def test_the_pact_completes_only_after_its_last_week_closes(world: CheckInWorld) -> None:
+    pair = await world.pair(length_weeks=1)
+    await locked_week(world, pair)
+    await _verify_week(world, pair)
+    world.at(world.week_end(pair))
+    pact = world.pact_store.tables.pacts[pair.pact_id]
+    assert pact.ends_at == world.clock.at  # the pact ends where its only week ends
+
+    # its week is still locked: refused weeks_open, which is not a failure
+    report = await world.pacts.complete_ended()
+    assert (report.done, report.failures) == (0, ())
+    assert world.pact_store.tables.pacts[pair.pact_id].status == "active"
+    assert await world.checkin_tick.close_weeks() == 1
+    week = world.week_record(pair)
+    assert (week.status, week.streak_after) == ("succeeded", 1)
+    report = await world.pacts.complete_ended()
+    assert (report.done, report.failures) == (1, ())
+    assert world.pact_store.tables.pacts[pair.pact_id].status == "completed"
+    assert world.event_types()[-2:] == ["week_closed", "pact_completed"]
+    first_run = state(world)
+
+    assert await world.checkin_tick.close_weeks() == 0
+    assert (await world.pacts.complete_ended()).done == 0
+    assert state(world) == first_run

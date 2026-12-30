@@ -190,10 +190,11 @@ async def test_ct_jobs_reads_only_what_the_tick_needs(fresh_db: TestDb) -> None:
     assert await _scalar(fresh_db, "SELECT count(timezone) FROM pacts", user=JOBS) == 1
     assert await _scalar(fresh_db, "SELECT count(locale) FROM users", user=JOBS) == 1
     # Since revision 0006 ct_jobs reads pacts.forfeit_text: week close copies it into a forfeit
-    # entry (AC-5.8, W7). It still reads no other pact column the tick does not need.
-    await _refused(fresh_db, JOBS, "SELECT created_by FROM pacts")
+    # entry (AC-5.8, W7). Since revision 0012 it reads every pacts and pact_members column: the
+    # completion step loads the pact and its members (W12a decision 4); that 0012 alone grants
+    # pacts.created_by and pact_members.joined_at is tests/db/test_pact_completion_migration.py's.
+    assert await _scalar(fresh_db, "SELECT count(created_by) FROM pacts", user=JOBS) == 1
     await _refused(fresh_db, JOBS, "SELECT email FROM users")
-    await _refused(fresh_db, JOBS, "SELECT joined_at FROM pact_members")
     await _refused(fresh_db, JOBS, "SELECT created_at FROM notification_outbox")
     assert (
         await _scalar(fresh_db, "SELECT count(dedupe_key) FROM notification_outbox", user=JOBS) == 0
