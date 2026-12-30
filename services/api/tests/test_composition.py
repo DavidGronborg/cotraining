@@ -15,7 +15,9 @@ from pathlib import Path
 import pytest
 
 from cotraining import composition
+from cotraining.adapters.analytics.noop import NoopAnalytics
 from cotraining.adapters.auth.providers import HttpsJwks
+from cotraining.app.analytics import AnalyticsRecorder, NoConsentYet
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.stats.service import StatsService
@@ -191,3 +193,21 @@ def test_the_graph_wires_the_check_in_and_the_session_backed_live_probe(
     assert isinstance(container.checkin, CheckInService)
     assert isinstance(container.stats, StatsService)
     assert isinstance(container.pacts._live, PlanningLiveSessions)  # noqa: SLF001 - wiring under test
+
+
+def test_default_graph_records_no_analytics(monkeypatch: pytest.MonkeyPatch) -> None:
+    # W12b (cotraining-D10): the graph wires the no-op sink and a consent source that denies.
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a socket was opened")
+
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://user-synthetic@127.0.0.1/x")
+    monkeypatch.setenv(
+        "COTRAINING_JWT_SIGNING_KEY", secrets.token_urlsafe(DEFAULTS.signing_key_min_bytes)
+    )
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    container = build_container()
+    recorder = container.checkin._analytics  # noqa: SLF001 - wiring under test
+    assert isinstance(recorder, AnalyticsRecorder)
+    assert isinstance(recorder.sink, NoopAnalytics)
+    assert isinstance(recorder.consent, NoConsentYet)

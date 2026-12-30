@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import random
+import threading
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -11,6 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
+from cotraining.app.analytics import AnalyticsEvent
 from cotraining.app.ports import (
     HOLD_USER,
     BlockRecord,
@@ -1705,3 +1707,34 @@ class InMemoryRetentionUnit:
         self._pending = []
         self._marks = []
         self.committed = True
+
+
+class RecordingAnalytics:
+    """An ``Analytics`` sink that records every capture and the thread it ran on (W12b).
+
+    With ``fail=True`` every capture raises, to prove analytics never fails a command."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls: list[tuple[AnalyticsEvent, str, dict[str, str | bool], datetime, int]] = []
+
+    def capture(
+        self,
+        event: AnalyticsEvent,
+        distinct_id: str,
+        properties: Mapping[str, str | bool],
+        at: datetime,
+    ) -> None:
+        if self.fail:
+            raise RuntimeError("synthetic analytics failure")
+        self.calls.append((event, distinct_id, dict(properties), at, threading.get_ident()))
+
+
+class GrantedConsent:
+    """A ``ConsentSource`` that says yes: for everyone, or only for the ids in ``granted``."""
+
+    def __init__(self, granted: set[uuid.UUID] | None = None) -> None:
+        self.granted = granted
+
+    async def has_analytics_consent(self, user_id: uuid.UUID) -> bool:
+        return self.granted is None or user_id in self.granted

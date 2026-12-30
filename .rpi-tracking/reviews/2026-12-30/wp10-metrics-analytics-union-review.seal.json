@@ -1,0 +1,178 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp10-metrics-analytics",
+  "run": "wf-wave-wp10-admin-metrics-crash",
+  "label": "union-review:wp10-admin-metrics-crash",
+  "sealedAt": "2026-12-30T06:47:26.830Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-30/wf-wave-wp10-admin-metrics-crash-union-review.md",
+    "sha256": "1213e87380cc27597a9ce476ad472ecaf64c19b6a6062a8f5c803331b7aae79a"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "ea24027a1d2db131fb7b5aa926c95891bb849308"
+  },
+  "head": "ea24027a1d2db131fb7b5aa926c95891bb849308",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "98b84c394b398e12c458d6633dafa171c5b8cda9d09e7e2a2c3a47faa8878d2b",
+  "files": [
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/analytics/__init__.py",
+      "sha256": "7e597586110deade5e1c760b2b8763e13b3dffcf065946905bbe8de061d55980",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/analytics/config.py",
+      "sha256": "3adeb59449b43a68a9b4f5d5785a91b79126cce532af26489115fdf7b47bb47d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/analytics/noop.py",
+      "sha256": "5918d76906662a3ddb31c473d4e43937a9ee5fe24f048db0bdd9bb8c351e4a53",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/analytics/posthog.py",
+      "sha256": "18b279a7a246d9761632c2b92dfc0642e4086871b331fc2d975307436c0cc483",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/analytics.py",
+      "sha256": "539e3b404c761b18889c1fb4b3345dba1f8c64144938974afe5ff793740f0c9a",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/commands.py",
+      "sha256": "100e69e9c62a185f40725374baa1a415aae4d38bb9a9251a8c1ddd55812c9c17",
+      "delta": "cf62ff539f8891460d81c4b7760048eed40c0d481e1275582b7a741f07690ca1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "b6c82e1834c604df41adfeb3c3822b651373ed60c7b261f1ffe095187b5780b2",
+      "delta": "177435dcbc07c5970465c6fb3a74037da7569cf95522d56bc16f938c7ad8211a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/analytics/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/analytics/test_config.py",
+      "sha256": "992ce874db5320cc68d0726a0e17fa156a75e640241056b00ceb65de36d0278e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/analytics/test_posthog.py",
+      "sha256": "f03fe0e52df0b8038e19050bb1c271249b4d621ec6ecd73cef1ceebb348f321b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/analytics/test_recorder.py",
+      "sha256": "91fa14eca638adde0c27df4823da61885724a8a7128f9ca129a4facf3ab487f4",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_checkin_analytics.py",
+      "sha256": "d1951265cc4901dc344030611d134b948599843e2aaca4f7da23b2473704684c",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "5f8a316d1ceee7af70e136e758bc1d0e4876d091391cbad8880c6b8f2a4d831e",
+      "delta": "a7b9d2be5297e390f342c5c8ac562c95cac0f5cd3839ba61be62b276a11f980a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "9b0910bc38fe7a5ee707c8e00489d62669f78ce2a720a4c4a423ebaba9d75a6d",
+      "delta": "ba74165ff2333aba8b76103eab16d7957716dd3e4aa4e45a518528ae7a36134a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tools/scan_allowlist.py",
+      "sha256": "f9210d28d8910f0db4b241d8eda859449b3172e11cffb90ac2f3e45ef069d44e",
+      "delta": "0420e8767f3e13556dfe0628dfa829090d08285b2f4650580a2b9a34f8d40485"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp10-metrics-analytics-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp10-metrics-analytics.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp10-metrics-analytics-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp10-metrics-analytics-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp10-metrics-analytics-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp10-metrics-analytics-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -16,4 +16,7 @@ ALLOWED_VALUES: dict[int | float, str] = {
 
 ALLOWED_SITES: dict[tuple[str, int | float], str] = {
     ("cotraining/http/openapi.py", 2): "JSON indent width of the schema dump, not a rule",
+    ("cotraining/adapters/analytics/posthog.py", 200): (
+        "PostHog's capture API limit on a distinct id, the provider's, not a CoTraining rule"
+    ),
 }

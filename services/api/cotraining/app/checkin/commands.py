@@ -37,6 +37,12 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
+from cotraining.app.analytics import (
+    NO_PROPERTIES,
+    AnalyticsEvent,
+    AnalyticsRecorder,
+    EventProperties,
+)
 from cotraining.app.checkin.rescue import (
     RESCUE_CLAIMED,
     claim_refusal,
@@ -83,6 +89,14 @@ from cotraining.domain.push_copy import Trigger
 from cotraining.domain.quiet_hours import QuietPolicy
 from cotraining.domain.state_machine import Refused
 from cotraining.settings import Settings
+
+# The product event of each domain event a manual-loop command writes (W12b, AC-10.2 part).
+_ANALYTICS_EVENT: dict[str, AnalyticsEvent] = {
+    SessionEventKind.SESSION_SUBMITTED.value: AnalyticsEvent.SESSION_SUBMITTED,
+    SessionEventKind.SESSION_MISSED.value: AnalyticsEvent.SESSION_MISSED,
+    SessionEventKind.SESSION_DISPUTED.value: AnalyticsEvent.SESSION_DISPUTED,
+}
+MANUAL = EventProperties(mode=CheckInMode.MANUAL)
 
 
 def session_state(record: PlannedSessionRecord, pact: PlanningPact) -> PlannedSessionState:
@@ -284,12 +298,22 @@ class CheckInService:
         ids: IdSource,
         settings: Settings,
         planning: PlanningService,
+        analytics: AnalyticsRecorder | None = None,
     ) -> None:
         self._uow_factory = uow_factory
         self._clock = clock
         self._ids = ids
         self._settings = settings
         self._planning = planning
+        self._analytics = analytics
+
+    async def _record(
+        self, event: AnalyticsEvent, user_id: UUID, properties: EventProperties = MANUAL
+    ) -> None:
+        """One product event for the actor, after the command committed (W12b, AC-10.2 part).
+        Never an id of the session, pact or partner, and never the dispute text."""
+        if self._analytics is not None:
+            await self._analytics.record(event, user_id, properties)
 
     async def _member_session(
         self, store: PlanningStore, user_id: UUID, session_id: UUID
@@ -316,7 +340,7 @@ class CheckInService:
         """Start the caller's session by hand (or re-proof a disputed one): ``live``, marked
         ``manual`` with no snap. From its slot start until its day ends (AC-5.5, AC-4.15)."""
 
-        async def handler(uow: UnitOfWork) -> tuple[None, NewEvent]:
+        async def handler(uow: UnitOfWork) -> tuple[bool, NewEvent]:
             store = uow.planning
             now = self._clock.now()
             session, pact = await self._member_session(store, user_id, session_id)
@@ -344,16 +368,21 @@ class CheckInService:
                 reproof=reproof,
                 started_at=now.isoformat(),
             )
-            return None, event
+            return reproof, event
 
-        await run_command(self._uow_factory, self._clock, handler)
+        reproof, _ = await run_command(self._uow_factory, self._clock, handler)
+        await self._record(
+            AnalyticsEvent.SESSION_STARTED,
+            user_id,
+            EventProperties(mode=CheckInMode.MANUAL, reproof=reproof),
+        )
         return await self._planning.session(user_id, session_id)
 
     async def end(self, user_id: UUID, session_id: UUID) -> SessionView:
         """End the caller's live session: ``submitted`` from ``session_min_minutes`` on, else
         ``missed`` (``below_minimum``). Submitting asks the partner to verify (outbox)."""
 
-        async def handler(uow: UnitOfWork) -> tuple[None, NewEvent]:
+        async def handler(uow: UnitOfWork) -> tuple[SessionEventKind, NewEvent]:
             store = uow.planning
             now = self._clock.now()
             session, pact = await self._member_session(store, user_id, session_id)
@@ -380,7 +409,7 @@ class CheckInService:
                     recipient=other_member(pact, user_id),
                     about=pact.member(user_id),
                 )
-                return None, checkin_event(
+                return SessionEventKind.SESSION_SUBMITTED, checkin_event(
                     SessionEventKind.SESSION_SUBMITTED,
                     pact.id,
                     user_id,
@@ -389,7 +418,7 @@ class CheckInService:
                     auto_ended=False,
                 )
             await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
-            return None, checkin_event(
+            return SessionEventKind.SESSION_MISSED, checkin_event(
                 SessionEventKind.SESSION_MISSED,
                 pact.id,
                 user_id,
@@ -397,7 +426,8 @@ class CheckInService:
                 reason=SessionMissedReason.BELOW_MINIMUM.value,
             )
 
-        await run_command(self._uow_factory, self._clock, handler)
+        kind, _ = await run_command(self._uow_factory, self._clock, handler)
+        await self._record(_ANALYTICS_EVENT[kind.value], user_id)
         return await self._planning.session(user_id, session_id)
 
     # --- partner (AC-5.1) ----------------------------------------------------------------------
@@ -448,13 +478,14 @@ class CheckInService:
             return None, event
 
         await run_command(self._uow_factory, self._clock, handler)
+        await self._record(AnalyticsEvent.SESSION_VERIFIED, user_id)
         return await self._planning.session(user_id, session_id)
 
     async def dispute(self, user_id: UUID, session_id: UUID, reason: str) -> SessionView:
         """The partner disputes a submitted session with a reason: ``disputed`` (one re-proof
         left), or ``missed`` (``disputed_again``) on the second dispute (AC-5.1, AC-4.15)."""
 
-        async def handler(uow: UnitOfWork) -> tuple[None, NewEvent]:
+        async def handler(uow: UnitOfWork) -> tuple[SessionEventKind, NewEvent]:
             store = uow.planning
             now = self._clock.now()
             session, pact = await self._member_session(store, user_id, session_id)
@@ -481,16 +512,18 @@ class CheckInService:
             )
             if decision.state.status is SessionStatus.MISSED:
                 await offer_rescue(uow, self._ids, self._settings, now, pact=pact, session=updated)
-                return None, checkin_event(
+                return SessionEventKind.SESSION_MISSED, checkin_event(
                     SessionEventKind.SESSION_MISSED,
                     pact.id,
                     user_id,
                     updated,
                     reason=SessionMissedReason.DISPUTED_AGAIN.value,
                 )
-            return None, checkin_event(SessionEventKind.SESSION_DISPUTED, pact.id, user_id, updated)
+            disputed = SessionEventKind.SESSION_DISPUTED
+            return disputed, checkin_event(disputed, pact.id, user_id, updated)
 
-        await run_command(self._uow_factory, self._clock, handler)
+        kind, _ = await run_command(self._uow_factory, self._clock, handler)
+        await self._record(_ANALYTICS_EVENT[kind.value], user_id)
         return await self._planning.session(user_id, session_id)
 
     # --- rescue (AC-5.6, W7c) ------------------------------------------------------------------
@@ -533,6 +566,7 @@ class CheckInService:
             return record.id, event
 
         rescue_id, _ = await run_command(self._uow_factory, self._clock, handler)
+        await self._record(AnalyticsEvent.RESCUE_CLAIMED, user_id, NO_PROPERTIES)
         return await self._planning.session(user_id, rescue_id)
 
 

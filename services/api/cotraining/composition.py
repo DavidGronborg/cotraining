@@ -18,6 +18,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from cotraining.adapters.analytics.config import build_analytics
 from cotraining.adapters.auth import config
 from cotraining.adapters.auth.config import AuthNotConfigured
 from cotraining.adapters.auth.dev_signin import DevSignInPolicy
@@ -163,6 +164,8 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         ids=ids,
         settings=settings,
         planning=planning,
+        # No transport before the consent decision (cotraining-D10): the no-op, and consent denies.
+        analytics=build_analytics(clock, settings),
     )
     # DELETE /v1/me: the request phase as ct_api; no blob exists before WP4 (D6).
     erasure = ErasureService(
