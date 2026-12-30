@@ -136,6 +136,11 @@ PERSONAL_DATA_MAP: Mapping[str, Mapping[str, Handling]] = {
     # a nudge is a preset; ``kind`` is a code (``nudge``, ``call_out``). ``pact_id`` and
     # ``session_id`` are foreign keys to rows that name no one.
     "partner_nudges": {"sender_id": _P, "recipient_id": _P, "kind": _N},
+    # The pair chat (revision 0014, W12a wp4b-pair-chat-api; ARCHITECTURE 7): the erased user's
+    # message bodies are cleared and the rows stay, the author kept as a pseudonym of the user
+    # row, so the partner sees a removed message and never its text. A reaction holds a code,
+    # no text, and stays. ``pact_id`` and ``ref_id`` key non-user tables.
+    "timeline_items": {"actor_id": _P, "kind": _N, "body": _C, "reaction": _N},
 }
 
 # Uuid columns with no foreign key that hold no user id (rework round 2, F-M6): the coverage test

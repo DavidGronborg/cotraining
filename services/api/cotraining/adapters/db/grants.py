@@ -52,6 +52,10 @@ updates the seven ``pacts`` columns the pact machine owns, so the tick can compl
 Nudges and call-outs (revision 0013, W12a
 wp7-triggers-nudges): ``ct_api`` reads and inserts ``partner_nudges`` and updates and deletes
 nothing; ``ct_readonly`` reads it; ``ct_jobs`` and ``ct_erasure`` get nothing.
+The pair chat (revision 0014, W12a wp4b-pair-chat-api):
+``ct_api`` reads and inserts ``timeline_items`` and never updates or deletes it; ``ct_readonly``
+reads every column except ``body``; ``ct_erasure`` reads ``actor_id`` and ``kind`` and updates only
+``body``; ``ct_jobs`` has nothing.
 """
 
 from __future__ import annotations
@@ -558,5 +562,20 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     "partner_nudges": {
         API: _api(),
         READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
+    },
+    # The pair chat (revision 0014, W12a wp4b-pair-chat-api): no edit, no delete; the body is the
+    # one free-text column and only erasure touches it.
+    "timeline_items": {
+        API: RoleGrant(table_privileges=frozenset({"SELECT", "INSERT"})),
+        # Not body: the message text.
+        READONLY: _readonly(
+            "id", "seq", "pact_id", "actor_id", "kind", "ref_id", "reaction", "created_at"
+        ),
+        ERASURE: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"actor_id", "kind"}),
+                "UPDATE": frozenset({"body"}),
+            }
+        ),
     },
 }

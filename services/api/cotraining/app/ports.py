@@ -111,6 +111,11 @@ class UnitOfWork(Protocol):
         """Nudges and call-outs (``partner_nudges``) in this unit (W12a, wp7-triggers-nudges)."""
         ...
 
+    @property
+    def chat(self) -> ChatStore:
+        """The pair chat's timeline items in this unit (W12a, wp4b-pair-chat-api)."""
+        ...
+
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
@@ -1035,6 +1040,59 @@ class TrustStore(Protocol):
 
     async def release_hold(self, hold: LegalHoldRecord) -> None:
         """Write ``released_at`` and ``released_by`` of the hold."""
+        ...
+
+
+# --- Pair chat (W12a, wp4b-pair-chat-api; E4-11, AC-4.14) ---------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ChatItemRecord:
+    """A ``timeline_items`` row. ``kind`` and ``reaction`` are the codes of
+    ``cotraining.domain.chat``; ``body`` is a message's text (``None`` after erasure), ``ref_id``
+    the message a reaction is on."""
+
+    id: UUID
+    seq: int
+    pact_id: UUID
+    actor_id: UUID
+    kind: str
+    ref_id: UUID | None
+    body: str | None
+    reaction: str | None
+    created_at: datetime
+
+
+class ChatStore(Protocol):
+    """The pact's timeline items, written in the command's own transaction (W12a).
+
+    Runs as ``ct_api``: it reads and inserts, and never updates or deletes."""
+
+    async def insert_message(
+        self, item_id: UUID, pact_id: UUID, actor_id: UUID, body: str, at: datetime
+    ) -> ChatItemRecord:
+        """Insert a message; the record carries the ``seq`` the database gave it."""
+        ...
+
+    async def insert_reaction(
+        self, item_id: UUID, pact_id: UUID, actor_id: UUID, ref_id: UUID, code: str, at: datetime
+    ) -> ChatItemRecord | None:
+        """Insert a reaction; ``None``, and nothing written, when the member already gave the
+        message this code (``ux_timeline_items_reaction``)."""
+        ...
+
+    async def find_reaction(self, ref_id: UUID, actor_id: UUID, code: str) -> ChatItemRecord | None:
+        """The member's reaction with ``code`` on the message ``ref_id``, if any."""
+        ...
+
+    async def get(self, item_id: UUID) -> ChatItemRecord | None: ...
+
+    async def page(
+        self, pact_id: UUID, *, before_seq: int | None, after_seq: int | None, limit: int
+    ) -> Sequence[ChatItemRecord]:
+        """At most ``limit`` items of the pact, oldest first: the first ``limit`` after
+        ``after_seq`` when it is given, else the newest ``limit`` below ``before_seq`` (or of all
+        items when neither is given)."""
         ...
 
 

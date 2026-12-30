@@ -25,12 +25,14 @@ from datetime import timedelta
 
 import pytest
 
+from cotraining.app.chat.commands import ChatService
 from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.pact.model import PactConflict
 from cotraining.app.ports import LegalHoldRecord
+from cotraining.domain.chat import ReactionCode
 from cotraining.settings import DEFAULTS
 from tests.app.erasure_support import ErasureWorld
-from tests.fakes import FakeUnitOfWork, InMemoryStatsStore, TrustLegalHold
+from tests.fakes import FakeUnitOfWork, InMemoryChatStore, InMemoryStatsStore, TrustLegalHold
 
 
 async def _requested(world: ErasureWorld, name: str) -> uuid.UUID:
@@ -516,3 +518,54 @@ async def test_a_failing_bookkeeping_write_does_not_stop_the_requests_behind() -
     assert (counts.done, counts.failures) == (1, ("RuntimeError", "RuntimeError"))
     assert _status(world, y) == "done"
     assert x not in store.tables.erased
+
+
+# --- The pair chat (W12a, wp4b-pair-chat-api) -----------------------------------------------
+
+
+@dataclasses.dataclass
+class _ChatErasureWorld(ErasureWorld):
+    """``ErasureWorld`` whose units of work share one chat store, which the erasure clears."""
+
+    chat_store: InMemoryChatStore = dataclasses.field(default_factory=InMemoryChatStore)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.erasure_store.chat = self.chat_store
+        self.chat = ChatService(
+            uow_factory=self.uow, clock=self.clock, ids=self.ids, settings=self.settings
+        )
+
+    def uow(self) -> FakeUnitOfWork:
+        return FakeUnitOfWork(
+            identity=self.store,
+            log=self.events,
+            pacts=self.pact_store,
+            outbox=self.outbox,
+            exports=self.export_store,
+            erasure=self.erasure_store,
+            trust=self.trust_store,
+            chat=self.chat_store,
+        )
+
+
+async def test_the_erased_members_chat_bodies_are_cleared_and_the_partners_kept() -> None:
+    world = _ChatErasureWorld()
+    a, c = await world.user("a"), await world.user("c")
+    pact = await world.active(a, c, length_weeks=1)
+    mine = await world.chat.send(a, pact.id, "text-synthetic-of-a")
+    theirs = await world.chat.send(c, pact.id, "text-synthetic-of-c")
+    reaction, _ = await world.chat.react(a, theirs.id, ReactionCode.HEART)
+    assert pact.ends_at is not None
+    world.clock.at = pact.ends_at
+    assert await world.pacts.complete_due() == 1
+    await world.erasure.request_erasure(a)
+    world.settle()
+
+    assert (await world.erasure_tick.complete_due()).done == 1
+
+    items = world.chat_store.tables.items
+    assert items[mine.id].body is None and items[mine.id].actor_id == a  # kept as a pseudonym
+    assert items[theirs.id].body == "text-synthetic-of-c"
+    assert items[reaction.id].reaction == "heart"  # no text: kept
+    assert not any(i.body and "of-a" in i.body for i in items.values())

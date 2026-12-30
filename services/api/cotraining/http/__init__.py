@@ -15,6 +15,9 @@ issues it), and ``/v1/admin/metrics`` (the AC-10.2 beta metrics, W12b; counts an
 Every HTTP request passes ``cotraining.http.crash.CrashReportMiddleware``, which reports an
 unhandled exception's closed ``CrashEvent`` to the ``CrashReporter`` port and re-raises it; the
 port is the no-op until David decides Q-P8 (W12b).
+``/v1/pacts/{pact_id}/timeline`` and ``.../timeline/messages``, and
+``/v1/timeline/{item_id}/reactions`` (the pair chat, text and reactions over HTTP, W12a; bearer
+token and membership).
 ``/spike/s2/ws`` is the S-2 spike's synthetic WebSocket echo, refused unless
 ``COTRAINING_SPIKE_S2=on`` and never in the schema (W8, docs/spikes/S-2.md).
 ``create_app`` takes the container provider, so tests wire fakes; the module-level ``app``
@@ -38,6 +41,7 @@ from cotraining.composition import crash_reporter as production_crash_reporter
 from cotraining.http import (
     admin,
     auth,
+    chat,
     checkin,
     invites,
     me,
@@ -103,6 +107,7 @@ def create_app(
     application.include_router(stats.router)
     application.include_router(reports.router)
     application.include_router(admin.router)
+    application.include_router(chat.router)
     application.include_router(spike_s2.router)
     return application
 

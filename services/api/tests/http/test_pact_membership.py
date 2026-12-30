@@ -51,6 +51,9 @@ MEMBER_ROUTES = {
     ("POST", "/v1/pacts/{pact_id}/forfeits/{entry_id}/settle"),
     # Nudges (W12a, wp7-triggers-nudges).
     ("POST", "/v1/pacts/{pact_id}/nudges"),
+    # The pair chat (W12a, wp4b-pair-chat-api).
+    ("GET", "/v1/pacts/{pact_id}/timeline"),
+    ("POST", "/v1/pacts/{pact_id}/timeline/messages"),
 }
 
 

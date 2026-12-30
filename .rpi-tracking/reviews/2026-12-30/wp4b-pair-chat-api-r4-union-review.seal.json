@@ -1,0 +1,325 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp4b-pair-chat-api-r4",
+  "run": "wf-wave-wp4b-pair-chat-api-r4",
+  "label": "union-review:wp4b-pair-chat-api-r4",
+  "sealedAt": "2026-12-30T23:28:27.873Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-30/wf-wave-wp4b-pair-chat-api-r4-union-review.md",
+    "sha256": "7b7fbc2154cc3e4c934e4827f5992a66a955a91f61e8e110cda3023e64cd0706"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "daa305f827cf5904af782f6724886baa88ca553a"
+  },
+  "head": "daa305f827cf5904af782f6724886baa88ca553a",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "dd422b450af139cf8db49ee42b97d5f6cd50ea731dbc95416b7d92a983b4e70d",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "d0e11164ac741ad012058b09e1123b68d65c2a3dfdec7bd2c59cff14df4ada41",
+      "delta": "1f01401495e60b0c32bc9eea461c2031e32e94253ef26169a20ff5d60726bb37"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "37b1cf9e96284e251fb79205c5b27b35a43c7f298869b0a5d907835ea14fe3ff",
+      "delta": "d3f6c80a5344cf8d01a7adf3a31a96bd5379d88e3607399189c11df873b16be4"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0014_pair_chat.py",
+      "sha256": "d9c2a3732686e57fc81ee477210b3c5af018d9a3dafeabebdf7f61bc0633186b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/chat.py",
+      "sha256": "649c65047138f3fc3c12fe754899af920ef54bf1d8cfe366c8f6810d79640604",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/erasure.py",
+      "sha256": "e00a9f8959132933a2a85aedba4e0477fa970f7ea8dae8cee55772007aca829c",
+      "delta": "55d96f1a9d9beb108d82e71a4a02ee9ece4fc2d44b2892834c93281d0deb39ef"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "23622e75ea8b0fd580555d805a7920516b744ab3733bd7e9353ae14cc19ee994",
+      "delta": "8b1786a4ab1cf1f596c41c1a0908e615c3510927ae3ae04c1864491e44a9a758"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "7e5f8be04405a8e1f1f0b519881f751ccc15bb528fcb1a6502e115193a204a18",
+      "delta": "e07ed788ccc398179cc4fcd9022c5db6b08634381c81ceabf731f445eb61ac8f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/chat/__init__.py",
+      "sha256": "d4c4c1402fea8273eaaa8d365b18b4dc27dcca504f6f9e750930b9197c079a8e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/chat/commands.py",
+      "sha256": "93374c1155f66323fd18f428f0861a7770b27b2fc6419ef3ad66c5886a399c95",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/chat/model.py",
+      "sha256": "685505126abe28ec6cd785f631460f530553d7cb5c1e6df9991f4367a6fc710c",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/erasure/model.py",
+      "sha256": "37f7794eb483f1b042ad428ea10c511668f4014b7e19cba23d7acb15227d32c4",
+      "delta": "7a7d7805ed38a5cc14beada599122f90cbcd7bbaa7cb6fd1c338c0a07ebc22d8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "dab3380204a2ac5e1a4e7b00787d3f4924a42ca73af2366457c60a47c23aa4f2",
+      "delta": "17634896311c711aac8b80fd01d8403f0e20100143fb6cfa9588ba33d8dcbc0a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "3ec00d45f57f20ff2f8f7f10cf76848b834bedd1e205ec4d3a54f148c6c49506",
+      "delta": "6d7c8d3676155e8bda92ae74a5b83eb918981b267b2dbb0e010a52301f37bd41"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "5695d12a252bfea84ed7ac3a86b705382d6501769f3172fb47f25c70bf87af28",
+      "delta": "739707bb291f51c2474c1e8aa233dd41c9f98da66816bfe9c0169fcd2e251570"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/chat.py",
+      "sha256": "b4a7b827a951a9906e138ffb539329473651341e182090952f444d7470c6a2c3",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "6bfe00b0bd1c4e6758087ffab5d43856add14eec124d3d24e6033f38a99b52a8",
+      "delta": "a26255a4daf2cf94121ff9e8a767782f1b74919cbe61581dda5518afe25f8f50"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/chat.py",
+      "sha256": "28dbadb086bd787e05b20932c6a4e2e3e588c739c0161641aa374623b9072ab2",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "ac7653392ecb7128478d4005027b63efe4c3de31008d55fdc79d100e5ac752b8",
+      "delta": "d5547d60dff465583b0d9a75a25eb88e87e87965bf18a373e8e27c2535f9107a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/chat_support.py",
+      "sha256": "4386bad659cded13324988d1e284c9e7a3cff7f20cb53d12098f4b26bd6101bb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_chat_commands.py",
+      "sha256": "423ebf648130dc0a7b6c781199025ca1949ba37a1c85ec3ca10df2516e4dafd5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_erasure_tick.py",
+      "sha256": "a727b85fb24a976fb1f855e36ad9b8d2360baa319bf2ae485773c730019851e6",
+      "delta": "f830bfed44752f4e909b29b42fc7c739f0cbafa6936789d90555e0b821e4174c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_stats_mapper.py",
+      "sha256": "ad4629d78a07292b2664a258a605faeb81827efebe942c7116abc6abb04c0efc",
+      "delta": "95980b3ea1b6b8236d9ed4ab3d7073ba4dcc429e55627ce655ab6c946d5441bf"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "aeda493a654225e56866d8b59f8b35403183c028ecef040b7593e0e4c8c1f8cf",
+      "delta": "5069a102a2be962c1c0ca0535f1e0dceef88c647064887799f05be115cce564f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_chat_migration.py",
+      "sha256": "790b54e912257830f7959355ab9ee47d0da0b83db9a5c519430900bed5011931",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_chat_store.py",
+      "sha256": "234dd258463bf9d5e578afe227c5e5b65221aadc6bf9683fccf45a4c7cd4e022",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_chat.py",
+      "sha256": "ee4d29d75123710fd41725b47070b9e2f8839bd6882bb5dd9b50ed4f5fe82650",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "ed1902b1743857ada94c48ad97630b83f7554e52591655ef323361570d203b7a",
+      "delta": "3da969ff10402cb4597e618f3f18aae217ed46952a10f01d4c3b6e729c763104"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "34c3a80eb2de78f96adcdbb0cc680a9aae2846e32b1a450c61a0682a18db90a9",
+      "delta": "99de8fbd7ec124a089fe7dca9dd790e738dc1810cb675213597c4384f935bde9"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_chat_routes.py",
+      "sha256": "284008f5f9c9e67415052963e779ffe8371eece4fbe8ae0b89ca2b1d1f8670e3",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_pact_membership.py",
+      "sha256": "7462f87025d2f46873e71e365145935a8c73bcc9a7c09b6c4785fd2798f80596",
+      "delta": "b73a57ae42489bcd623aaaa518b0615c5732b3af0584c5667743338bae1ef825"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_timeline_membership.py",
+      "sha256": "2bb2e40919e4075647ece07d857c799c5b28eeabfc68f49f27fbe038446be915",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tools/scan_allowlist.py",
+      "sha256": "638c600d033b0c6f792c93734a9cc0e1d32dc2848bd056ecd7b209f8fed0cc03",
+      "delta": "2d50d86d89ca3f47a70a3e17e1f6aed3ca02cec5578576e50836dfb977450fa6"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp4b-pair-chat-api-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp4b-pair-chat-api-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp4b-pair-chat-api-r4-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp4b-pair-chat-api-r4.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp4b-pair-chat-api.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp4b-pair-chat-api-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp4b-pair-chat-api-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp4b-pair-chat-api-r4-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp4b-pair-chat-api-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp4b-pair-chat-api-r4-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp4b-pair-chat-api-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4b-pair-chat-api-r4-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4b-pair-chat-api-r4-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4b-pair-chat-api-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4b-pair-chat-api-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

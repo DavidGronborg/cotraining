@@ -23,6 +23,7 @@ from typing import Self
 from uuid import UUID
 
 from cotraining.app.ports import (
+    ChatStore,
     Clock,
     ErasureStore,
     ExportStore,
@@ -100,6 +101,10 @@ class _HandlerView:
     @property
     def nudges(self) -> NudgeStore:
         return self._uow.nudges  # nudges and call-outs (W12a)
+
+    @property
+    def chat(self) -> ChatStore:
+        return self._uow.chat  # the pair chat's timeline items (W12a)
 
     async def __aenter__(self) -> Self:
         return self

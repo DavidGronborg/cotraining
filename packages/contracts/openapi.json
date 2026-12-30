@@ -1068,6 +1068,23 @@
         "title": "MemberStatsResponse",
         "type": "object"
       },
+      "MessageCreate": {
+        "additionalProperties": false,
+        "description": "A text message: the text only.",
+        "properties": {
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "MessageCreate",
+        "type": "object"
+      },
       "MetricResponse": {
         "additionalProperties": false,
         "description": "One beta metric: a rate and its counts, or ``available: false`` and the reason.",
@@ -1545,6 +1562,31 @@
         "title": "ProviderSignIn",
         "type": "object"
       },
+      "ReactionCode": {
+        "description": "The closed reaction codes, drawn marks in the app (no emoji, UX-SPEC); proposal for David.",
+        "enum": [
+          "thumbs_up",
+          "strong",
+          "clap",
+          "heart"
+        ],
+        "title": "ReactionCode",
+        "type": "string"
+      },
+      "ReactionCreate": {
+        "additionalProperties": false,
+        "description": "A reaction: one closed code, never text.",
+        "properties": {
+          "reaction": {
+            "$ref": "#/components/schemas/ReactionCode"
+          }
+        },
+        "required": [
+          "reaction"
+        ],
+        "title": "ReactionCreate",
+        "type": "object"
+      },
       "RefreshRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1967,6 +2009,116 @@
           "label"
         ],
         "title": "SlotRequest",
+        "type": "object"
+      },
+      "TimelineItemResponse": {
+        "description": "One item of the thread. ``body`` is a message's text, ``None`` for a reaction and for a\nmessage whose author's account was deleted; ``ref_id`` and ``reaction`` are a reaction's.",
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction"
+          },
+          "ref_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "actor_id",
+          "created_at",
+          "body",
+          "ref_id",
+          "reaction"
+        ],
+        "title": "TimelineItemResponse",
+        "type": "object"
+      },
+      "TimelinePageResponse": {
+        "description": "One page of the thread, oldest first: ``older`` pages back (``before``), ``newer`` polls\nfor later items (``after``).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "newer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newer"
+          },
+          "older": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Older"
+          }
+        },
+        "required": [
+          "items",
+          "older",
+          "newer"
+        ],
+        "title": "TimelinePageResponse",
         "type": "object"
       },
       "TokenPairResponse": {
@@ -4263,6 +4415,176 @@
         ]
       }
     },
+    "/v1/pacts/{pact_id}/timeline": {
+      "get": {
+        "description": "The pact's thread, oldest first: the newest page, the page ``before`` a cursor, or the\nitems ``after`` one.",
+        "operationId": "getTimeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelinePageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "422": {
+            "description": "a malformed cursor"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Timeline",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/v1/pacts/{pact_id}/timeline/messages": {
+      "post": {
+        "description": "Send a text message to the pact's thread.",
+        "operationId": "sendMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact or message for this caller"
+          },
+          "409": {
+            "description": "the chat is closed; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Send Message",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/v1/pacts/{pact_id}/weeks/current": {
       "get": {
         "description": "The pact's current week: its first week until it starts, then the week holding now.",
@@ -5170,6 +5492,87 @@
         "summary": "Start Session",
         "tags": [
           "checkin"
+        ]
+      }
+    },
+    "/v1/timeline/{item_id}/reactions": {
+      "post": {
+        "description": "React to a message with a closed code.",
+        "operationId": "addReaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineItemResponse"
+                }
+              }
+            },
+            "description": "the same reaction again: nothing written"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact or message for this caller"
+          },
+          "409": {
+            "description": "the chat is closed; detail is the code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add Reaction",
+        "tags": [
+          "chat"
         ]
       }
     }

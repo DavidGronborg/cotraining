@@ -7,8 +7,8 @@ and, for the tick's erasure step, as ``ct_erasure`` (W10), which also updates ``
 ``planning`` (W6) on the same connection,
 so they share the transaction; so do the game projections through ``stats`` (W7), built with the
 unit's ``Settings`` because the projection hook folds with them, reports, blocks and legal
-holds through ``trust`` (W10), ``erasure`` and ``exports`` (W10), and nudges and call-outs
-through ``nudges`` (W12a).
+holds through ``trust`` (W10), ``erasure`` and ``exports`` (W10), nudges and call-outs
+through ``nudges`` (W12a), and the pair chat's timeline items through ``chat`` (W12a).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from sqlalchemy import DateTime, Uuid, bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncTransaction
 
+from cotraining.adapters.db.chat import SqlChatStore
 from cotraining.adapters.db.erasure import SqlErasureStore
 from cotraining.adapters.db.export import SqlExportStore
 from cotraining.adapters.db.identity import SqlIdentityStore
@@ -105,6 +106,11 @@ class SqlUnitOfWork:
     def nudges(self) -> SqlNudgeStore:
         """Nudges and call-outs over this transaction's connection (W12a)."""
         return SqlNudgeStore(self.connection)
+
+    @property
+    def chat(self) -> SqlChatStore:
+        """The pair chat's timeline items over this transaction's connection (W12a)."""
+        return SqlChatStore(self.connection)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()

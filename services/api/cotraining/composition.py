@@ -36,6 +36,7 @@ from cotraining.adapters.db.retention import SqlRetentionUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.adapters.export_files import LocalFileExportSink
 from cotraining.adapters.legal_hold import SqlLegalHold
+from cotraining.app.chat.commands import ChatService
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.commands import ErasureService
@@ -81,6 +82,7 @@ class Container:
     reports: ReportService
     admin: AdminService
     nudges: NudgeService  # W12a (wp7-triggers-nudges): nudges and call-outs, outbox only
+    chat: ChatService  # the pair chat (W12a, wp4b-pair-chat-api)
     # W10 (wp9-erasure-export-retention): None answers 503 on their routes.
     erasure: ErasureService | None = None
     exports: ExportService | None = None
@@ -218,6 +220,12 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         exports=exports,
         # The beta metrics (W12b, AC-10.2): aggregates over the projections as ct_api.
         metrics=MetricsService(reader=SqlMetricsReader(engine), clock=clock, settings=settings),
+        chat=ChatService(
+            uow_factory=lambda: SqlUnitOfWork(engine, settings),
+            clock=clock,
+            ids=ids,
+            settings=settings,
+        ),
     )
 
 

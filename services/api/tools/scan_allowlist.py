@@ -19,4 +19,8 @@ ALLOWED_SITES: dict[tuple[str, int | float], str] = {
     ("cotraining/adapters/analytics/posthog.py", 200): (
         "PostHog's capture API limit on a distinct id, the provider's, not a CoTraining rule"
     ),
+    # The pair chat (W12a, wp4b-pair-chat-api).
+    ("cotraining/domain/chat.py", 4): "base64 block width for the cursor's padding, not a rule",
+    ("cotraining/app/chat/model.py", 50): "the chat list's default page size, a transport bound",
+    ("cotraining/app/chat/model.py", 100): "the chat list's maximum page size, a transport bound",
 }

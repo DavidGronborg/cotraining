@@ -17,6 +17,11 @@ existence is never revealed. ``tests/http/test_pact_membership.py`` enumerates t
 or it is the partner's session of a week that has not locked yet (D-11).
 ``tests/http/test_session_membership.py`` enumerates those routes.
 
+``require_timeline_member`` is the same check for every ``/v1/timeline/{item_id}`` route (W12a,
+the pair chat): 404 with the same body whether the item is missing, the caller is not a current
+member of its pact, or a block stands between the pact's two members.
+``tests/http/test_timeline_membership.py`` enumerates those routes.
+
 ``require_admin`` guards every ``/v1/admin`` route (W10): 404 with the same body unless the
 bearer token carries the admin claim (ARCHITECTURE 6). ``tests/http/test_admin_routes.py``
 enumerates those routes.
@@ -98,6 +103,18 @@ async def require_session_member(
 
 
 SessionMember = Annotated[UUID, Depends(require_session_member)]
+
+
+async def require_timeline_member(
+    item_id: UUID, user_id: CurrentUser, container: ContainerDep
+) -> UUID:
+    """The ``{item_id}`` of a chat item the caller may see; 404 otherwise (AC-X7, W12a)."""
+    if not await container.chat.can_see_item(user_id, item_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    return item_id
+
+
+TimelineMember = Annotated[UUID, Depends(require_timeline_member)]
 
 
 def require_admin(

@@ -176,3 +176,10 @@ def test_the_trust_events_map_to_no_fact() -> None:
     ):
         assert kind not in MAPPED
         assert map_event(_event(kind), session=_session(status="missed")) is None
+
+
+def test_the_chat_events_map_to_no_fact() -> None:
+    # W12a (wp4b-pair-chat-api): a chat message or reaction gives no reliability, XP or badge fact.
+    for kind in ("chat_message_sent", "chat_reaction_added"):
+        assert kind not in MAPPED
+        assert map_event(_event(kind)) is None

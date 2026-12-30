@@ -16,6 +16,7 @@ from cotraining.app.analytics import AnalyticsEvent
 from cotraining.app.ports import (
     HOLD_USER,
     BlockRecord,
+    ChatItemRecord,
     DeviceRecord,
     ErasureRequestRecord,
     ErasureRequestTaken,
@@ -764,6 +765,122 @@ class InMemoryTrustStore:
 
 
 @dataclass
+class ChatTables:
+    """The in-memory timeline items (revision 0014, W12a) and the next ``seq``."""
+
+    items: dict[uuid.UUID, ChatItemRecord] = field(default_factory=dict)
+    next_seq: int = 1
+
+
+class InMemoryChatStore:
+    """``ChatStore`` over a dict, with the table's keys, the one-reaction-per-code rule and the
+    same-pact rule of the composite foreign key. ``seq`` counts up like the identity column, and
+    a rolled-back unit gives its numbers back (the database does not; no test relies on gaps).
+    Tests only."""
+
+    def __init__(self) -> None:
+        self.tables = ChatTables()
+
+    def snapshot(self) -> ChatTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: ChatTables) -> None:
+        self.tables = saved
+
+    def _next_seq(self) -> int:
+        seq = self.tables.next_seq
+        self.tables.next_seq = seq + 1
+        return seq
+
+    async def insert_message(
+        self, item_id: uuid.UUID, pact_id: uuid.UUID, actor_id: uuid.UUID, body: str, at: datetime
+    ) -> ChatItemRecord:
+        if item_id in self.tables.items:
+            raise ConstraintViolation("timeline_items.id")
+        item = ChatItemRecord(
+            id=item_id,
+            seq=self._next_seq(),
+            pact_id=pact_id,
+            actor_id=actor_id,
+            kind="message",
+            ref_id=None,
+            body=body,
+            reaction=None,
+            created_at=at,
+        )
+        self.tables.items[item_id] = item
+        return item
+
+    async def insert_reaction(
+        self,
+        item_id: uuid.UUID,
+        pact_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        ref_id: uuid.UUID,
+        code: str,
+        at: datetime,
+    ) -> ChatItemRecord | None:
+        if item_id in self.tables.items:
+            raise ConstraintViolation("timeline_items.id")
+        target = self.tables.items.get(ref_id)
+        if target is None or target.pact_id != pact_id:
+            raise ConstraintViolation("fk_timeline_items_ref")
+        if await self.find_reaction(ref_id, actor_id, code) is not None:
+            return None  # ux_timeline_items_reaction: ON CONFLICT DO NOTHING
+        item = ChatItemRecord(
+            id=item_id,
+            seq=self._next_seq(),
+            pact_id=pact_id,
+            actor_id=actor_id,
+            kind="reaction",
+            ref_id=ref_id,
+            body=None,
+            reaction=code,
+            created_at=at,
+        )
+        self.tables.items[item_id] = item
+        return item
+
+    async def find_reaction(
+        self, ref_id: uuid.UUID, actor_id: uuid.UUID, code: str
+    ) -> ChatItemRecord | None:
+        wanted = ("reaction", ref_id, actor_id, code)
+        return next(
+            (
+                i
+                for i in self.tables.items.values()
+                if (i.kind, i.ref_id, i.actor_id, i.reaction) == wanted
+            ),
+            None,
+        )
+
+    async def get(self, item_id: uuid.UUID) -> ChatItemRecord | None:
+        return self.tables.items.get(item_id)
+
+    async def page(
+        self,
+        pact_id: uuid.UUID,
+        *,
+        before_seq: int | None,
+        after_seq: int | None,
+        limit: int,
+    ) -> Sequence[ChatItemRecord]:
+        mine = sorted(
+            (i for i in self.tables.items.values() if i.pact_id == pact_id), key=lambda i: i.seq
+        )
+        if after_seq is not None:
+            return [i for i in mine if i.seq > after_seq][:limit]
+        below = [i for i in mine if before_seq is None or i.seq < before_seq]
+        return below[-limit:] if limit > 0 else []
+
+    def erase_bodies(self, user_id: uuid.UUID) -> None:
+        """Clear the user's message bodies, as the erasure statement does (W12a)."""
+        for item_id, item in list(self.tables.items.items()):
+            if item.actor_id == user_id and item.kind == "message":
+                self.tables.items[item_id] = replace(item, body=None)
+
+
+@dataclass
 class StatsTables:
     """The in-memory game projection rows (revision 0007) and the ledger's settle columns."""
 
@@ -1179,7 +1296,8 @@ class FakeLiveSessions:
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats``, ``trust`` and ``nudges`` are
+    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats``, ``trust``, ``nudges`` and
+    ``chat`` are
     in-memory stores (shared when passed in) whose writes are undone unless the unit of work
     commits.
     ``log``, when given, collects every committed event, so a test can count events across the
@@ -1201,6 +1319,7 @@ class FakeUnitOfWork:
         exports: InMemoryExportStore | None = None,
         erasure: InMemoryErasureStore | None = None,
         nudges: InMemoryNudgeStore | None = None,
+        chat: InMemoryChatStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -1218,10 +1337,13 @@ class FakeUnitOfWork:
         self._stats = stats if stats is not None else InMemoryStatsStore(self._planning)
         self._trust = trust if trust is not None else InMemoryTrustStore()
         self._exports = exports if exports is not None else InMemoryExportStore(self._identity)
+        self._chat = chat if chat is not None else InMemoryChatStore()
         self._erasure = (
             erasure
             if erasure is not None
-            else InMemoryErasureStore(self._identity, self._outbox, self._exports, self._pacts)
+            else InMemoryErasureStore(
+                self._identity, self._outbox, self._exports, self._pacts, chat=self._chat
+            )
         )
         self._nudges = nudges if nudges is not None else InMemoryNudgeStore()
         self._log = log
@@ -1234,6 +1356,7 @@ class FakeUnitOfWork:
         self._saved_exports: ExportTables | None = None
         self._saved_erasure: ErasureTables | None = None
         self._saved_nudges: NudgeTables | None = None
+        self._saved_chat: ChatTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1271,6 +1394,10 @@ class FakeUnitOfWork:
     def nudges(self) -> InMemoryNudgeStore:
         return self._nudges
 
+    @property
+    def chat(self) -> InMemoryChatStore:
+        return self._chat
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
@@ -1282,6 +1409,7 @@ class FakeUnitOfWork:
         self._saved_exports = self._exports.snapshot()
         self._saved_erasure = self._erasure.snapshot()
         self._saved_nudges = self._nudges.snapshot()
+        self._saved_chat = self._chat.snapshot()
         return self
 
     async def __aexit__(
@@ -1311,6 +1439,7 @@ class FakeUnitOfWork:
         self._saved_exports = None
         self._saved_erasure = None
         self._saved_nudges = None
+        self._saved_chat = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
         for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
@@ -1353,6 +1482,9 @@ class FakeUnitOfWork:
         if self._saved_nudges is not None:
             self._nudges.restore(self._saved_nudges)
             self._saved_nudges = None
+        if self._saved_chat is not None:
+            self._chat.restore(self._saved_chat)
+            self._saved_chat = None
 
 
 class SequentialIds:
@@ -1484,7 +1616,8 @@ class ErasureTables:
 class InMemoryErasureStore:
     """``ErasureStore`` over the in-memory identity, outbox and export stores. The completion
     deletes the user's identities, tokens, devices, links, outbox rows and exports and clears the
-    names; the event anonymisation itself is proven on the database (``tests/db``). Tests only."""
+    names and the user's chat message bodies (W12a); the event anonymisation itself is proven on
+    the database (``tests/db``). Tests only."""
 
     def __init__(
         self,
@@ -1492,11 +1625,16 @@ class InMemoryErasureStore:
         outbox: InMemoryOutboxStore,
         exports: InMemoryExportStore,
         pacts: InMemoryPactStore | None = None,
+        *,
+        chat: InMemoryChatStore | None = None,
     ) -> None:
         self._identity = identity
         self._outbox = outbox
         self._exports = exports
         self._pacts = pacts if pacts is not None else InMemoryPactStore()
+        # The pair chat whose message bodies the completion clears (W12a); a world that keeps
+        # its own chat store sets it after construction.
+        self.chat = chat
         self.tables = ErasureTables()
 
     def snapshot(self) -> ErasureTables:
@@ -1615,6 +1753,8 @@ class InMemoryErasureStore:
         }
         kept = sum(1 for v in self._exports.tables.rows.values() if v.user_id == user_id)
         tables.users[user_id] = replace(user, email=None, display_name=None)
+        if self.chat is not None:
+            self.chat.erase_bodies(user_id)
         self.tables.erased[user_id] = at
         self.tables.tombstones.append((user_id, tombstone_id))
         return ErasureResult(exports_kept=kept, pacts=())

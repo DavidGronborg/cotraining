@@ -43,7 +43,7 @@ UNREACHABLE = (
 INSUFFICIENT_PRIVILEGE = "42501"
 
 # The head revision every migration test expects: the next revision edits this one line.
-HEAD_REVISION = "0013"
+HEAD_REVISION = "0014"
 
 # The one advisory-lock key every test process takes in ADMIN_DB before it writes a cluster-wide
 # role; advisory locks are per database, so it is never taken in a ct_test_ database (W12j).

@@ -762,6 +762,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pacts/{pact_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Timeline
+         * @description The pact's thread, oldest first: the newest page, the page ``before`` a cursor, or the
+         *     items ``after`` one.
+         */
+        get: operations["getTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pacts/{pact_id}/timeline/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Send a text message to the pact's thread.
+         */
+        post: operations["sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pacts/{pact_id}/weeks/current": {
         parameters: {
             query?: never;
@@ -1048,6 +1089,26 @@ export interface paths {
          *     marked ``manual`` with no snap. On a disputed session it is the one re-proof (AC-4.15).
          */
         post: operations["startSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timeline/{item_id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Reaction
+         * @description React to a message with a closed code.
+         */
+        post: operations["addReaction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1470,6 +1531,14 @@ export interface components {
             user_id: string;
         };
         /**
+         * MessageCreate
+         * @description A text message: the text only.
+         */
+        MessageCreate: {
+            /** Text */
+            text: string;
+        };
+        /**
          * MetricResponse
          * @description One beta metric: a rate and its counts, or ``available: false`` and the reason.
          */
@@ -1636,6 +1705,19 @@ export interface components {
             nonce: string;
             /** Timezone */
             timezone?: string | null;
+        };
+        /**
+         * ReactionCode
+         * @description The closed reaction codes, drawn marks in the app (no emoji, UX-SPEC); proposal for David.
+         * @enum {string}
+         */
+        ReactionCode: "thumbs_up" | "strong" | "clap" | "heart";
+        /**
+         * ReactionCreate
+         * @description A reaction: one closed code, never text.
+         */
+        ReactionCreate: {
+            reaction: components["schemas"]["ReactionCode"];
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -1817,6 +1899,49 @@ export interface components {
              * @default []
              */
             tags: string[];
+        };
+        /**
+         * TimelineItemResponse
+         * @description One item of the thread. ``body`` is a message's text, ``None`` for a reaction and for a
+         *     message whose author's account was deleted; ``ref_id`` and ``reaction`` are a reaction's.
+         */
+        TimelineItemResponse: {
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /** Body */
+            body: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Reaction */
+            reaction: string | null;
+            /** Ref Id */
+            ref_id: string | null;
+        };
+        /**
+         * TimelinePageResponse
+         * @description One page of the thread, oldest first: ``older`` pages back (``before``), ``newer`` polls
+         *     for later items (``after``).
+         */
+        TimelinePageResponse: {
+            /** Items */
+            items: components["schemas"]["TimelineItemResponse"][];
+            /** Newer */
+            newer: string | null;
+            /** Older */
+            older: string | null;
         };
         /** TokenPairResponse */
         TokenPairResponse: {
@@ -3867,6 +3992,123 @@ export interface operations {
             };
         };
     };
+    getTimeline: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                after?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                pact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinePageResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description a malformed cursor */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineItemResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact or message for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the chat is closed; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getCurrentWeek: {
         parameters: {
             query?: never;
@@ -4662,6 +4904,78 @@ export interface operations {
                 content?: never;
             };
             /** @description the session state refuses it; detail is the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactionCreate"];
+            };
+        };
+        responses: {
+            /** @description the same reaction again: nothing written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineItemResponse"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineItemResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such pact or message for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the chat is closed; detail is the code */
             409: {
                 headers: {
                     [name: string]: unknown;

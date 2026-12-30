@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from cotraining.app.chat.commands import ChatService
 from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.notify.service import NudgeService
 from cotraining.app.pact.commands import NoLiveSession, PactService
@@ -97,6 +98,16 @@ def _nudges(world: World) -> NudgeService:
     )
 
 
+def _chat(world: World) -> ChatService:
+    """The world's chat service; any other ``World`` gets one on its own fakes (W12a)."""
+    found = getattr(world, "chat", None)
+    if isinstance(found, ChatService):
+        return found
+    return ChatService(
+        uow_factory=world.uow, clock=world.clock, ids=world.ids, settings=world.settings
+    )
+
+
 def container_for(world: World, *, google: bool = True) -> Container:
     configured = {"apple", "google"} if google else {"apple"}
     return Container(
@@ -110,6 +121,7 @@ def container_for(world: World, *, google: bool = True) -> Container:
         reports=_reports(world),
         admin=_admin(world),
         nudges=_nudges(world),
+        chat=_chat(world),
         # W10: an ``ErasureWorld`` carries them; any other world answers 503 on their routes.
         erasure=getattr(world, "erasure", None),
         exports=getattr(world, "exports", None),

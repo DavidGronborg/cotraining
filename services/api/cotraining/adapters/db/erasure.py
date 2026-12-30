@@ -19,7 +19,8 @@ what succeeds, and a method of the other phase fails on the database's privilege
   text in the user's pacts, the forfeit text of the pacts the user created and of their forfeit
   entries, ``game_facts.verifier_id`` where the user verified (the replay drops it with the
   payload's ``by``, so stored and replayed facts agree, AC-6.6; the caller rebuilds the XP and
-  badges of the pacts returned);
+  badges of the pacts returned), and the body of every chat message the user sent (revision
+  0014, W12a; the row stays);
 - kept as a pseudonym: the user row (with ``erased_at``) and every key to it, so the partner's
   shared history stays (W10 decision 1).
 """
@@ -132,6 +133,8 @@ _ERASE_ROWS: tuple[str, ...] = (
     "UPDATE planned_sessions SET dispute_reason = NULL WHERE pact_week_id IN "
     "(SELECT id FROM pact_weeks WHERE pact_id IN "
     "(SELECT pact_id FROM pact_members WHERE user_id = :user_id))",
+    # The pair chat (revision 0014, W12a): the erased user's message bodies; the rows stay.
+    "UPDATE timeline_items SET body = NULL WHERE actor_id = :user_id AND kind = 'message'",
 )
 _CLEAR_VERIFIER = text(
     "UPDATE game_facts SET verifier_id = NULL WHERE verifier_id = :user_id RETURNING pact_id"
