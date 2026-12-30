@@ -106,6 +106,11 @@ class UnitOfWork(Protocol):
         """The data export's reads and its ``data_exports`` rows in this unit (W10)."""
         ...
 
+    @property
+    def nudges(self) -> NudgeStore:
+        """Nudges and call-outs (``partner_nudges``) in this unit (W12a, wp7-triggers-nudges)."""
+        ...
+
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
@@ -403,6 +408,11 @@ class OutboxStore(Protocol):
         """Write the message; false, and nothing written, when its dedupe key already exists."""
         ...
 
+    async def count_kind(self, user_id: UUID, kind: str) -> int:
+        """How many rows of ``kind`` the user has: the copy rotation index (W12a). Retention
+        prunes delivered rows, so the count only rotates; it is never a limit."""
+        ...
+
 
 class OutboxDrainUnit(Protocol):
     """One delivery attempt's transaction: claim one due row, send it, record the outcome.
@@ -454,11 +464,15 @@ class OutboxDrainUnit(Protocol):
 
 @dataclass(frozen=True, slots=True, repr=False)
 class PushMessage:
-    """One push to one device. Its ``repr`` names neither the token nor the body."""
+    """One push to one device. Its ``repr`` names neither the token nor the body.
+
+    ``silent`` asks for no sound or vibration: a ``silent`` row claimed inside the recipient's
+    quiet hours (a partner's live snap, AC-7.3; W12a)."""
 
     token: str
     kind: str
     body: str
+    silent: bool = False
 
     def __repr__(self) -> str:
         return f"PushMessage(kind={self.kind!r})"
@@ -490,6 +504,43 @@ class PushRecipient(Protocol):
 
     @property
     def timezone(self) -> str: ...
+
+
+# --- Nudges and call-outs (W12a, wp7-triggers-nudges) --------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class NudgeRecord:
+    """A ``partner_nudges`` row (revision 0013): one nudge or call-out a member sent.
+
+    ``kind`` is ``nudge`` or ``call_out``; ``session_id`` is the called-out session (``None`` for a
+    nudge); ``local_day`` is the recipient's local date at the send, which the daily limit counts
+    by (AC-7.4). No free text: nudges are presets (DECISIONS W12a)."""
+
+    id: UUID
+    pact_id: UUID
+    sender_id: UUID
+    recipient_id: UUID
+    kind: str
+    session_id: UUID | None
+    local_day: date
+    created_at: datetime
+
+
+class NudgeStore(Protocol):
+    """Nudges and call-outs, written in the command's own transaction (as ``ct_api``)."""
+
+    async def insert(self, record: NudgeRecord) -> bool:
+        """Write the record; false, and nothing written, for a second call-out of a session."""
+        ...
+
+    async def count_sent(self, sender_id: UUID, recipient_id: UUID, local_day: date) -> int:
+        """How many nudges ``sender_id`` sent ``recipient_id`` on the recipient's ``local_day``."""
+        ...
+
+    async def called_out(self, session_id: UUID) -> bool:
+        """Whether the session has been called out."""
+        ...
 
 
 # --- Planning (W6, wp3-planning-api) ------------------------------------------------------------
@@ -626,6 +677,11 @@ class PlanningStore(Protocol):
 
     async def active_pacts(self) -> Sequence[PlanningPact]:
         """Every ``active`` pact, oldest id first: the tick's candidates."""
+        ...
+
+    async def pacts_with_week_closed_since(self, since: datetime) -> Sequence[PlanningPact]:
+        """Every ``active`` or ``completed`` pact with a week closed at or after ``since``, oldest
+        id first: the ``week_closed`` step's candidates (W12a round 1, RT1)."""
         ...
 
     async def ensure_week(self, week: PactWeekRecord) -> PactWeekRecord:

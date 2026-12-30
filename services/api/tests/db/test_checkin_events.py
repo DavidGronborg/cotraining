@@ -164,8 +164,9 @@ async def test_each_member_command_writes_exactly_one_event(rig: CheckInRig) -> 
     disputed = await one(lambda: rig.checkin.dispute(a, second.id, REASON), "session_disputed")
     assert (disputed.status, disputed.dispute_reason) == ("disputed", REASON)
     counts, _ = await rig.snapshot()
-    # session_finished twice (one per submit), proof_approved and proof_disputed once each.
-    assert counts["notification_outbox"] == 2 + 4
+    # session_finished twice (one per submit), proof_approved and proof_disputed once each, and
+    # session_started twice (one per Start, W12a).
+    assert counts["notification_outbox"] == 2 + 4 + 2
 
 
 async def test_tick_steps_as_ct_jobs_are_idempotent(rig: CheckInRig) -> None:

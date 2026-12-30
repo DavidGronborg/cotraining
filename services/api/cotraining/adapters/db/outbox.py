@@ -2,7 +2,8 @@
 
 ``SqlOutboxStore`` runs on the unit of work's connection, as ``ct_api``: its ``INSERT ... ON
 CONFLICT (dedupe_key) DO NOTHING`` commits or rolls back with the command's one event (W5
-decisions 1 and 2), and a second message with the same key writes nothing.
+decisions 1 and 2), and a second message with the same key writes nothing; ``count_kind`` is the
+copy rotation index (W12a), allowed to ``ct_api`` and ``ct_jobs``.
 
 ``SqlOutboxDrainUnit`` runs as ``ct_jobs`` on its own connection and transaction, one row per
 unit: ``claim_next`` locks the oldest due row with ``FOR UPDATE SKIP LOCKED``, so two drains never
@@ -40,6 +41,11 @@ _INSERT = text(
     bindparam("send_after", type_=_TS),
     bindparam("created_at", type_=_TS),
 )
+
+# The copy rotation index (W12a): ct_api and ct_jobs both read user_id and kind.
+_COUNT_KIND = text(
+    "SELECT count(*) FROM notification_outbox WHERE user_id = :user_id AND kind = :kind"
+).bindparams(bindparam("user_id", type_=Uuid()))
 
 # The columns ct_jobs may read (cotraining.adapters.db.grants): not dedupe_key, not created_at.
 _DRAIN_COLUMNS = (
@@ -108,6 +114,10 @@ class SqlOutboxStore:
             },
         )
         return result.scalar_one_or_none() is not None
+
+    async def count_kind(self, user_id: UUID, kind: str) -> int:
+        result = await self._connection.execute(_COUNT_KIND, {"user_id": user_id, "kind": kind})
+        return int(result.scalar_one())
 
 
 class SqlOutboxDrainUnit:

@@ -179,6 +179,45 @@ async def test_active_pacts_lists_only_active_ones(api: AsyncEngine, jobs: Async
     assert paused not in ids
 
 
+async def test_pacts_with_week_closed_since_lists_active_and_completed_recent_closes(
+    api: AsyncEngine, jobs: AsyncEngine
+) -> None:
+    # W12a round 1 (RT1): the week_closed step's candidates, read as ct_jobs. Synthetic rows.
+    since = datetime(2027, 1, 4, 0, 0, tzinfo=UTC)
+    recent, old = since + timedelta(hours=1), since - timedelta(days=1)
+    closes = {
+        "active": ("active", recent),
+        "completed": ("completed", recent),
+        "completed_old": ("completed", old),
+        "ended": ("ended", recent),
+        "open": ("active", None),
+    }
+    pacts: dict[str, uuid.UUID] = {}
+    weeks: dict[str, uuid.UUID] = {}
+    for name, (status, _) in closes.items():
+        pacts[name], _members = await _pact(api, status=status)
+        week = _week(pacts[name])
+        async with SqlUnitOfWork(api) as uow:
+            await uow.planning.ensure_week(week)
+            await uow.commit()
+        weeks[name] = week.id
+    async with SqlUnitOfWork(jobs) as uow:
+        for name, (_, closed_at) in closes.items():
+            if closed_at is not None:  # a week closes only once it has locked
+                await uow.planning.set_week_status(weeks[name], "locked", AT)
+                await uow.planning.close_week(weeks[name], "failed", closed_at, 0)
+        await uow.commit()
+    async with SqlUnitOfWork(jobs) as uow:
+        found = await uow.planning.pacts_with_week_closed_since(since)
+    ids = [p.id for p in found]
+    assert ids == sorted(ids)
+    mine = {name for name, pact_id in pacts.items() if pact_id in ids}
+    assert mine == {"active", "completed"}
+    (completed,) = [p for p in found if p.id == pacts["completed"]]
+    assert completed.status == "completed"
+    assert {m.display_name for m in completed.members} == {"user-synthetic-a", "user-synthetic-b"}
+
+
 async def test_ct_api_replaces_a_members_sessions(api: AsyncEngine) -> None:
     pact_id, (a, b) = await _pact(api)
     week = _week(pact_id)

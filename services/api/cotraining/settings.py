@@ -44,6 +44,24 @@ class IntRange:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class NotifySchedule:
+    """When the schedule-driven pushes fall due (BRIEF Notifications table, SPEC 6A; W12a).
+
+    Minutes of the day are minutes after local midnight in the pact's zone; leads and offsets are
+    elapsed time. Each reminder has a catch-up bound: it is skipped once the next phase of its
+    cause has begun (DECISIONS W12a, wp7-triggers-nudges). Every value is a proposal.
+    """
+
+    plan_reminder_minutes: tuple[int, ...]  # plan not set: on the plan lock's day, these times
+    slot_lead_minutes: int  # slot starting: this long before the slot
+    day_ending_minute: int  # day ending without proof: this time on the session's day
+    verify_reminder_hours: tuple[int, ...]  # verification pending: this long after the proof
+    rescue_expiring_lead_hours: int  # rescue expiring: this long before the window ends
+    week_closed_minute: int  # week closed: this time on the Monday after the week
+    week_closed_late_hours: int  # week closed: not sent once this long past its due instant
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Settings:
     """All domain numbers in one frozen object."""
 
@@ -183,6 +201,19 @@ class Settings:
     # --- Beta metrics (W12b, wp10-admin-metrics-crash; AC-10.2): see docs/DECISIONS.md W12b ---
     metrics_survival_days: int = 28  # BRIEF:385 week-4 pact survival: a pact alive at day 28
     metrics_renewal_window_hours: int = 168  # BRIEF:389 renewal rate: renewed within 7 days of end
+
+    # --- Triggers and nudges (W12a, wp7-triggers-nudges): see docs/DECISIONS.md W12a; proposals
+    notify_schedule: NotifySchedule = field(
+        default_factory=lambda: NotifySchedule(
+            plan_reminder_minutes=(720, 1080),  # BRIEF:338 Sunday 12:00 and 18:00
+            slot_lead_minutes=30,  # BRIEF:340 30 min before slot
+            day_ending_minute=1200,  # BRIEF:347 20:00 on session day
+            verify_reminder_hours=(4, 20),  # BRIEF:344 4 h and 20 h after proof
+            rescue_expiring_lead_hours=4,  # BRIEF:349 4 h before expiry
+            week_closed_minute=420,  # BRIEF:350 Monday 07:00
+            week_closed_late_hours=24,  # W12a catch-up bound (proposal)
+        )
+    )  # slot overdue reuses callout_after_minutes (BRIEF:346 60 min after slot start)
 
 
 DEFAULTS = Settings()

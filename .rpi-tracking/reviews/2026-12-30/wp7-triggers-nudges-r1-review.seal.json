@@ -1,0 +1,395 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp7-triggers-nudges-r1",
+  "run": "wf-wave-wp7-triggers-nudges-r1",
+  "label": "review:wp7-triggers-nudges-r1",
+  "sealedAt": "2026-12-30T13:16:39.300Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-30/wp7-triggers-nudges-r1-review.md",
+    "sha256": "9f1634fa03e9ea7d7a7db1704e912f1f206bee2d99b42afc8c412b9769ece217"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "5ce5a26dc94384ed052992ccd30e3bb71207c0ad"
+  },
+  "head": "5ce5a26dc94384ed052992ccd30e3bb71207c0ad",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "dbd910d49706f0dd234dfaff462d6db48ad1c001e7a4841ad68307a4fcda7afa",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "81205293075eec163f3742cdf3500e9d3e43098ed5cc0e2cb11799d44eef7b67",
+      "delta": "1a9b88aff29ae7c9078101a777d36364efba1fc364d23a047b5a4f184e157eb4"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "492afe7c51ab14d4e4a232900eef2876675a4ae09d7f7fd8b4f286a41e8cffdb",
+      "delta": "f56bfeb947137ef37bae10c6d3f10684e48b018580dd0b01d39801b461a18b55"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0013_partner_nudges.py",
+      "sha256": "6a2423292a1ee8d77a9f7a235c4333f799a2bd993934ec03b7cec435301a7f0a",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "6ba0d630ff31d0b4a34990de0a28b1227b4ca0c5909017e7d9d56886ece3ada5",
+      "delta": "5327097753b2e5c865d1d856141304cb4ffd1184c43a824e338bf20c87fe135a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/nudges.py",
+      "sha256": "64da6c3c1a7a10d5761746ed66466c60645cf45286d7dd7c2453c2b5e0317f9f",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/outbox.py",
+      "sha256": "dad754cae3a389096440b0be74beb31479543c120133ef42e68273d9f2df82db",
+      "delta": "bd6e50137cd7fb7076c65d84b49d4451fafc61cf00537c7461e763ce27e0a483"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/planning.py",
+      "sha256": "5ba93e6d0c9961fe3527bc769b8c93acb74ec75d2484eee18ed157cc845a7784",
+      "delta": "b722926e7f67621e2aa3e4d20ba225df231f1bc1a0783b7480b4c1ea2841f896"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "baa0cf4e819ce22814f9be84762c544029bc0665c78b9fd491ee43edfeb29012",
+      "delta": "618caeeceecd93f0315865c292eac0fadb63eeb641e5c7be947d2a003eb6f932"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/commands.py",
+      "sha256": "885ed5bb2e6402d0bafeec7d4ed71185f7ff601a0a1195f9a8e285d7cd581882",
+      "delta": "96e4001af1043904788525dda3fe9afa74912c2ae14732aa870de0e62ddaec7a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/erasure/model.py",
+      "sha256": "14190d43c433615123180523dccad56a3cf8625664ceaed1b012ace0cb8594c4",
+      "delta": "f5d59390e3afa8ef86e2eb0bc6d42186bd97f1079530dd0ee56dc4546342e158"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "5e1686209c116a5596e802491d855bfd72be7d9c6f4c3ef64549c224de100fd2",
+      "delta": "be3a08cea2cc62d3460f5a2dcc94fc02952a13e9f9636a35cb74245cf82c964b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/notify/__init__.py",
+      "sha256": "83a210b8736f45ed100419cf240880d35c3144eb8ac5daf1cefb1550e157337f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/notify/model.py",
+      "sha256": "6014e3414a348ca4ef0e631095390211651cca7cffc416b8e149cc45a6e20174",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/notify/service.py",
+      "sha256": "68b775d27df2caadfb2c9c6c897757029de5748358c40f4c8b8459afabd22047",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/notify/tick.py",
+      "sha256": "4657643a7b9588a3c7d329279b67c1af52306a93b414d3103810df5ccc7a375a",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/outbox.py",
+      "sha256": "8d3ca63484a76181d1232c627be9bf447b3697bdf664df1eaaf0f5a4756c8453",
+      "delta": "778ab8f1ffa8eac64325ef501eeca63359c4e954f3965128c358932af065332a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "08661b61d473f3353b99a08d532bd63f6f85bdfc5fee34c6ea15cb25428ad227",
+      "delta": "6d998b81ea75622aca43f0bdb52bafe2a263647e3ff09c7a5b2386b08db0c9fd"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "88537081b31f969a18d44fbff0e9898171b37acf72435c9e147f39375f202b4b",
+      "delta": "d0a9fb8f6a29b2c2c1f90aab3e327352caa8d7b2d5d9de5f0ea0958d0d5ee88a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/notify.py",
+      "sha256": "3b896b55dcc7aa585d5ea6826cc7d18b2e063f18e79c3333d6027ea47ad9ea10",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/domain/quiet_hours.py",
+      "sha256": "022c0c570c9ab8bb508acf7f338d136ae4ec67a7391d2961592e7e455bb2a12d",
+      "delta": "778626b9304c50b501a1d9e2939be48df2f4cc47b8279d7c18847e1dbb5b54a7"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "89063443e97292c357cbdc5b17a2275d3b05c43066865531fd5adfc8fb3ca0b6",
+      "delta": "4f03a6c24014a00c32b511f2e5d33526f35d09b11851cc6f7b54630df742ed45"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/nudges.py",
+      "sha256": "6cf2fbaff687ae3c29511413216c6e94327311cf174f11dad48e22acd5e41628",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "ecf6f8509d2f8624be01c572f2998a55680bacc18fea956dcb224de815088ab7",
+      "delta": "8c3eb3e75c00cffe6c1057eaa7f6d07edc545abfc51b4c4ae59d608d8ea336af"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "a20d75a687c7cd6d244054ba17cfc9a56672c035895f0e5208ce09b7cc6ed011",
+      "delta": "d7e88f6ccd19b715c9c86d36cc70d8313516ee70fda10101d5c3756e23ff4fc6"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/notify_support.py",
+      "sha256": "1b4734e5c3cd6df57eeb2c4578c6fb6b1ffce8086e72882357c77be7fe531971",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_checkin_commands.py",
+      "sha256": "4935c60954e959ff18aa862d6231096b13d44b3ce70920d8dcafabaa5a5f7264",
+      "delta": "9bc313f83cd46e72e7c20004e82f7786ae62cf38c77c6280b614c52ee9a049d4"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_notify_policy_table.py",
+      "sha256": "7b26b27475cfccc30d2676217ff16834986356f2f40034883d58dca5735dbb9a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_notify_tick.py",
+      "sha256": "e4b8d730ddc6d63bfd3a6133c12364b733e267adc36fc1f4d478d3a3db7ebadf",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_nudges.py",
+      "sha256": "217240ab126a8a740f17caac9652b3c67bcf74cf88f606869d1f7da97db80cd5",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_outbox.py",
+      "sha256": "c6e873b0bd5fb4742346b91c97ff36b5e651a673d1715ff80c4c2da27b6509a0",
+      "delta": "c2e564df060798ce01cf6ef4f794aaa94716ff2c321cee523d26b665652b3b4b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_outbox_drain.py",
+      "sha256": "31e856b1966ac289f34f9c8f7b88e56b0dc15e3f1548d6bbfb7670589f5a26a8",
+      "delta": "3323ca871f07e311f7bb637a02caed573973c242ac96c5b5f6cf9a337edfe251"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "9fb518635d8718d1011d6993e6e2c458388f7b4d519a5517c7893229fbf92117",
+      "delta": "b402758d91e22d74cb714058d7de223e06c3989d22cdc429c15ade6a2f35315a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_events.py",
+      "sha256": "a265654a3608ac04c2ececcfc4da9ce13804001587a7b20b6181c6aa9f986d8f",
+      "delta": "10e3066e150fbeb8e27f09946fa2be951d0de93c36043d724a1886378d865ca6"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_notify_events.py",
+      "sha256": "487406e08c28032bd9be2f482da5d1ec19ea351233dc7fcb7945cbdbc0418162",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_nudge_migration.py",
+      "sha256": "0108b8e6a28c466145e6f19c237ba9248e29ee3c66ab8b41e01226bb2652ccda",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_nudge_store.py",
+      "sha256": "47fcb4b16939bbfd0c727ae6c7301b46e4eff666ec60c301098dd88cae76da48",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_outbox_store.py",
+      "sha256": "ccd45fcf9b958305863ae27a37f5336e437b2bdcb91a1aa7f2a2ea5963a45b65",
+      "delta": "3f8b21c2becf0824f25f868fa9785cb7d1c149c5320e139f821eb041090f41cd"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_planning_store.py",
+      "sha256": "19cbe72ae0e1cd5452198b6bbfccd5a419bd78a3b944a885d049b871fe07d797",
+      "delta": "01d932d1a95956f2bc0cfef9ead9a7ee27144ecec214ec6bcd13d210ceedce52"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_notify.py",
+      "sha256": "1a811ba4010dd30d58011ed642f9047aa0d1ddcd0e555fb80449e4de7f8910e0",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/domain/test_quiet_hours.py",
+      "sha256": "ff1115a3943ed4edf68408fceedb1100673cb7253934463774b53be2323f1be4",
+      "delta": "7c0968ba5191092d271208bbde6ba1e33ce75ac5396543c8a54d2ef0fa072094"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "b49fa57c528a82accc57a659a43d72ce18a528ad89fcf5844b0143d401108586",
+      "delta": "c291669863514a249d64f50c0d9955a661b8a71d70ad9450d19cb91a8b5fe77b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "7cd785809dea006440f903509b9db2406f771f4e1f7aa5dff86e119778140ed0",
+      "delta": "7fae4a7b34b441c2a2704f53258cde5ea4ab0fec632e2e674b764246548d9eb8"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_nudge_routes.py",
+      "sha256": "caf28db2a11aa0838d9f725687127ad2341b3a48c4f172b20b0e49ccf43f489b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_pact_membership.py",
+      "sha256": "8c2640233938f4cdc2e4a4d45465116076a671f2fd74c550f279842b9c1e21d3",
+      "delta": "afef32a2163be451e2f19aa56a69787113dfb0f40bd4cf443beae2800dbc71b4"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_session_membership.py",
+      "sha256": "5713749821d9323513f80397741dd3de21db9659116cdbbd7e33d36c79f169a9",
+      "delta": "8352b8387e9562607dfcf2bd7f119957ac98b08dc7f44d883b482bc5e4c547d0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "f11cfd8534edf99dfcc7620310530a1afe4148ccbf12a9ec81643acf3442c083",
+      "delta": "8cf161279fd1a7cfc76fca17883431126de9edf9f44257aeb8b12427d67223b0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "95e0941a0df6875e87d3048749522502d3a8ad0204ee8bc465c868a17b1a2955",
+      "delta": "441d531559b89c44bb141a5bcca3bcc252540d9227e677f4a9cfd7dd59dcc279"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp7-triggers-nudges-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp7-triggers-nudges-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp7-triggers-nudges-r1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp7-triggers-nudges.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp7-triggers-nudges-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp7-triggers-nudges-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp7-triggers-nudges-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp7-triggers-nudges-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp7-triggers-nudges-r1-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp7-triggers-nudges-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp7-triggers-nudges-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

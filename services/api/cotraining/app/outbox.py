@@ -23,10 +23,16 @@ codes below, never an exception's text, a token or a body.
 
 The first trigger that enqueues is ``plan_locked``, from the tick's plan-lock step (W6,
 ``wp3-planning-api``: ``cotraining.app.planning.tick``); the manual check-in (W7,
-``wp5-manual-checkin-api``: ``cotraining.app.checkin``) enqueues ``session_finished``,
-``proof_approved`` and ``proof_disputed``; the other triggers are W16's
-(``wp7-triggers-nudges``). No ``PushSender`` adapter exists before the WP4 gate (D6, W5 decision
-7): the tick job runs the drain only when one is injected, so a queued message is never sent.
+``wp5-manual-checkin-api``: ``cotraining.app.checkin``) enqueues ``session_started``,
+``session_finished``, ``proof_approved``, ``proof_disputed`` and ``session_missed``; the tick's
+``cotraining.app.notify.tick.NotifyTick`` the scheduled reminders, and
+``cotraining.app.notify.service.NudgeService`` the nudges and call-outs (W12a,
+``wp7-triggers-nudges``). Each trigger's recipient, timing and quiet policy is a row of
+``cotraining.domain.notify.POLICY``. A trigger with two reminders for one cause (``plan_not_set``,
+``verification_pending``) adds an ``occasion`` to its key. A ``silent`` row is never held: claimed
+inside the recipient's quiet hours it is sent with ``PushMessage.silent`` (AC-7.3). No
+``PushSender`` adapter exists before the WP4 gate (D6, W5 decision 7): the tick job runs the drain
+only when one is injected, so a queued message is never sent.
 """
 
 from __future__ import annotations
@@ -50,7 +56,7 @@ from cotraining.app.ports import (
 )
 from cotraining.domain import push_copy
 from cotraining.domain.push_copy import Lang, Trigger
-from cotraining.domain.quiet_hours import QuietPolicy, release_at
+from cotraining.domain.quiet_hours import QuietPolicy, in_quiet_window, release_at
 from cotraining.domain.zone_time import require_aware
 from cotraining.settings import Settings
 
@@ -78,9 +84,13 @@ _HELD = "held"
 _SKIPPED = "skipped"
 
 
-def dedupe_key(trigger: Trigger, entity_id: UUID, recipient_id: UUID) -> str:
-    """The one-cause-one-message key: ``<trigger>:<entity_id>:<recipient_id>``."""
-    return f"{trigger.value}:{entity_id}:{recipient_id}"
+def dedupe_key(
+    trigger: Trigger, entity_id: UUID, recipient_id: UUID, occasion: str | None = None
+) -> str:
+    """The one-cause-one-message key: ``<trigger>:<entity_id>:<recipient_id>``, with
+    ``:<occasion>`` when one cause has several reminders (W12a); unchanged without one."""
+    key = f"{trigger.value}:{entity_id}:{recipient_id}"
+    return key if occasion is None else f"{key}:{occasion}"
 
 
 def retry_delay(attempts: int, settings: Settings) -> timedelta:
@@ -108,6 +118,7 @@ async def enqueue_push(
     policy: QuietPolicy,
     now: datetime,
     settings: Settings,
+    occasion: str | None = None,
 ) -> bool:
     """Write one push for ``recipient`` in the command's transaction; false when deduplicated."""
     require_aware(now, "now")
@@ -125,7 +136,7 @@ async def enqueue_push(
         kind=trigger.value,
         payload={BODY: body, ZONE: recipient.timezone, QUIET: policy.value},
         send_after=send_after,
-        dedupe_key=dedupe_key(trigger, entity_id, recipient.id),
+        dedupe_key=dedupe_key(trigger, entity_id, recipient.id, occasion),
         created_at=now,
     )
     return await uow.outbox.insert(message)
@@ -263,8 +274,15 @@ class OutboxDrainer:
         if not tokens:
             await unit.mark_given_up(record.id, now, record.attempts, NO_DEVICE)
             return _GIVEN_UP
+        # A silent row is never held (AC-7.3): inside the window it goes without sound.
+        silent = quiet.policy is QuietPolicy.silent and in_quiet_window(
+            now,
+            quiet.zone,
+            start_minute=self._settings.quiet_hours_start_minute,
+            end_minute=self._settings.quiet_hours_end_minute,
+        )
         outcomes = [
-            await self._send(PushMessage(token=token, kind=record.kind, body=body))
+            await self._send(PushMessage(token=token, kind=record.kind, body=body, silent=silent))
             for token in tokens
         ]
         attempts = record.attempts + 1

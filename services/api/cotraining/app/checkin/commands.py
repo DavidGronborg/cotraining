@@ -19,8 +19,11 @@ event's kind (``session_started``, ``session_submitted``, ``session_verified``,
 session's label or tags or the dispute text, which is a column both members see.
 
 Pushes go to the outbox in the command's transaction (``enqueue_push``, deduplicated by
-``<trigger>:<session_id>:<recipient_id>``), never sent here (D6): ``session_finished`` to the
-partner at submit, ``proof_approved`` and ``proof_disputed`` to the owner at the partner's verdict.
+``<trigger>:<session_id>:<recipient_id>``), never sent here (D6): ``session_started`` to the
+partner at the Start (W12a, also for the manual mode; a re-proof's Start shares the first one's
+key, so it adds none), ``session_finished`` to the partner at submit, ``proof_approved`` and
+``proof_disputed`` to the owner at the partner's verdict. Each takes its quiet policy from
+``cotraining.domain.notify.POLICY`` (W12a).
 
 The rescue (W7c, wp5-rescue-api, AC-5.6; rules in ``cotraining.app.checkin.rescue``): every
 command that makes a planned session ``missed`` offers the owner's partner a rescue
@@ -72,6 +75,7 @@ from cotraining.app.ports import (
     UnitOfWork,
 )
 from cotraining.domain.checkin import CheckInMode, VerdictSource, decide_now
+from cotraining.domain.notify import POLICY
 from cotraining.domain.pact import PactStatus
 from cotraining.domain.pact_week import WeekStatus
 from cotraining.domain.planned_session import (
@@ -86,7 +90,6 @@ from cotraining.domain.planned_session import (
 )
 from cotraining.domain.planning_rules import day_close_at
 from cotraining.domain.push_copy import Trigger
-from cotraining.domain.quiet_hours import QuietPolicy
 from cotraining.domain.state_machine import Refused
 from cotraining.settings import Settings
 
@@ -189,11 +192,15 @@ async def push(
     session: PlannedSessionRecord,
     recipient: PlanningMember | None,
     about: PlanningMember | None,
+    rotate: bool = False,
 ) -> None:
-    """Enqueue ``trigger`` for ``recipient`` about ``about``'s session, keyed by the session."""
+    """Enqueue ``trigger`` for ``recipient`` about ``about``'s session, keyed by the session, with
+    the trigger's quiet policy (``notify.POLICY``, W12a). ``rotate`` picks the copy variant by the
+    recipient's earlier rows of the trigger (W12a producers); the W7 producers keep variant 0."""
     if recipient is None:
         return
     lang = recipient_lang(recipient)
+    variant = await uow.outbox.count_kind(recipient.id, trigger.value) if rotate else 0
     await enqueue_push(
         uow,
         message_id=ids.new_id(),
@@ -201,10 +208,10 @@ async def push(
         entity_id=session.id,
         recipient=recipient,
         lang=lang,
-        variant_index=0,
+        variant_index=variant,
         partner_first_name=partner_name(about, lang),
         due_at=now,
-        policy=QuietPolicy.hold,
+        policy=POLICY[trigger].quiet,
         now=now,
         settings=settings,
     )
@@ -360,6 +367,17 @@ class CheckInService:
                 snap_count=0,
             )
             await store.update_session_progress(updated)
+            await push(
+                uow,
+                self._ids,
+                self._settings,
+                now,
+                trigger=Trigger.session_started,
+                session=updated,
+                recipient=other_member(pact, user_id),
+                about=pact.member(user_id),
+                rotate=True,
+            )
             event = checkin_event(
                 SessionEventKind.SESSION_STARTED,
                 pact.id,

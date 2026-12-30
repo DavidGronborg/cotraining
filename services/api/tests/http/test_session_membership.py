@@ -37,6 +37,8 @@ SESSION_ROUTES = {
     ("POST", "/v1/sessions/{session_id}/dispute"),
     # The rescue claim (W7c, wp5-rescue-api).
     ("POST", "/v1/sessions/{session_id}/rescue"),
+    # The call-out (W12a, wp7-triggers-nudges).
+    ("POST", "/v1/sessions/{session_id}/call-out"),
 }
 
 

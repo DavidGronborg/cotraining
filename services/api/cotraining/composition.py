@@ -43,6 +43,8 @@ from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.export.service import ExportService
 from cotraining.app.identity.commands import IdentityService
 from cotraining.app.metrics import MetricsService
+from cotraining.app.notify.service import NudgeService
+from cotraining.app.notify.tick import NotifyTick
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
@@ -78,6 +80,7 @@ class Container:
     stats: StatsService
     reports: ReportService
     admin: AdminService
+    nudges: NudgeService  # W12a (wp7-triggers-nudges): nudges and call-outs, outbox only
     # W10 (wp9-erasure-export-retention): None answers 503 on their routes.
     erasure: ErasureService | None = None
     exports: ExportService | None = None
@@ -205,6 +208,12 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
             ids=ids,
             settings=settings,
         ),
+        nudges=NudgeService(
+            uow_factory=lambda: SqlUnitOfWork(engine, settings),
+            clock=clock,
+            ids=ids,
+            settings=settings,
+        ),
         erasure=erasure,
         exports=exports,
         # The beta metrics (W12b, AC-10.2): aggregates over the projections as ct_api.
@@ -287,6 +296,24 @@ def build_pact_tick(settings: Settings = DEFAULTS) -> PactService | None:
         ids=Uuid7Ids(clock),
         settings=settings,
         live_sessions=PlanningLiveSessions(lambda: SqlUnitOfWork(engine, settings)),
+    )
+
+
+def build_notify_tick(settings: Settings = DEFAULTS) -> NotifyTick | None:
+    """The tick job's reminder step (the scheduled triggers, W12a), or ``None`` without a
+    database, as ``build_checkin_tick``. With ``COTRAINING_DATABASE_URL`` it connects as the
+    tick's login, ``ct_jobs``, and writes the outbox only: nothing is sent (D6). Never a seeded
+    random source (T7).
+    """
+    if not database_configured():
+        return None
+    engine = create_engine_from_env()
+    clock = SystemClock()
+    return NotifyTick(
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
+        clock=clock,
+        ids=Uuid7Ids(clock),
+        settings=settings,
     )
 
 

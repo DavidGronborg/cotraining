@@ -38,7 +38,7 @@ UNREACHABLE = (
 INSUFFICIENT_PRIVILEGE = "42501"
 
 # The head revision every migration test expects: the next revision edits this one line.
-HEAD_REVISION = "0012"
+HEAD_REVISION = "0013"
 
 # The role passwords the migration reads: the local placeholder unless the environment sets one.
 for _role in ALL_ROLES:

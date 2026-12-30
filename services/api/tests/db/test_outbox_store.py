@@ -233,3 +233,48 @@ async def test_claim_by_id_locks_one_open_row(rig: Rig) -> None:
         await one.commit()
     async with SqlOutboxDrainUnit(rig.jobs) as three:
         assert await three.claim(first.id) is None  # settled
+
+
+# --- W12a (wp7-triggers-nudges): the copy rotation index as both logins -----------------------
+
+
+async def test_count_kind_as_ct_api_and_ct_jobs(rig: Rig) -> None:
+    user = await rig.recipient()
+    other = await rig.recipient()
+    assert await rig.command(user, uuid.uuid4())
+    assert await rig.command(user, uuid.uuid4())
+    assert await rig.command(other, uuid.uuid4())
+    for engine in (rig.api, rig.jobs):
+        async with SqlUnitOfWork(engine) as uow:
+            assert await uow.outbox.count_kind(user.id, Trigger.proof_approved.value) == 2
+            assert await uow.outbox.count_kind(other.id, Trigger.proof_approved.value) == 1
+            assert await uow.outbox.count_kind(user.id, Trigger.nudge.value) == 0
+
+
+async def test_a_silent_row_inside_quiet_hours_is_sent_silently_as_ct_jobs(rig: Rig) -> None:
+    user = await rig.recipient()
+    rig.clock.at = datetime(2026, 12, 26, 22, 0, tzinfo=UTC)  # 23:00 in Copenhagen
+
+    async def handler(uow: UnitOfWork) -> tuple[bool, NewEvent]:
+        written = await enqueue_push(
+            uow,
+            message_id=uuid.uuid4(),
+            trigger=Trigger.partner_live_snap,
+            entity_id=uuid.uuid4(),
+            recipient=user,
+            lang="da",
+            variant_index=0,
+            partner_first_name="Synthia",
+            due_at=rig.clock.now(),
+            policy=QuietPolicy.silent,
+            now=rig.clock.now(),
+            settings=DEFAULTS,
+        )
+        return written, NewEvent(
+            type="test_cause_recorded", pact_id=None, actor_id=None, payload={}
+        )
+
+    await run_command(lambda: SqlUnitOfWork(rig.api), rig.clock, handler)
+    sender = RecordingPushSender()
+    assert await rig.drainer(sender).drain_once() == DrainReport(sent=1)
+    assert [m.silent for m in sender.sent] == [True]

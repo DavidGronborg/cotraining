@@ -10,8 +10,10 @@ The zone arrives as a ``tzinfo`` argument and the instant as an argument: no clo
 tz database lookup. Wall times are built with ``cotraining.domain.zone_time.local_to_utc``, so a
 release on a day with a DST change lands on the local wall time the window names (fold 0).
 
-The per-trigger policy table (snap-now is never held, a live snap is delivered silently) is W16's
-(``wp7-triggers-nudges``); this module only takes the policy a caller passes.
+The per-trigger policy table is ``cotraining.domain.notify.POLICY`` (W12a, ``wp7-triggers-nudges``):
+snap-now is ``exempt`` (never held), a partner's live snap is ``silent`` (never held, delivered
+without sound inside the window, AC-7.3), every other trigger ``hold``. This module only takes the
+policy a caller passes; ``in_quiet_window`` tells the drain whether a ``silent`` row goes silently.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from enum import StrEnum
 
 from cotraining.domain.zone_time import local_to_utc, require_aware
 
-__all__ = ["MINUTES_PER_DAY", "QuietPolicy", "release_at"]
+__all__ = ["MINUTES_PER_DAY", "QuietPolicy", "in_quiet_window", "release_at"]
 
 _DAY = timedelta(days=1)
 _MINUTE = timedelta(minutes=1)
@@ -33,6 +35,7 @@ class QuietPolicy(StrEnum):
 
     hold = "hold"  # held until the quiet window ends
     exempt = "exempt"  # goes at its due instant, quiet hours or not
+    silent = "silent"  # goes at its due instant, without sound inside the window (AC-7.3)
 
 
 def _minute_of_day(local: datetime) -> int:
@@ -42,6 +45,30 @@ def _minute_of_day(local: datetime) -> int:
 
 def _wall_time(minute: int) -> time:
     return (datetime.min + timedelta(minutes=minute)).time()
+
+
+def _check_minutes(start_minute: int, end_minute: int) -> None:
+    for name, value in (("start_minute", start_minute), ("end_minute", end_minute)):
+        if not 0 <= value < MINUTES_PER_DAY:
+            raise ValueError(f"{name} must lie in [0, {MINUTES_PER_DAY})")
+
+
+def _inside(minute: int, start_minute: int, end_minute: int) -> bool:
+    if start_minute > end_minute:  # spans midnight
+        return minute >= start_minute or minute < end_minute
+    return start_minute <= minute < end_minute
+
+
+def in_quiet_window(at: datetime, tz: tzinfo, *, start_minute: int, end_minute: int) -> bool:
+    """Whether ``at`` falls inside the recipient's quiet window, read in ``tz``.
+
+    ``at`` must be timezone-aware; an empty window (start equal to end) holds no instant.
+    """
+    require_aware(at, "at")
+    _check_minutes(start_minute, end_minute)
+    if start_minute == end_minute:
+        return False
+    return _inside(_minute_of_day(at.astimezone(UTC).astimezone(tz)), start_minute, end_minute)
 
 
 def release_at(
@@ -55,25 +82,19 @@ def release_at(
     """The UTC instant a message due at ``due`` may be sent to a recipient living in ``tz``.
 
     ``due`` must be timezone-aware; each minute must lie in ``[0, MINUTES_PER_DAY)``. Outside the
-    window, under ``exempt``, or with an empty window, the answer is ``due`` itself (as UTC).
+    window, under ``exempt`` or ``silent``, or with an empty window, the answer is ``due`` itself
+    (as UTC).
     """
     require_aware(due, "due")
-    for name, value in (("start_minute", start_minute), ("end_minute", end_minute)):
-        if not 0 <= value < MINUTES_PER_DAY:
-            raise ValueError(f"{name} must lie in [0, {MINUTES_PER_DAY})")
+    _check_minutes(start_minute, end_minute)
     due_utc = due.astimezone(UTC)
-    if policy is QuietPolicy.exempt or start_minute == end_minute:
+    if policy is not QuietPolicy.hold or start_minute == end_minute:
         return due_utc
     local = due_utc.astimezone(tz)
     minute = _minute_of_day(local)
-    spans_midnight = start_minute > end_minute
-    if spans_midnight:
-        inside = minute >= start_minute or minute < end_minute
-    else:
-        inside = start_minute <= minute < end_minute
-    if not inside:
+    if not _inside(minute, start_minute, end_minute):
         return due_utc
     release_day = local.date()
-    if spans_midnight and minute >= start_minute:
+    if start_minute > end_minute and minute >= start_minute:
         release_day = release_day + _DAY
     return local_to_utc(release_day, _wall_time(end_minute), tz)

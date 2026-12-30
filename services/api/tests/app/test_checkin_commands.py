@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 
 from cotraining.app.checkin.commands import PlanningLiveSessions
 from cotraining.app.outbox import dedupe_key
 from cotraining.app.planning.model import PlanningConflict, PlanningNotFound
+from cotraining.domain import push_copy
 from cotraining.domain.push_copy import Trigger
 from tests.app.checkin_support import CheckInWorld, first_session, locked_week, submitted
 from tests.app.planning_support import Pair, planned
@@ -90,7 +91,56 @@ async def test_a_start_at_slot_time_is_live_manual_with_no_snap(
     assert payload["mode"] == "manual"
     assert payload["reproof"] is False
     assert "label" not in str(payload)
-    assert _outbox(world) == outbox  # a start enqueues nothing
+    # W12a: a Start tells the partner (session_started), keyed by session, and nobody else.
+    assert _outbox(world) == sorted(
+        [*outbox, ("session_started", ready.b, f"session_started:{session.id}:{ready.b}")]
+    )
+
+
+async def test_a_start_tells_the_partner_once_and_a_reproof_adds_nothing(
+    world: CheckInWorld, ready: Pair
+) -> None:
+    # W12a (AC-7.2): session_started goes to the partner at once, also for the manual mode, with
+    # the partner named; a re-proof's Start shares the first key, so it adds no second push.
+    session = first_session(world, ready.a)
+    world.at(session.slot_start_at)
+    before = _outbox(world)
+    await world.checkin.start(ready.a, session.id)
+    added = sorted(set(_outbox(world)) - set(before))
+    key = dedupe_key(Trigger.session_started, session.id, ready.b)
+    assert added == [("session_started", ready.b, key)]
+    row = next(r for r in world.outbox.rows if r.message.dedupe_key == key)
+    assert row.message.payload["quiet"] == "hold"
+    assert row.message.payload["body"] == push_copy.render(
+        Trigger.session_started, "da", 0, "user-synthetic-a"
+    )
+    assert row.message.send_after == session.slot_start_at.astimezone(UTC)
+
+    world.at(session.slot_start_at + timedelta(minutes=world.settings.session_min_minutes))
+    await world.checkin.end(ready.a, session.id)
+    await world.checkin.dispute(ready.b, session.id, REASON)
+    world.at(world.clock.at + timedelta(minutes=5))
+    before = _outbox(world)
+    await world.checkin.start(ready.a, session.id)  # the one re-proof
+    assert _outbox(world) == before
+
+
+async def test_session_started_rotates_its_copy_per_partner(
+    world: CheckInWorld, ready: Pair
+) -> None:
+    # W12a (AC-7.2): the second Start's push to the partner takes the next variant.
+    first, second = world.sessions_of(ready.a)[:2]
+    for session in (first, second):
+        world.at(session.slot_start_at)
+        await world.checkin.start(ready.a, session.id)
+        world.at(session.slot_start_at + timedelta(minutes=world.settings.session_min_minutes))
+        await world.checkin.end(ready.a, session.id)
+    bodies = [
+        r.message.payload["body"] for r in world.outbox.rows if r.message.kind == "session_started"
+    ]
+    assert bodies == [
+        push_copy.render(Trigger.session_started, "da", i, "user-synthetic-a") for i in (0, 1)
+    ]
 
 
 async def test_a_start_before_the_slot_is_too_early(world: CheckInWorld, ready: Pair) -> None:

@@ -130,6 +130,12 @@ PERSONAL_DATA_MAP: Mapping[str, Mapping[str, Handling]] = {
         "placed_by": _P,
         "released_by": _P,
     },
+    # Revision 0013's nudges and call-outs (W12a, wp7-triggers-nudges), as the trust tables: both
+    # user keys stay as pseudonyms of the user row, which keeps no personal column after erasure,
+    # so the completion writes nothing here and ct_erasure holds no privilege on it. No free text:
+    # a nudge is a preset; ``kind`` is a code (``nudge``, ``call_out``). ``pact_id`` and
+    # ``session_id`` are foreign keys to rows that name no one.
+    "partner_nudges": {"sender_id": _P, "recipient_id": _P, "kind": _N},
 }
 
 # Uuid columns with no foreign key that hold no user id (rework round 2, F-M6): the coverage test

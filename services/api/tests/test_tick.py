@@ -18,6 +18,7 @@ from cotraining import composition
 from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.model import ErasureCounts
 from cotraining.app.erasure.tick import ErasureTick
+from cotraining.app.notify.tick import NotifyTick
 from cotraining.app.outbox import DrainReport, OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.pact.model import DueReport
@@ -27,10 +28,12 @@ from cotraining.app.retention.tick import RetentionCounts, RetentionTick
 from cotraining.jobs import tick
 from cotraining.settings import DEFAULTS, Settings
 from tests.fakes import (
+    FakeUnitOfWork,
     FixedClock,
     InMemoryOutboxDrainUnit,
     InMemoryOutboxStore,
     RecordingPushSender,
+    SequentialIds,
 )
 
 AT = datetime(2026, 12, 26, 10, 0, tzinfo=UTC)
@@ -93,15 +96,16 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
         *,
         checkin: CheckInTick | None = None,
         pacts: PactService | None = None,
+        notify: NotifyTick | None = None,
         retention: RetentionTick | None = None,
         erasure: ErasureTick | None = None,
     ) -> int:
-        seen.append((drainer, planner, checkin, pacts, retention, erasure))
+        seen.append((drainer, planner, checkin, pacts, notify, retention, erasure))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [(None, None, None, None, None, None)]
+    assert seen == [(None, None, None, None, None, None, None)]
 
 
 async def test_the_loop_drains_and_beats_and_outlives_a_failed_drain(tmp_path: Path) -> None:
@@ -821,3 +825,192 @@ def test_an_erasure_url_builds_the_erasure_step_on_that_url(
     monkeypatch.setattr(composition, "create_engine", fake_engine)
     assert isinstance(composition.build_erasure_tick(DEFAULTS), ErasureTick)
     assert seen == [url]
+
+
+# --- W12a (wp7-triggers-nudges): the reminder step --------------------------------------------
+
+
+class _Notify:
+    """Records its reminder steps into a shared call list; ``fail`` names a step that raises and
+    ``failures`` the class names of candidates that raised (round 2, F-M1)."""
+
+    STEPS = (
+        "plan_not_set",
+        "slot_starting",
+        "partner_due",
+        "slot_overdue",
+        "day_ending",
+        "verification_pending",
+        "rescue_expiring",
+        "week_closed",
+    )
+
+    def __init__(self, calls: list[str], fail: str = "", failures: tuple[str, ...] = ()) -> None:
+        self.calls = calls
+        self.fail = fail
+        self.failures = list(failures)
+
+    def take_failures(self) -> list[str]:
+        failures, self.failures = self.failures, []
+        return failures
+
+    def steps(self) -> tuple[tuple[str, object], ...]:
+        def make(name: str, count: int) -> object:
+            async def step() -> int:
+                self.calls.append(name)
+                if self.fail == name:
+                    raise RuntimeError("synthetic failure: user-synthetic-a")
+                return count
+
+            return step
+
+        return tuple((name, make(name, n)) for n, name in enumerate(self.STEPS))
+
+
+NOTIFY_LINE = "tick: reminders " + " ".join(f"{name}={n}" for n, name in enumerate(_Notify.STEPS))
+
+
+async def test_each_beat_runs_the_reminders_after_check_in_and_before_retention_and_drain(
+    tmp_path: Path,
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=_OrderedDrainer(calls),  # type: ignore[arg-type]
+        planner=_OrderedPlanner(calls),  # type: ignore[arg-type]
+        checkin=_CheckIn(calls),  # type: ignore[arg-type]
+        notify=_Notify(calls),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert beats == 1
+    assert calls == ["auto_plan", "lock", *_CheckIn.STEPS, *_Notify.STEPS, "drain"]
+    assert NOTIFY_LINE in lines
+
+
+async def test_each_beat_runs_completion_before_the_reminders(tmp_path: Path) -> None:
+    # W12a round 1: completion (wp5) runs first, so a pact completed this beat still gets its
+    # final week's week_closed from the reminder step that follows (RT1).
+    calls: list[str] = []
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        checkin=_CheckIn(calls),  # type: ignore[arg-type]
+        pacts=_Pacts(calls),  # type: ignore[arg-type]
+        notify=_Notify(calls),  # type: ignore[arg-type]
+        retention=_OrderedRetention(calls),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert calls == [*_CheckIn.STEPS, "complete", *_Notify.STEPS, "retention"]
+    assert lines[:3] == [CHECKIN_LINE, "tick: pacts completed=2", NOTIFY_LINE]
+
+
+@pytest.mark.parametrize("step", _Notify.STEPS)
+async def test_a_failed_reminder_step_is_logged_by_class_and_the_others_run(
+    tmp_path: Path, step: str
+) -> None:
+    calls: list[str] = []
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        notify=_Notify(calls, fail=step),  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert calls == list(_Notify.STEPS)
+    # Round 2, F-m1: the failed step is named, and the counts of the steps that ran still log.
+    counts = " ".join(f"{name}={n}" for n, name in enumerate(_Notify.STEPS) if name != step)
+    assert lines == [f"tick: reminders {step} failed: RuntimeError", f"tick: reminders {counts}"]
+    assert all("user-synthetic" not in line for line in lines)
+
+
+async def test_reminder_candidates_that_raised_are_named_by_class_and_drained(
+    tmp_path: Path,
+) -> None:
+    # Round 2, F-M1: NotifyTick skips a candidate whose command raised; the beat names its class.
+    lines: list[str] = []
+    notify = _Notify([], failures=("RuntimeError", "ValueError"))
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        notify=notify,  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert lines == [NOTIFY_LINE + " failures=RuntimeError,ValueError"]
+    assert notify.take_failures() == []  # drained by the beat
+
+
+async def test_a_failed_reminder_step_still_drains_the_candidate_failures(tmp_path: Path) -> None:
+    lines: list[str] = []
+    notify = _Notify([], fail="week_closed", failures=("RuntimeError",))
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        notify=notify,  # type: ignore[arg-type]
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert lines[0] == "tick: reminders week_closed failed: RuntimeError"
+    assert lines[1].endswith(" failures=RuntimeError")
+    assert notify.take_failures() == []
+
+
+def test_with_only_reminders_run_tick_runs_the_beat_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refuse(name: str, settings: Settings) -> int:
+        raise AssertionError("the idle heartbeat must not run when there are reminders")
+
+    monkeypatch.setattr(tick, "run_job", refuse)
+    monkeypatch.setattr(tick, "heartbeat_path", lambda: tmp_path / "heartbeat")
+    monkeypatch.setattr(tick, "StopOnSignal", lambda: _Stop(after=1))
+    lines: list[str] = []
+    settings = dataclasses.replace(DEFAULTS, job_heartbeat_seconds=0)
+    notify = _Notify([])
+    assert tick.run_tick(settings, None, None, notify=notify, log=lines.append) == 0  # type: ignore[arg-type]
+    assert NOTIFY_LINE in lines
+
+
+def test_no_database_builds_no_reminder_step_and_creates_no_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+
+    def refuse() -> object:
+        raise AssertionError("no engine may be created without a database URL")
+
+    monkeypatch.setattr(composition, "create_engine_from_env", refuse)
+    assert composition.build_notify_tick(DEFAULTS) is None
+
+
+def test_a_database_url_builds_the_reminder_step_on_its_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://synthetic@127.0.0.1/x")
+    made: list[object] = []
+
+    def fake_engine() -> object:
+        made.append(object())
+        return made[-1]
+
+    monkeypatch.setattr(composition, "create_engine_from_env", fake_engine)
+    assert isinstance(composition.build_notify_tick(DEFAULTS), NotifyTick)
+    assert len(made) == 1
+
+
+def test_the_real_reminder_step_names_the_same_steps() -> None:
+    real = NotifyTick(
+        uow_factory=FakeUnitOfWork, clock=FixedClock(AT), ids=SequentialIds(), settings=DEFAULTS
+    )
+    assert tuple(name for name, _ in real.steps()) == _Notify.STEPS

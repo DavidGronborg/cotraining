@@ -42,6 +42,12 @@ _PACT = text(f"SELECT {_PACT_COLUMNS} FROM pacts WHERE id = :id").bindparams(  #
 _ACTIVE = text(
     f"SELECT {_PACT_COLUMNS} FROM pacts WHERE status = 'active' ORDER BY id"  # noqa: S608 - constant column list
 )
+# The week_closed step's candidates (W12a round 1, RT1): a completed pact keeps its final week.
+_RECENTLY_CLOSED = text(
+    f"SELECT {_PACT_COLUMNS} FROM pacts "  # noqa: S608 - constant column list
+    "WHERE status IN ('active', 'completed') AND EXISTS (SELECT 1 FROM pact_weeks w "
+    "WHERE w.pact_id = pacts.id AND w.closed_at >= :since) ORDER BY id"
+).bindparams(bindparam("since", type_=_TS))
 _MEMBERS = text(
     "SELECT m.user_id, m.weekly_target, u.display_name, u.timezone, u.locale "
     "FROM pact_members m JOIN users u ON u.id = m.user_id "
@@ -376,6 +382,10 @@ class SqlPlanningStore:
     async def active_pacts(self) -> Sequence[PlanningPact]:
         rows = (await self._connection.execute(_ACTIVE)).mappings().all()
         return [await self._planning_pact(row) for row in rows]
+
+    async def pacts_with_week_closed_since(self, since: datetime) -> Sequence[PlanningPact]:
+        result = await self._connection.execute(_RECENTLY_CLOSED, {"since": since})
+        return [await self._planning_pact(row) for row in result.mappings().all()]
 
     async def ensure_week(self, week: PactWeekRecord) -> PactWeekRecord:
         await self._connection.execute(

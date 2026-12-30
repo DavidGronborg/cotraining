@@ -6,7 +6,9 @@
 ``/v1/pacts/{pact_id}/weeks/*`` and ``/v1/sessions/{session_id}`` (planning, W6; bearer token),
 ``/v1/sessions/{session_id}/start|end|approve|dispute`` (the manual check-in, W7; bearer token),
 ``/v1/pacts/{pact_id}/stats``, ``.../weeks/{week_start}/recap`` and ``.../forfeits`` (the game
-projections and the forfeit ledger, W7; bearer token and membership).
+projections and the forfeit ledger, W7; bearer token and membership),
+``/v1/pacts/{pact_id}/nudges`` and ``/v1/sessions/{session_id}/call-out`` (nudges and call-outs,
+W12a; bearer token and membership).
 ``/v1/reports`` (a member's report, W10; bearer token), ``/v1/pacts/{pact_id}/block`` (W10) and
 ``/v1/admin/*`` (the admin queue, W10: 404 without the admin claim; ``/v1/auth/admin/sign-in``
 issues it), and ``/v1/admin/metrics`` (the AC-10.2 beta metrics, W12b; counts and rates only).
@@ -39,6 +41,7 @@ from cotraining.http import (
     checkin,
     invites,
     me,
+    nudges,
     pacts,
     planning,
     reports,
@@ -96,6 +99,7 @@ def create_app(
     application.include_router(invites.router)
     application.include_router(planning.router)
     application.include_router(checkin.router)
+    application.include_router(nudges.router)
     application.include_router(stats.router)
     application.include_router(reports.router)
     application.include_router(admin.router)

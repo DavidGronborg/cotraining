@@ -49,6 +49,8 @@ MEMBER_ROUTES = {
     ("GET", "/v1/pacts/{pact_id}/weeks/{week_start}/recap"),
     ("GET", "/v1/pacts/{pact_id}/forfeits"),
     ("POST", "/v1/pacts/{pact_id}/forfeits/{entry_id}/settle"),
+    # Nudges (W12a, wp7-triggers-nudges).
+    ("POST", "/v1/pacts/{pact_id}/nudges"),
 }
 
 

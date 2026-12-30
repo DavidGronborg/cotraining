@@ -49,6 +49,9 @@ invites and delivered outbox rows and marks an export expired or its failed dele
 ``reports`` or ``blocks`` (round 4). Pact completion (revision 0012, W12a
 wp5-miss-rescue-weekclose): ``ct_jobs`` reads every ``pacts`` and ``pact_members`` column and
 updates the seven ``pacts`` columns the pact machine owns, so the tick can complete an ended pact.
+Nudges and call-outs (revision 0013, W12a
+wp7-triggers-nudges): ``ct_api`` reads and inserts ``partner_nudges`` and updates and deletes
+nothing; ``ct_readonly`` reads it; ``ct_jobs`` and ``ct_erasure`` get nothing.
 """
 
 from __future__ import annotations
@@ -550,5 +553,10 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
         JOBS: RoleGrant(
             column_privileges={"SELECT": frozenset({"released_at", "subject_id", "subject_kind"})}
         ),
+    },
+    # Nudges and call-outs (revision 0013, W12a wp7-triggers-nudges): no update, no delete.
+    "partner_nudges": {
+        API: _api(),
+        READONLY: RoleGrant(table_privileges=frozenset({"SELECT"})),
     },
 }

@@ -30,6 +30,7 @@ from cotraining.app.ports import (
     LegalHold,
     LegalHoldRecord,
     MagicLinkRecord,
+    NudgeRecord,
     OutboxMessage,
     OutboxRecord,
     PactMemberRecord,
@@ -395,6 +396,19 @@ class InMemoryPlanningStore:
     async def active_pacts(self) -> Sequence[PlanningPact]:
         active = [p for p in self._pacts.tables.pacts.values() if p.status == "active"]
         return [self._planning_pact(p) for p in sorted(active, key=lambda p: p.id)]
+
+    async def pacts_with_week_closed_since(self, since: datetime) -> Sequence[PlanningPact]:
+        closed = {
+            w.pact_id
+            for w in self.tables.weeks.values()
+            if w.closed_at is not None and w.closed_at >= since
+        }
+        found = [
+            p
+            for p in self._pacts.tables.pacts.values()
+            if p.status in ("active", "completed") and p.id in closed
+        ]
+        return [self._planning_pact(p) for p in sorted(found, key=lambda p: p.id)]
 
     async def ensure_week(self, week: PactWeekRecord) -> PactWeekRecord:
         found = await self.week(week.pact_id, week.week_start)
@@ -984,6 +998,65 @@ class InMemoryOutboxStore:
         self.tables.by_key[message.dedupe_key] = message.id
         return True
 
+    async def count_kind(self, user_id: uuid.UUID, kind: str) -> int:
+        return sum(
+            1
+            for r in self.tables.rows.values()
+            if r.message.user_id == user_id and r.message.kind == kind
+        )
+
+
+@dataclass
+class NudgeTables:
+    """The in-memory ``partner_nudges`` rows (W12a)."""
+
+    rows: dict[uuid.UUID, NudgeRecord] = field(default_factory=dict)
+
+
+class InMemoryNudgeStore:
+    """``NudgeStore`` over a dict, with revision 0013's one-call-out-per-session index."""
+
+    def __init__(self) -> None:
+        self.tables = NudgeTables()
+
+    def snapshot(self) -> NudgeTables:
+        return copy.deepcopy(self.tables)
+
+    def restore(self, saved: NudgeTables) -> None:
+        self.tables = saved
+
+    @property
+    def rows(self) -> list[NudgeRecord]:
+        return sorted(self.tables.rows.values(), key=lambda r: (r.created_at, r.id))
+
+    async def insert(self, record: NudgeRecord) -> bool:
+        if record.id in self.tables.rows:
+            raise ConstraintViolation("partner_nudges.id")
+        if record.kind == "call_out" and any(
+            r.kind == "call_out" and r.session_id == record.session_id
+            for r in self.tables.rows.values()
+        ):
+            return False
+        self.tables.rows[record.id] = record
+        return True
+
+    async def count_sent(
+        self, sender_id: uuid.UUID, recipient_id: uuid.UUID, local_day: date
+    ) -> int:
+        return sum(
+            1
+            for r in self.tables.rows.values()
+            if r.kind == "nudge"
+            and r.sender_id == sender_id
+            and r.recipient_id == recipient_id
+            and r.local_day == local_day
+        )
+
+    async def called_out(self, session_id: uuid.UUID) -> bool:
+        return any(
+            r.kind == "call_out" and r.session_id == session_id for r in self.tables.rows.values()
+        )
+
 
 class InMemoryOutboxDrainUnit:
     """``OutboxDrainUnit`` over an ``InMemoryOutboxStore``: marks apply on ``commit`` only."""
@@ -1106,8 +1179,9 @@ class FakeLiveSessions:
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats`` and ``trust`` are in-memory
-    stores (shared when passed in) whose writes are undone unless the unit of work commits.
+    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats``, ``trust`` and ``nudges`` are
+    in-memory stores (shared when passed in) whose writes are undone unless the unit of work
+    commits.
     ``log``, when given, collects every committed event, so a test can count events across the
     units of work of several commands;
     ``event_log``, when given, numbers every unit's ``seq`` from one source and keeps the
@@ -1126,6 +1200,7 @@ class FakeUnitOfWork:
         trust: InMemoryTrustStore | None = None,
         exports: InMemoryExportStore | None = None,
         erasure: InMemoryErasureStore | None = None,
+        nudges: InMemoryNudgeStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -1148,6 +1223,7 @@ class FakeUnitOfWork:
             if erasure is not None
             else InMemoryErasureStore(self._identity, self._outbox, self._exports, self._pacts)
         )
+        self._nudges = nudges if nudges is not None else InMemoryNudgeStore()
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
@@ -1157,6 +1233,7 @@ class FakeUnitOfWork:
         self._saved_trust: TrustTables | None = None
         self._saved_exports: ExportTables | None = None
         self._saved_erasure: ErasureTables | None = None
+        self._saved_nudges: NudgeTables | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1190,6 +1267,10 @@ class FakeUnitOfWork:
     def erasure(self) -> InMemoryErasureStore:
         return self._erasure
 
+    @property
+    def nudges(self) -> InMemoryNudgeStore:
+        return self._nudges
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
@@ -1200,6 +1281,7 @@ class FakeUnitOfWork:
         self._saved_trust = self._trust.snapshot()
         self._saved_exports = self._exports.snapshot()
         self._saved_erasure = self._erasure.snapshot()
+        self._saved_nudges = self._nudges.snapshot()
         return self
 
     async def __aexit__(
@@ -1228,6 +1310,7 @@ class FakeUnitOfWork:
         self._saved_trust = None
         self._saved_exports = None
         self._saved_erasure = None
+        self._saved_nudges = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
         for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
@@ -1267,6 +1350,9 @@ class FakeUnitOfWork:
         if self._saved_erasure is not None:
             self._erasure.restore(self._saved_erasure)
             self._saved_erasure = None
+        if self._saved_nudges is not None:
+            self._nudges.restore(self._saved_nudges)
+            self._saved_nudges = None
 
 
 class SequentialIds:

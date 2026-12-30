@@ -1136,6 +1136,55 @@
         "title": "MetricResponse",
         "type": "object"
       },
+      "NudgeResponse": {
+        "description": "A sent nudge or call-out: its id, kind, recipient and instant; never text.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "nudge",
+              "call_out"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "recipient_id": {
+            "format": "uuid",
+            "title": "Recipient Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "recipient_id",
+          "session_id",
+          "sent_at"
+        ],
+        "title": "NudgeResponse",
+        "type": "object"
+      },
       "PactCreate": {
         "additionalProperties": false,
         "description": "The proposed terms. Each member sets their own weekly target when signing.",
@@ -3780,6 +3829,67 @@
         ]
       }
     },
+    "/v1/pacts/{pact_id}/nudges": {
+      "post": {
+        "description": "Nudge the partner of the pact with a preset push (AC-7.4).",
+        "operationId": "nudgePartner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NudgeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such pact for this caller"
+          },
+          "409": {
+            "description": "refused; detail is the code (nudge_limit_reached, not_a_partner, pact_not_active)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Nudge Partner",
+        "tags": [
+          "nudges"
+        ]
+      }
+    },
     "/v1/pacts/{pact_id}/pause": {
       "post": {
         "description": "Ask the partner for a pause of up to ``pause_max_days``. No reason is asked (AC-2.4).",
@@ -4603,6 +4713,67 @@
         "summary": "Approve Session",
         "tags": [
           "checkin"
+        ]
+      }
+    },
+    "/v1/sessions/{session_id}/call-out": {
+      "post": {
+        "description": "Call out the partner's overdue session, once (AC-7.4).",
+        "operationId": "callOutSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NudgeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session for this caller"
+          },
+          "409": {
+            "description": "refused; detail is the code (call_out_not_unlocked, call_out_already_sent, not_a_partner, pact_not_active, week_not_locked)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Call Out Session",
+        "tags": [
+          "nudges"
         ]
       }
     },

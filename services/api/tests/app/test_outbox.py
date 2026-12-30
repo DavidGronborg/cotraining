@@ -183,3 +183,81 @@ async def test_quiet_hours_follow_the_recipients_zone() -> None:
     await rig.command(Trigger.proof_approved, (far,), due_at=late_in_copenhagen)
     (row,) = rig.outbox.rows
     assert row.send_after == late_in_copenhagen
+
+
+# --- W12a (wp7-triggers-nudges): characterisation before the occasion and silent edits ---------
+
+
+def test_characterise_the_dedupe_key_of_an_existing_producer() -> None:
+    # plan_locked's key as the planning tick writes it on main (ea24027): no occasion suffix.
+    week, recipient = uuid.UUID(int=901), uuid.UUID(int=902)
+    assert dedupe_key(Trigger.plan_locked, week, recipient) == f"plan_locked:{week}:{recipient}"
+
+
+async def test_characterise_the_payload_of_a_hold_enqueue() -> None:
+    rig = Rig()
+    await rig.command(Trigger.plan_locked, (A,))
+    (row,) = rig.outbox.rows
+    assert set(row.message.payload) == {"body", "tz", "quiet"}
+    assert row.message.payload["quiet"] == "hold"
+    assert row.message.dedupe_key == f"plan_locked:{CAUSE}:{A.id}"
+
+
+# --- W12a: occasions and the silent policy ------------------------------------------------------
+
+
+def test_an_occasion_suffixes_the_key_and_keeps_two_reminders_apart() -> None:
+    plain = dedupe_key(Trigger.verification_pending, CAUSE, A.id)
+    first = dedupe_key(Trigger.verification_pending, CAUSE, A.id, "1")
+    second = dedupe_key(Trigger.verification_pending, CAUSE, A.id, "2")
+    assert first == f"{plain}:1"
+    assert len({plain, first, second}) == 3
+
+
+async def test_two_occasions_of_one_cause_are_two_messages_and_a_repeat_is_none() -> None:
+    rig = Rig()
+
+    async def remind(occasion: str) -> bool:
+        async def handler(uow: UnitOfWork) -> tuple[bool, NewEvent]:
+            written = await enqueue_push(
+                uow,
+                message_id=rig.ids.new_id(),
+                trigger=Trigger.plan_not_set,
+                entity_id=CAUSE,
+                recipient=A,
+                lang="da",
+                variant_index=0,
+                partner_first_name="Synthia",
+                due_at=AT,
+                policy=QuietPolicy.hold,
+                now=AT,
+                settings=DEFAULTS,
+                occasion=occasion,
+            )
+            return written, NewEvent(
+                type="reminder_queued", pact_id=None, actor_id=None, payload={}
+            )
+
+        result, _ = await run_command(rig.uow, rig.clock, handler)
+        return result
+
+    assert [await remind("1"), await remind("2"), await remind("1")] == [True, True, False]
+    assert len(rig.outbox.rows) == 2
+
+
+async def test_a_silent_enqueue_is_not_held_and_records_its_policy() -> None:
+    rig = Rig()
+    late = datetime(2026, 12, 26, 23, 0, tzinfo=CPH)
+    await rig.command(Trigger.partner_live_snap, (A,), due_at=late, policy=QuietPolicy.silent)
+    (row,) = rig.outbox.rows
+    assert row.send_after == late
+    assert row.message.payload["quiet"] == "silent"
+
+
+async def test_count_kind_counts_a_recipients_rows_of_one_kind() -> None:
+    rig = Rig()
+    await rig.command(Trigger.proof_approved, (A, B))
+    await rig.command(Trigger.proof_disputed, (A,))
+    assert await rig.outbox.count_kind(A.id, "proof_approved") == 1
+    assert await rig.outbox.count_kind(A.id, "proof_disputed") == 1
+    assert await rig.outbox.count_kind(B.id, "proof_disputed") == 0

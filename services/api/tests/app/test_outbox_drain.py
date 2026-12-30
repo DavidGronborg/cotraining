@@ -424,3 +424,49 @@ async def test_a_pass_that_keeps_raising_is_given_up_at_the_limit() -> None:
     assert row.attempts == limit
     assert row.last_error == DRAIN_ERROR
     assert row.given_up_at == rig.clock.now()
+
+
+# --- W12a (wp7-triggers-nudges): the silent policy (AC-7.3) ------------------------------------
+
+
+async def test_a_silent_row_inside_quiet_hours_is_sent_silently_not_held() -> None:
+    # A partner's live snap inside 22:00 to 07:00 goes into the chat without sound (AC-7.3).
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    rig.clock.at = datetime(2026, 12, 26, 22, 0, tzinfo=UTC)  # 23:00 in Copenhagen
+    message_id = await rig.enqueue(send_after=rig.clock.at, quiet="silent")
+    sender = RecordingPushSender()
+
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    (message,) = sender.sent
+    assert message.silent is True
+    row = rig.row(message_id)
+    assert row.sent_at == rig.clock.at
+    assert row.send_after == rig.clock.at  # never moved to the end of the window
+
+
+async def test_a_silent_row_outside_quiet_hours_goes_with_sound() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    await rig.enqueue(quiet="silent")  # 11:00 in Copenhagen
+    sender = RecordingPushSender()
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    assert [m.silent for m in sender.sent] == [False]
+
+
+async def test_a_hold_row_is_still_held_and_never_silent() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    rig.clock.at = datetime(2026, 12, 26, 22, 0, tzinfo=UTC)
+    await rig.enqueue(send_after=rig.clock.at)
+    sender = RecordingPushSender()
+    assert await rig.drain(sender) == DrainReport(held=1)
+    assert sender.sent == []
+    rig.clock.at = NEXT_MORNING
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    assert [m.silent for m in sender.sent] == [False]
+
+
+def test_a_silent_push_message_repr_still_names_only_the_kind() -> None:
+    message = PushMessage(token=_device(9), kind="partner_live_snap", body="synthetic", silent=True)
+    assert repr(message) == "PushMessage(kind='partner_live_snap')"

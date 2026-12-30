@@ -7,6 +7,7 @@ import pytest
 from cotraining.settings import (
     DEFAULTS,
     IntRange,
+    NotifySchedule,
     PlanLock,
     Settings,
     Weekday,
@@ -132,6 +133,19 @@ EXPECTED: dict[str, tuple[type, object]] = {
     # W12b (wp10-admin-metrics-crash): beta metrics windows
     "metrics_survival_days": (int, 28),
     "metrics_renewal_window_hours": (int, 168),
+    # Triggers and nudges (W12a, wp7-triggers-nudges): one nested key, proposals
+    "notify_schedule": (
+        NotifySchedule,
+        NotifySchedule(
+            plan_reminder_minutes=(720, 1080),
+            slot_lead_minutes=30,
+            day_ending_minute=1200,
+            verify_reminder_hours=(4, 20),
+            rescue_expiring_lead_hours=4,
+            week_closed_minute=420,
+            week_closed_late_hours=24,
+        ),
+    ),
 }
 
 
@@ -140,8 +154,8 @@ def test_exactly_the_expected_keys() -> None:
     assert sorted(names) == sorted(EXPECTED)
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
-    # + 10 erasure keys + 2 metrics keys (W12b)
-    assert len(names) == 102
+    # + 10 erasure keys + 2 metrics keys (W12b) + 1 notify schedule key (W12a)
+    assert len(names) == 103
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))
@@ -180,3 +194,15 @@ def test_round_two_windows_are_not_negative(key: str) -> None:
 
 def test_retention_reads_at_least_one_page() -> None:
     assert DEFAULTS.retention_max_pages >= 1
+
+
+def test_the_notify_schedule_is_flattened_into_the_literal_scan_set() -> None:
+    # Its minutes of the day join the scan's reference set, as plan_lock's hour does (W12a).
+    values = settings_default_values()
+    for number in (720, 1080, 1200, 420, 30, 4, 20, 24):
+        assert number in values
+    schedule = DEFAULTS.notify_schedule
+    assert list(schedule.plan_reminder_minutes) == sorted(schedule.plan_reminder_minutes)
+    assert list(schedule.verify_reminder_hours) == sorted(schedule.verify_reminder_hours)
+    assert schedule.verify_reminder_hours[-1] < DEFAULTS.verify_timeout_hours
+    assert schedule.rescue_expiring_lead_hours < DEFAULTS.rescue_window_hours

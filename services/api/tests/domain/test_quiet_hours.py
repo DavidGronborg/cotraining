@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from cotraining.domain.quiet_hours import MINUTES_PER_DAY, QuietPolicy, release_at
+from cotraining.domain.quiet_hours import MINUTES_PER_DAY, QuietPolicy, in_quiet_window, release_at
 from cotraining.settings import DEFAULTS
 
 CPH = ZoneInfo("Europe/Copenhagen")
@@ -104,3 +104,51 @@ def test_a_minute_outside_the_day_is_refused(minute: int) -> None:
         release_at(due, CPH, start_minute=minute, end_minute=END, policy=QuietPolicy.hold)
     with pytest.raises(ValueError, match="end_minute"):
         release_at(due, CPH, start_minute=START, end_minute=minute, policy=QuietPolicy.hold)
+
+
+# --- W12a (wp7-triggers-nudges): the silent policy and the pure window test (AC-7.3) ----------
+
+
+def test_a_silent_message_is_never_held() -> None:
+    # A partner's live snap inside quiet hours goes at once, without sound: not held (AC-7.3).
+    due = _cph(15, 23, 0)
+    assert _release(due, policy=QuietPolicy.silent) == due
+    assert _release(_cph(15, 11, 0), policy=QuietPolicy.silent) == _cph(15, 11, 0)
+
+
+def _inside(at: datetime, tz: tzinfo = CPH) -> bool:
+    return in_quiet_window(at, tz, start_minute=START, end_minute=END)
+
+
+@pytest.mark.parametrize(
+    ("at", "inside"),
+    [
+        pytest.param(_cph(15, 21, 59), False, id="21:59"),
+        pytest.param(_cph(15, 22, 0), True, id="22:00"),
+        pytest.param(_cph(16, 0, 0), True, id="00:00"),
+        pytest.param(_cph(16, 6, 59), True, id="06:59"),
+        pytest.param(_cph(16, 7, 0), False, id="07:00"),
+        pytest.param(_cph(16, 12, 0), False, id="12:00"),
+    ],
+)
+def test_in_quiet_window_agrees_with_release_at_across_midnight(at: datetime, inside: bool) -> None:
+    assert _inside(at) is inside
+    assert (_release(at) != at) is inside
+
+
+def test_in_quiet_window_on_a_same_day_window_and_an_empty_one() -> None:
+    def same_day(at: datetime) -> bool:
+        return in_quiet_window(at, CPH, start_minute=600, end_minute=720)
+
+    assert not same_day(_cph(15, 9, 59))
+    assert same_day(_cph(15, 10, 0))
+    assert not same_day(_cph(15, 12, 0))
+    assert not in_quiet_window(_cph(15, 23, 0), CPH, start_minute=600, end_minute=600)
+
+
+def test_in_quiet_window_reads_the_recipients_zone_and_refuses_a_naive_instant() -> None:
+    at = datetime(2026, 12, 15, 22, 30, tzinfo=UTC)  # 23:30 Copenhagen, 17:30 New York
+    assert _inside(at, CPH)
+    assert not _inside(at, NYC)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        _inside(datetime(2026, 12, 15, 23, 0))  # noqa: DTZ001 - the naive instant is the test

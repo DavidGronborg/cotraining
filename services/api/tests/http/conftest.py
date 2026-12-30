@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from cotraining.app.checkin.commands import CheckInService
+from cotraining.app.notify.service import NudgeService
 from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.stats.service import StatsService
@@ -86,6 +87,16 @@ def _admin(world: World) -> AdminService:
     )
 
 
+def _nudges(world: World) -> NudgeService:
+    """The world's nudge service (W12a); any other ``World`` gets one on its own fakes."""
+    found = getattr(world, "nudges", None)
+    if isinstance(found, NudgeService):
+        return found
+    return NudgeService(
+        uow_factory=world.uow, clock=world.clock, ids=world.ids, settings=world.settings
+    )
+
+
 def container_for(world: World, *, google: bool = True) -> Container:
     configured = {"apple", "google"} if google else {"apple"}
     return Container(
@@ -98,6 +109,7 @@ def container_for(world: World, *, google: bool = True) -> Container:
         stats=_stats(world),
         reports=_reports(world),
         admin=_admin(world),
+        nudges=_nudges(world),
         # W10: an ``ErasureWorld`` carries them; any other world answers 503 on their routes.
         erasure=getattr(world, "erasure", None),
         exports=getattr(world, "exports", None),
