@@ -70,7 +70,8 @@ Before releasing an app beyond internal testing, the D8 test sign-in is off (`do
 
 - **Who:** David alone. There is no roster, no pager and no status page.
 - **Alerting:** none beyond the budget alert. `infra/main.bicep` has no metric alert; incidents are found by the checks below or a tester. Alerting rules are an open item.
-- **Crash reporting:** none yet (`wp10-admin-metrics-crash`, W17; provider not chosen).
+- **Crash reporting:** the API reports each unhandled exception through the `CrashReporter` port (`wp10-admin-metrics-crash`, W12b): a closed event of exception class, route template, instant and release, no message or path. The only adapter is a no-op, so nothing is sent anywhere: the provider, its region and consent basis are open question Q-P8 for David; the mobile app reports nothing yet.
+- **Beta metrics:** `GET /v1/admin/metrics` with an admin token (the admin sign-in below) answers the AC-10.2 metrics as counts and rates only, all-time; nudge conversion and snap-set completion read `available: false` until push and WP4. Source: wp10-admin-metrics-crash W12b decisions.
 - **Report queue:** the hidden admin review queue at `/admin/reports` (screen 25, linked from nowhere) has a 24-hour review target: `due_at` is the filing time plus 24 hours (`report_review_hours`) and "overdue" is computed when the queue is read. Nothing pushes David, so the target holds only if he opens the queue, daily once any real user exists. It needs the admin sign-in (an Apple or Google ID token whose subject is in `COTRAINING_ADMIN_SUBJECTS`; the admin token lives 15 minutes, with no refresh); until that setting is wired in the hosted environment every admin sign-in answers 404. Closing a report needs an outcome (no action, action taken); a legal hold on a report's target is placed and released from the queue. Under D6 only synthetic accounts exist, so nothing is filed. Source: wp9-report-block-admin W10 decisions 4, 8, 10, 11.
 - **Weekly:** the health check, the tick job's execution history (no failed step), the cost against the budget, and that the decommission date still stands. Daily once any real user exists: the report queue (above).
 - **Decommission:** `2027-03-26` (`docs/DEPLOY.md` step 5). Tearing the group down leaves the Key Vault name reserved for 7 days (purge protection).
@@ -81,7 +82,7 @@ Before releasing an app beyond internal testing, the D8 test sign-in is off (`do
 - The Play Console first-upload and tester-list steps (`docs/RELEASE-ANDROID.md`, VERIFY).
 - A point-in-time restore drill against `psql-cotraining`, including the re-applied deletions.
 - Metric alerts on API 5xx and tick failures (an infra slice).
-- The crash reporting provider (`wp10-admin-metrics-crash`).
+- The crash reporting provider (Q-P8; the API port and its no-op adapter exist, `wp10-admin-metrics-crash` W12b decision 9).
 - The cold-start time after idle (spike S-2).
 - The hosted `COTRAINING_ADMIN_SUBJECTS` wiring (a Key Vault value through `infra/`; wp9-report-block-admin left `infra/` untouched, its decision 8).
 - A signal when a report waits or nears its due time; paging the admin queue and a rate limit on `POST /v1/reports` and the admin sign-in (wp9-report-block-admin follow-ups).

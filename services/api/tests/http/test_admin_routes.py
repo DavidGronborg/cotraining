@@ -40,6 +40,7 @@ ADMIN_ROUTES = {
     ("POST", "/v1/admin/reports/{report_id}/close"),
     ("POST", "/v1/admin/reports/{report_id}/legal-hold"),
     ("POST", "/v1/admin/reports/{report_id}/legal-hold/release"),
+    ("GET", "/v1/admin/metrics"),
 }
 
 

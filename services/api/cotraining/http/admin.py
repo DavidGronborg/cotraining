@@ -5,6 +5,11 @@ admin token, a member token and an expired admin token included, every route ans
 shared body, never 401 or 403, so the surface is not revealed (``tests/http/test_admin_routes.py``
 enumerates the routes). The queue shows metadata only: no name, no text, no media. A refused
 command answers 409 with its code as ``detail``.
+
+``GET /v1/admin/metrics`` (W12b, wp10-admin-metrics-crash; AC-10.2) answers the beta metrics as
+counts and rates only: a closed response whose strings are an instant or a fixed basis or reason
+code, never an id, a name or any text. Metrics that need push or snaps answer
+``available: false``. Without a wired ``MetricsService`` it answers 503.
 """
 
 from __future__ import annotations
@@ -15,7 +20,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict
 
+from cotraining.app.metrics import MetricsService
 from cotraining.app.trust.model import AdminReportView, ReportNotFound, TrustConflict
+from cotraining.composition import Container
+from cotraining.domain.metrics import BetaMetrics, Metric
 from cotraining.domain.trust import ReportOutcome
 from cotraining.http.deps import NOT_FOUND, AdminUser, ContainerDep, require_admin
 
@@ -151,3 +159,79 @@ async def release_hold(
         raise _not_found() from None
     except TrustConflict as err:
         raise _conflict(err) from None
+
+
+class MetricResponse(BaseModel):
+    """One beta metric: a rate and its counts, or ``available: false`` and the reason."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    rate: float | None
+    numerator: int | None
+    denominator: int | None
+    basis: str
+    reason: str | None
+
+
+class AdminMetricsResponse(BaseModel):
+    """The AC-10.2 beta metrics, all-time as of ``as_of``: counts and rates only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    as_of: datetime
+    verified_sessions_per_pact_week: MetricResponse
+    pact_week_success_rate: MetricResponse
+    week4_pact_survival: MetricResponse
+    invite_conversion: MetricResponse
+    rescue_rate: MetricResponse
+    renewal_rate: MetricResponse
+    nudge_conversion: MetricResponse
+    snap_set_completion: MetricResponse
+    median_time_to_verify_seconds: float | None
+    verify_sample_count: int
+    verify_partner_count: int
+    verify_auto_count: int
+
+
+def _metric(metric: Metric) -> MetricResponse:
+    return MetricResponse(
+        available=metric.available,
+        rate=metric.rate,
+        numerator=metric.numerator,
+        denominator=metric.denominator,
+        basis=metric.basis,
+        reason=metric.reason,
+    )
+
+
+def _metrics_response(metrics: BetaMetrics) -> AdminMetricsResponse:
+    return AdminMetricsResponse(
+        as_of=metrics.as_of,
+        verified_sessions_per_pact_week=_metric(metrics.verified_sessions_per_pact_week),
+        pact_week_success_rate=_metric(metrics.pact_week_success_rate),
+        week4_pact_survival=_metric(metrics.week4_pact_survival),
+        invite_conversion=_metric(metrics.invite_conversion),
+        rescue_rate=_metric(metrics.rescue_rate),
+        renewal_rate=_metric(metrics.renewal_rate),
+        nudge_conversion=_metric(metrics.nudge_conversion),
+        snap_set_completion=_metric(metrics.snap_set_completion),
+        median_time_to_verify_seconds=metrics.median_time_to_verify_seconds,
+        verify_sample_count=metrics.verify_sample_count,
+        verify_partner_count=metrics.verify_partner_count,
+        verify_auto_count=metrics.verify_auto_count,
+    )
+
+
+def _metrics(container: Container) -> MetricsService:
+    if container.metrics is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="service unavailable"
+        )
+    return container.metrics
+
+
+@router.get("/metrics", response_model=AdminMetricsResponse, operation_id="getAdminMetrics")
+async def get_metrics(_admin: AdminUser, container: ContainerDep) -> AdminMetricsResponse:
+    """The beta metrics (AC-10.2): counts and rates only; push and snap metrics not available."""
+    return _metrics_response(await _metrics(container).read())

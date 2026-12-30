@@ -9,23 +9,30 @@
 projections and the forfeit ledger, W7; bearer token and membership).
 ``/v1/reports`` (a member's report, W10; bearer token), ``/v1/pacts/{pact_id}/block`` (W10) and
 ``/v1/admin/*`` (the admin queue, W10: 404 without the admin claim; ``/v1/auth/admin/sign-in``
-issues it).
+issues it), and ``/v1/admin/metrics`` (the AC-10.2 beta metrics, W12b; counts and rates only).
+Every HTTP request passes ``cotraining.http.crash.CrashReportMiddleware``, which reports an
+unhandled exception's closed ``CrashEvent`` to the ``CrashReporter`` port and re-raises it; the
+port is the no-op until David decides Q-P8 (W12b).
 ``/spike/s2/ws`` is the S-2 spike's synthetic WebSocket echo, refused unless
 ``COTRAINING_SPIKE_S2=on`` and never in the schema (W8, docs/spikes/S-2.md).
 ``create_app`` takes the container provider, so tests wire fakes; the module-level ``app``
-builds the production graph lazily (``cotraining.composition.LazyContainer``), so importing it
-needs no configuration.
+(``production_app``) builds the production graph lazily
+(``cotraining.composition.LazyContainer``), so importing it needs no configuration.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from cotraining.adapters.crash import NoopCrashReporter
+from cotraining.app.ports import CrashReporter
 from cotraining.composition import Container, LazyContainer
+from cotraining.composition import crash_reporter as production_crash_reporter
 from cotraining.http import (
     admin,
     auth,
@@ -38,6 +45,7 @@ from cotraining.http import (
     spike_s2,
     stats,
 )
+from cotraining.http.crash import CrashReportMiddleware
 
 TITLE = "CoTraining API"
 VERSION = "0.0.0"
@@ -54,9 +62,25 @@ def get_health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-def create_app(container_provider: Callable[[], Container]) -> FastAPI:
-    """The app with every route; ``container_provider`` is called per request that needs it."""
+def _utc_now() -> datetime:
+    """The crash event's instant: the wall clock in UTC (the HTTP layer, never the domain)."""
+    return datetime.now(UTC)
+
+
+def create_app(
+    container_provider: Callable[[], Container], crash_reporter: CrashReporter | None = None
+) -> FastAPI:
+    """The app with every route; ``container_provider`` is called per request that needs it.
+
+    ``crash_reporter`` receives one closed event per unhandled exception (the no-op by default).
+    """
     application = FastAPI(title=TITLE, version=VERSION)
+    application.add_middleware(
+        CrashReportMiddleware,
+        reporter=crash_reporter or NoopCrashReporter(),
+        release=VERSION,
+        now=_utc_now,
+    )
     application.state.container_provider = container_provider
     application.add_api_route(
         "/health",
@@ -79,4 +103,9 @@ def create_app(container_provider: Callable[[], Container]) -> FastAPI:
     return application
 
 
-app = create_app(LazyContainer())
+def production_app() -> FastAPI:
+    """The production app: the lazy graph and composition's crash reporter (the module ``app``)."""
+    return create_app(LazyContainer(), production_crash_reporter())
+
+
+app = production_app()

@@ -1,6 +1,81 @@
 {
   "components": {
     "schemas": {
+      "AdminMetricsResponse": {
+        "additionalProperties": false,
+        "description": "The AC-10.2 beta metrics, all-time as of ``as_of``: counts and rates only.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "invite_conversion": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "median_time_to_verify_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Time To Verify Seconds"
+          },
+          "nudge_conversion": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "pact_week_success_rate": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "renewal_rate": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "rescue_rate": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "snap_set_completion": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "verified_sessions_per_pact_week": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "verify_auto_count": {
+            "title": "Verify Auto Count",
+            "type": "integer"
+          },
+          "verify_partner_count": {
+            "title": "Verify Partner Count",
+            "type": "integer"
+          },
+          "verify_sample_count": {
+            "title": "Verify Sample Count",
+            "type": "integer"
+          },
+          "week4_pact_survival": {
+            "$ref": "#/components/schemas/MetricResponse"
+          }
+        },
+        "required": [
+          "as_of",
+          "verified_sessions_per_pact_week",
+          "pact_week_success_rate",
+          "week4_pact_survival",
+          "invite_conversion",
+          "rescue_rate",
+          "renewal_rate",
+          "nudge_conversion",
+          "snap_set_completion",
+          "median_time_to_verify_seconds",
+          "verify_sample_count",
+          "verify_partner_count",
+          "verify_auto_count"
+        ],
+        "title": "AdminMetricsResponse",
+        "type": "object"
+      },
       "AdminReportResponse": {
         "properties": {
           "closed_at": {
@@ -991,6 +1066,74 @@
           "badges"
         ],
         "title": "MemberStatsResponse",
+        "type": "object"
+      },
+      "MetricResponse": {
+        "additionalProperties": false,
+        "description": "One beta metric: a rate and its counts, or ``available: false`` and the reason.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available",
+          "rate",
+          "numerator",
+          "denominator",
+          "basis",
+          "reason"
+        ],
+        "title": "MetricResponse",
         "type": "object"
       },
       "PactCreate": {
@@ -2047,6 +2190,39 @@
         "summary": "Get Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/admin/metrics": {
+      "get": {
+        "description": "The beta metrics (AC-10.2): counts and rates only; push and snap metrics not available.",
+        "operationId": "getAdminMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMetricsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found, or no admin claim"
+          },
+          "503": {
+            "description": "service not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Metrics",
+        "tags": [
+          "admin"
         ]
       }
     },

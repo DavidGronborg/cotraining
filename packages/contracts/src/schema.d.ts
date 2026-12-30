@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Metrics
+         * @description The beta metrics (AC-10.2): counts and rates only; push and snap metrics not available.
+         */
+        get: operations["getAdminMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -998,6 +1018,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminMetricsResponse
+         * @description The AC-10.2 beta metrics, all-time as of ``as_of``: counts and rates only.
+         */
+        AdminMetricsResponse: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            invite_conversion: components["schemas"]["MetricResponse"];
+            /** Median Time To Verify Seconds */
+            median_time_to_verify_seconds: number | null;
+            nudge_conversion: components["schemas"]["MetricResponse"];
+            pact_week_success_rate: components["schemas"]["MetricResponse"];
+            renewal_rate: components["schemas"]["MetricResponse"];
+            rescue_rate: components["schemas"]["MetricResponse"];
+            snap_set_completion: components["schemas"]["MetricResponse"];
+            verified_sessions_per_pact_week: components["schemas"]["MetricResponse"];
+            /** Verify Auto Count */
+            verify_auto_count: number;
+            /** Verify Partner Count */
+            verify_partner_count: number;
+            /** Verify Sample Count */
+            verify_sample_count: number;
+            week4_pact_survival: components["schemas"]["MetricResponse"];
+        };
         /** AdminReportResponse */
         AdminReportResponse: {
             /** Closed At */
@@ -1381,6 +1428,24 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /**
+         * MetricResponse
+         * @description One beta metric: a rate and its counts, or ``available: false`` and the reason.
+         */
+        MetricResponse: {
+            /** Available */
+            available: boolean;
+            /** Basis */
+            basis: string;
+            /** Denominator */
+            denominator: number | null;
+            /** Numerator */
+            numerator: number | null;
+            /** Rate */
+            rate: number | null;
+            /** Reason */
+            reason: string | null;
         };
         /**
          * PactCreate
@@ -1798,6 +1863,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
+            };
+        };
+    };
+    getAdminMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMetricsResponse"];
+                };
+            };
+            /** @description not found, or no admin claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

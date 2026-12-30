@@ -1,0 +1,214 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp10-admin-metrics-crash",
+  "run": "wf-wave-wp10-admin-metrics-crash",
+  "label": "review:wp10-admin-metrics-crash",
+  "sealedAt": "2026-12-30T02:42:58.249Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-30/wp10-admin-metrics-crash-review.md",
+    "sha256": "1982a97e068ff196848b8c1371acc4993acb81b53a1469c99e32ca3bbc38c90e"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "ea24027a1d2db131fb7b5aa926c95891bb849308"
+  },
+  "head": "ea24027a1d2db131fb7b5aa926c95891bb849308",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "c8dc74f3f7b2bfbf79711ca8b130c8d24ce5ca658928b83d5e7dc0b7c19313a3",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "c673ad69af92b13fa85c8cbf5b7ae189690b4bd7e36a948bcc190810fc99e06b",
+      "delta": "e3ac870f42ad41c6e23d89cda356d001bf4c0f128d7d27c202296ed41d68309d"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "e6e5cc24b10b76e54fa9bfc13eb8337fc7bc2ff14eae2ac7fd362aa27f4a3781",
+      "delta": "fa696a373efdce1a04d6302e2f691f91276205be4cc280a1680689f4b21485f3"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/crash.py",
+      "sha256": "7650a3594ecd20c2cccb1cef6dfd93505fe5dd56f57e21e3732f799c985aff42",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/metrics.py",
+      "sha256": "12edc5fda0d0088c70b6dc51bda8f5e7c958d172a41cd4bd6b587873682cfb15",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/metrics/__init__.py",
+      "sha256": "1e0ca648b9a3ae3058d67fc975df57533cb5c9dc177b2e026f7a777717a68f61",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/metrics/service.py",
+      "sha256": "50e9159fe60f7b7514ea51cdb16b04f6ea385831bdd5ab89d7c0271801b69b79",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "1be8adb6df9964de49fdc16a9b651e27d8c9c9ec5d31636cd9f81aa54d2e6a2c",
+      "delta": "cbdb43fa64d33e5c652aa672acb3fba0df1f6e638e95b5b4c90a9077d2d60fd0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "74290a60b3fb51a796a64622d1f8b2a836421a28353f4eb31840c82f8db97f22",
+      "delta": "1c1705c55a5d2824bad90556eecd2f1c9e9a659126ca387850959a3e843a1067"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/metrics.py",
+      "sha256": "5e5dde28a7487a58bdcadf44b9fb5ac61a56d7f19ba25f79bb556af50539969a",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "5c297219e9ade50de016d99ff960eb8e317d8e8a0a5d28c5610d0dd3baea12fb",
+      "delta": "7621526446fca9c55e485bef7be34209ebdb8c420d93bbd6d398b406cff8b10f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/admin.py",
+      "sha256": "cabe6f7121a273a2cc73c5487d01a274a71f1c48aba5bf4313223cdcd08b7c58",
+      "delta": "22bf5229a2c0a993df382c9659d90d151fbfd3b959bcc9855183b212614e203a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/crash.py",
+      "sha256": "005cb889bc9d3cc0d4ebeabeb328cd944807789ad1d018ce16dfd9257d222510",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "54cd700966b4a8d7a52de2c1688fbc5f50cae8f4db324ca48545f297e3a116bc",
+      "delta": "4d0bcdc93b45501c668f7f0eebcbe17fddd71460c047027207c16189b6b4e83b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_metrics_service.py",
+      "sha256": "9cff15319bd0ef3c25dcb48eb3756c24eb84ad4eee8671083a42fd39768d2826",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_metrics_store.py",
+      "sha256": "15cd8880b81ac35db5af3123c55e139af3f690cddbaa4168d04d6f4d9aa2a940",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_metrics.py",
+      "sha256": "865ffd2f6a9930d8befe8ca35193153bd0794f242461c3872219851f5e20b9b9",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "6b8f6106bce89fd29c40a440b4eaa993b489b959d0cfdf7cc0f3d89ef8f8e5c6",
+      "delta": "de652c3fe79f097435410fcbba81a289a82926d5048c078c6b396ef8518ff6e8"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_admin_metrics.py",
+      "sha256": "6cc23ef1ec598767eebaa67b8c6922aafbcdb3bfe1e1a2da1423613cf91a0359",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_admin_routes.py",
+      "sha256": "75369dd85effba7c9b4b5d866f5506ff4e7b12e7e58286c77a349d090508b410",
+      "delta": "aacaf5005e022b7834a29aa287024f7e228b22ab251bec6a45d02c1ca5c1e696"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_crash.py",
+      "sha256": "8bc9826a8122404d16078c174644d8b8f9dd31a4929a5bb82a9964c9e70406dc",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "b222f0d0354d51437159095bb60d6dfa03a593fea1418e69a4533f6df1a93290",
+      "delta": "26d24b1f42bf6ba57dca61e1b1b9ab8d314ee97283e80744ac41347d2dd9da3b"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp10-admin-metrics-crash-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp10-admin-metrics-crash.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp10-admin-metrics-crash-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp10-admin-metrics-crash-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp10-admin-metrics-crash-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/RUNBOOK.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

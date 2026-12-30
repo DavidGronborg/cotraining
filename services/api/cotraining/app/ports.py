@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from cotraining.app.events import NewEvent
     from cotraining.domain.badges import BadgeAward
     from cotraining.domain.game_facts import GameFact
+    from cotraining.domain.metrics import MetricCounts
     from cotraining.domain.xp import XpEntry
     from cotraining.settings import Settings
 
@@ -1224,3 +1225,37 @@ class AssetRetention(Protocol):
     so only a fake implements it; it must skip every asset ``held`` names."""
 
     async def expire_due(self, now: datetime, held: LegalHold) -> int: ...
+
+
+class MetricsReader(Protocol):
+    """The raw counts of the AC-10.2 beta metrics (W12b, wp10-admin-metrics-crash): aggregates
+    only, never a row, an id or a text column. ``SqlMetricsReader`` reads the projection tables as
+    ``ct_api``; tests use a fake."""
+
+    async def counts(
+        self, *, as_of: datetime, survival_days: int, renewal_window_hours: int
+    ) -> MetricCounts: ...
+
+
+@dataclass(frozen=True, slots=True)
+class CrashEvent:
+    """What one unhandled exception reports (W12b, Q-P8 open): these five fields and no more.
+
+    It never carries the exception's message or arguments, a traceback's text, the request path
+    (which holds ids), a query string, a header, a body or any user field, so no provider adapter
+    chosen later can leak personal data through it (DECISIONS W12b item 8).
+    """
+
+    component: str
+    exception_type: str
+    route: str | None
+    occurred_at: datetime
+    release: str
+
+
+class CrashReporter(Protocol):
+    """Where crash events go. ``NoopCrashReporter`` is the only adapter until David decides Q-P8
+    (provider, region, consent); a provider adapter is default off and reads its DSN from the
+    environment, never from the repository."""
+
+    def report(self, event: CrashEvent) -> None: ...

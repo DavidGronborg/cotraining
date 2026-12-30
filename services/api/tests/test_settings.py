@@ -129,6 +129,9 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "erasure_settle_seconds": (int, 60),
     "export_reuse_minutes": (int, 60),
     "retention_max_pages": (int, 5),
+    # W12b (wp10-admin-metrics-crash): beta metrics windows
+    "metrics_survival_days": (int, 28),
+    "metrics_renewal_window_hours": (int, 168),
 }
 
 
@@ -137,8 +140,8 @@ def test_exactly_the_expected_keys() -> None:
     assert sorted(names) == sorted(EXPECTED)
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
-    # + 10 erasure keys
-    assert len(names) == 100
+    # + 10 erasure keys + 2 metrics keys (W12b)
+    assert len(names) == 102
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

@@ -180,6 +180,10 @@ class Settings:
     export_reuse_minutes: int = 60  # a ready export this young is returned again; 0 builds anew
     retention_max_pages: int = 5  # pages of held rows one retention step looks past (proposal)
 
+    # --- Beta metrics (W12b, wp10-admin-metrics-crash; AC-10.2): see docs/DECISIONS.md W12b ---
+    metrics_survival_days: int = 28  # BRIEF:385 week-4 pact survival: a pact alive at day 28
+    metrics_renewal_window_hours: int = 168  # BRIEF:389 renewal rate: renewed within 7 days of end
+
 
 DEFAULTS = Settings()
 

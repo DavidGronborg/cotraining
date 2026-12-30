@@ -26,8 +26,10 @@ from cotraining.adapters.auth.ids import Uuid7Ids
 from cotraining.adapters.auth.jwt_tokens import AccessTokenService
 from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifier, https_jwks
 from cotraining.adapters.blobs import NoBlobsYet
+from cotraining.adapters.crash import NoopCrashReporter
 from cotraining.adapters.db.config import database_configured, erasure_database_url, export_dir
 from cotraining.adapters.db.engine import create_engine, create_engine_from_env
+from cotraining.adapters.db.metrics import SqlMetricsReader
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
 from cotraining.adapters.db.retention import SqlRetentionUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
@@ -39,11 +41,12 @@ from cotraining.app.erasure.commands import ErasureService
 from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.export.service import ExportService
 from cotraining.app.identity.commands import IdentityService
+from cotraining.app.metrics import MetricsService
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
-from cotraining.app.ports import ExportSink, LegalHold, PushSender
+from cotraining.app.ports import CrashReporter, ExportSink, LegalHold, PushSender
 from cotraining.app.retention.tick import RetentionTick
 from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
@@ -77,6 +80,8 @@ class Container:
     # W10 (wp9-erasure-export-retention): None answers 503 on their routes.
     erasure: ErasureService | None = None
     exports: ExportService | None = None
+    # W12b (wp10-admin-metrics-crash): None answers 503 on GET /v1/admin/metrics.
+    metrics: MetricsService | None = None
 
 
 def legal_hold(engine: AsyncEngine) -> LegalHold:
@@ -97,6 +102,15 @@ def export_sink() -> ExportSink | None:
     """
     root = export_dir()
     return None if root is None else LocalFileExportSink(Path(root))
+
+
+def crash_reporter() -> CrashReporter:
+    """The API's crash reporter: the no-op until David decides Q-P8 (W12b decisions 8 and 9).
+
+    No provider, no DSN and no network: a provider adapter is a follow-up, off by default, with
+    its DSN from the environment (Key Vault in the hosted environment), never from the repository.
+    """
+    return NoopCrashReporter()
 
 
 def build_container(settings: Settings = DEFAULTS) -> Container:
@@ -190,6 +204,8 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         ),
         erasure=erasure,
         exports=exports,
+        # The beta metrics (W12b, AC-10.2): aggregates over the projections as ct_api.
+        metrics=MetricsService(reader=SqlMetricsReader(engine), clock=clock, settings=settings),
     )
 
 
