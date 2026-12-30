@@ -30,7 +30,7 @@ from cotraining.app.identity.model import Provider
 from cotraining.app.pact.model import InviteNotFound
 from cotraining.app.ports import PlannedSessionRecord, VerifiedIdentity
 from cotraining.app.trust.commands import AdminService, ReportService
-from cotraining.app.trust.model import TrustConflict
+from cotraining.app.trust.model import ReportTargetNotFound, TrustConflict
 from cotraining.domain.trust import ReportOutcome, ReportReason, ReportTargetKind
 from cotraining.settings import DEFAULTS
 from tests.app.identity_support import dev_config
@@ -167,6 +167,34 @@ async def test_each_report_and_admin_command_writes_exactly_one_event(rig: Trust
     with pytest.raises(TrustConflict):
         await rig.admin.release_hold(admin, receipt.id)
     assert await rig.table_counts() == before
+
+
+async def test_the_blocked_person_reports_the_blocker_on_the_db(rig: TrustRig) -> None:
+    # W11b decision 1 (review RT1, RT2): the block ended a's membership, and a's blocks row on b
+    # admits b's report on a's profile under the pact the block ended.
+    a, b, pact_id, _, _ = await _locked_pair(rig)
+    await rig.pacts.block(a, pact_id)
+    before = await rig.table_counts()
+    receipt = await rig.reports.file(b, ReportTargetKind.PROFILE, a, ReportReason.HARASSMENT)
+    after = await rig.table_counts()
+    assert after["domain_events"] == before["domain_events"] + 1
+    assert after["reports"] == before["reports"] + 1
+    assert after["notification_outbox"] == before["notification_outbox"]  # nobody is pushed
+    kind, payload = await rig.last_event()
+    assert kind == "report_filed"
+    assert payload["user_id"] == str(b) and payload["target_id"] == str(a)
+    assert payload["pact_id"] == str(pact_id)
+    _ids_only(payload)
+    (view,) = await rig.admin.queue()
+    assert view.id == receipt.id and view.pact_id == pact_id
+
+    # The block gives neither side a path to a stranger, nor a stranger one to them.
+    stranger = await rig.user()
+    after = await rig.table_counts()  # the stranger's sign-up wrote its own event
+    for reporter, target in ((stranger, a), (b, stranger)):
+        with pytest.raises(ReportTargetNotFound):
+            await rig.reports.file(reporter, ReportTargetKind.PROFILE, target, ReportReason.OTHER)
+    assert await rig.table_counts() == after
 
 
 async def test_block_ends_the_pact_and_the_live_session_in_one_event(rig: TrustRig) -> None:

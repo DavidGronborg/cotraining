@@ -12,7 +12,7 @@ from datetime import timedelta
 
 import pytest
 
-from cotraining.app.ports import ReportRecord
+from cotraining.app.ports import BlockRecord, ReportRecord
 from cotraining.app.trust.model import ReportNotFound, ReportTargetNotFound, TrustConflict
 from cotraining.domain.trust import ReportOutcome, ReportReason, ReportTargetKind
 from tests.app.checkin_support import first_session, locked_week, submitted
@@ -121,14 +121,77 @@ async def test_block_then_report_files_on_the_pact_the_block_ended(world: TrustW
     )
     assert world.events[-1].type == "report_filed"
     assert [v.id for v in await world.admin.queue()] == [receipt.id]
-    # The block is one direction: it gives the blocked person no new path to a stranger, and a
-    # stranger none to either of them.
+    # A block gives neither person a path to a stranger, and a stranger none to either of them.
     stranger = await world.user("z")
     await _refused(
         world,
         world.reports.file(stranger, PROFILE, pair.a, ReportReason.OTHER),
         ReportTargetNotFound,
     )
+
+
+async def test_the_blocked_person_reports_the_blockers_profile(world: TrustWorld) -> None:
+    # W11b decision 1 (review RT1, RT2): the block ended the blocker's membership, and the
+    # blocker's block row on the reporter is the evidence that the two were partners.
+    pair = await _pair(world)
+    await world.pacts.block(pair.a, pair.pact_id)
+    receipt = await world.reports.file(pair.b, PROFILE, pair.a, ReportReason.HARASSMENT)
+    row = world.trust_store.tables.reports[receipt.id]
+    assert (row.reporter_id, row.target_kind, row.target_id, row.pact_id) == (
+        pair.b,
+        "profile",
+        pair.a,
+        pair.pact_id,
+    )
+    assert world.events[-1].type == "report_filed"
+    assert [v.id for v in await world.admin.queue()] == [receipt.id]
+
+
+async def test_a_blocked_person_gains_no_path_to_anyone_else(world: TrustWorld) -> None:
+    pair = await _pair(world)
+    await world.pacts.block(pair.a, pair.pact_id)
+    stranger = await world.user("z")
+    reason = ReportReason.OTHER
+    for reporter, target in (
+        (stranger, pair.a),
+        (stranger, pair.b),
+        (pair.b, stranger),
+        (pair.a, stranger),
+        (pair.b, uuid.uuid4()),
+    ):
+        await _refused(
+            world, world.reports.file(reporter, PROFILE, target, reason), ReportTargetNotFound
+        )
+
+
+async def test_both_directions_blocked_each_reports_the_other(world: TrustWorld) -> None:
+    pair = await _pair(world)
+    await world.pacts.block(pair.a, pair.pact_id)
+    # The pact has stopped running, so the block command would refuse pair.b's block on it; the
+    # second row is written to the store directly.
+    assert await world.trust_store.insert_block(
+        BlockRecord(
+            blocker_id=pair.b, blocked_id=pair.a, pact_id=pair.pact_id, created_at=world.clock.now()
+        )
+    )
+    on_b = await world.reports.file(pair.a, PROFILE, pair.b, ReportReason.HARASSMENT)
+    on_a = await world.reports.file(pair.b, PROFILE, pair.a, ReportReason.HARASSMENT)
+    reports = world.trust_store.tables.reports
+    assert (reports[on_b.id].target_id, reports[on_b.id].pact_id) == (pair.b, pair.pact_id)
+    assert (reports[on_a.id].target_id, reports[on_a.id].pact_id) == (pair.a, pair.pact_id)
+
+
+async def test_a_member_who_left_without_a_block_is_not_reportable(world: TrustWorld) -> None:
+    # The negative control (W10 decision 19): leaving writes no block row, so neither side has a
+    # path to the other and both get the stranger's 404.
+    pair = await _pair(world)
+    await world.pacts.leave(pair.a, pair.pact_id)
+    for reporter, target in ((pair.b, pair.a), (pair.a, pair.b)):
+        await _refused(
+            world,
+            world.reports.file(reporter, PROFILE, target, ReportReason.OTHER),
+            ReportTargetNotFound,
+        )
 
 
 async def test_a_second_open_report_on_the_target_writes_nothing(world: TrustWorld) -> None:

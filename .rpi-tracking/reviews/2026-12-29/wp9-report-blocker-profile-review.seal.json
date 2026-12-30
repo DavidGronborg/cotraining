@@ -1,0 +1,107 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp9-report-blocker-profile",
+  "run": "wf-wave-wp9-retract-and-retention-mobile",
+  "label": "review:wp9-report-blocker-profile",
+  "sealedAt": "2026-12-30T00:17:25.825Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-29/wp9-report-blocker-profile-review.md",
+    "sha256": "c2766acbced8a10ccdd4776aee1b1739002117bd1359853ef041dce89fdf1ff1"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "b9c0a5e60484d0ceade6eefb4e7b8382ed2c795d"
+  },
+  "head": "b9c0a5e60484d0ceade6eefb4e7b8382ed2c795d",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "8795bc238b3cdf12bcfe6527a8daa31e04030d906c37205770d883fa9c619632",
+  "files": [
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/trust/commands.py",
+      "sha256": "71b2724170bb571d484b993e3842b356fd4d4e65beb57f19caffe83b2d4f7868",
+      "delta": "ecf912e14d281ee6015da72d83f280edd4bdfb476b04ed6c30bd93d1baf13612"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_trust_commands.py",
+      "sha256": "6cdd8770facecd8979fcb6c4bcfcccd00f51c3057a5dfbf8998d2cdd08e49f95",
+      "delta": "8a3efcfc3d9d558cce157716cf42ab8f8d0087740843e0ee232592442f7492f6"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_trust_events.py",
+      "sha256": "92e0c09c2892ec2aa5b0c100dfac8450ac30b015003edf19bce6d29b6e97bdaa",
+      "delta": "aa837fa858e2b5c30b95900ff8af023e064b6bf20ca8d998d840bcf3b5577d6e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/test_report_routes.py",
+      "sha256": "fe630a6bba39c639dd76e90eef75e4969e640dbf6d7e2409ccdeea04d0e4376e",
+      "delta": "ffb11cec8729be54477b9d35149eda0541de3727836a5125f2d013853fc86770"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-29/wp9-report-blocker-profile-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-29/wp9-report-blocker-profile.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-29/wp9-report-blocker-profile-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-29/wp9-report-blocker-profile-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-29/wp9-report-blocker-profile-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

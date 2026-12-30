@@ -1,8 +1,9 @@
 """Reports and the admin queue (W10, wp9-report-block-admin; AC-9.1, ARCHITECTURE 6).
 
 ``ReportService.file`` is a member's report on a target they can reach: ``profile`` is the other
-current member of a pact the reporter is a current member of, or a person the reporter blocked
-(block then report, review F-M2), ``session`` a partner's session the reporter may see and that
+current member of a pact the reporter is a current member of, or a person the reporter blocked or
+who blocked the reporter (a ``blocks`` row in either direction: review F-M2, W11b decision 1),
+``session`` a partner's session the reporter may see and that
 has a check-in (``started_at`` set), including one from a pact the reporter left by blocking its
 owner (W10 decision 19). Anything else answers one 404 (AC-X7). A report carries a reason code and
 never free text; it lands in the admin queue with its 24-hour review target (``due_at``). A
@@ -70,12 +71,15 @@ def _event(
 
 
 async def _profile_pact(uow: UnitOfWork, reporter_id: UUID, target_id: UUID) -> UUID:
-    """The pact through which ``target_id`` is the reporter's current partner, or the pact the
-    reporter's block on ``target_id`` ended; 404 otherwise.
+    """The pact through which ``target_id`` is the reporter's current partner, the pact the
+    reporter's block on ``target_id`` ended, or the pact the target's block on the reporter ended
+    (W11b decision 1), in that order; 404 otherwise.
 
-    A block ends the blocker's membership, so without the second path a member who blocks first
-    could never report the person they blocked (review F-M2). The block row is the evidence that the
-    two were partners; it names the pact the report belongs to."""
+    A block ends the blocker's membership, so without the last two paths a member who blocks first
+    could never report the person they blocked (review F-M2), and the blocked person could never
+    report the blocker. A ``blocks`` row in either direction is the evidence that the two were
+    partners; it names the pact the report belongs to. Without one, a stranger, an unknown id and
+    a member who left without a block answer the same 404."""
     if target_id == reporter_id:
         raise ReportTargetNotFound
     for pact in await uow.pacts.list_pacts_for(reporter_id):
@@ -84,6 +88,9 @@ async def _profile_pact(uow: UnitOfWork, reporter_id: UUID, target_id: UUID) -> 
     block = await uow.trust.find_block(reporter_id, target_id)
     if block is not None:
         return block.pact_id
+    reverse = await uow.trust.find_block(target_id, reporter_id)
+    if reverse is not None:
+        return reverse.pact_id
     raise ReportTargetNotFound
 
 
@@ -153,8 +160,9 @@ class ReportService:
 
         A duplicate (the same reporter, target and reason already open) answers the open
         report's receipt, also when this call lost the insert race to it. When that open report
-        closed before it could be read back, the report is filed after all, in a second and last
-        pass, so a duplicate never answers 404 (W10 decision 20)."""
+        closed before it could be read back, the report is filed after all, in a second pass. That
+        pass is the last: a duplicate that loses again to a report that closed again answers 404
+        (``ReportTargetNotFound``; W10 decision 20, corrected in W11b decision 2)."""
         report_id = self._ids.new_id()
 
         async def handler(uow: UnitOfWork) -> tuple[ReportReceipt, NewEvent]:

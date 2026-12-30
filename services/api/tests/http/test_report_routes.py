@@ -75,6 +75,43 @@ def test_block_then_report_round_trip(api: TestClient, tworld: TrustWorld) -> No
     assert (str(view.id), view.pact_id) == (response.json()["id"], pair.pact_id)
 
 
+def test_the_blocked_person_reports_the_blocker_round_trip(
+    api: TestClient, tworld: TrustWorld
+) -> None:
+    # W11b decision 1 (review RT1, RT2): after pair.a blocks, pair.b's report on pair.a's profile
+    # answers 202 and lands in the queue under the pact the block ended.
+    pair = _pair(tworld)
+    blocked = api.post(f"/v1/pacts/{pair.pact_id}/block", headers=_as(tworld, pair.a))
+    assert blocked.status_code == 204, blocked.text
+    response = api.post(
+        "/v1/reports",
+        headers=_as(tworld, pair.b),
+        json={"target_kind": "profile", "target_id": str(pair.a), "reason": "unsafe"},
+    )
+    assert response.status_code == 202, response.text
+    assert set(response.json()) == {"id"}
+    (view,) = asyncio.run(tworld.admin.queue())
+    assert (str(view.id), view.pact_id) == (response.json()["id"], pair.pact_id)
+
+
+def test_after_a_block_an_unrelated_target_answers_the_shared_404(
+    api: TestClient, tworld: TrustWorld
+) -> None:
+    pair = _pair(tworld)
+    stranger = asyncio.run(tworld.user("z"))
+    blocked = api.post(f"/v1/pacts/{pair.pact_id}/block", headers=_as(tworld, pair.a))
+    assert blocked.status_code == 204, blocked.text
+    for reporter, target in ((pair.b, stranger), (pair.b, uuid.uuid4()), (stranger, pair.a)):
+        response = api.post(
+            "/v1/reports",
+            headers=_as(tworld, reporter),
+            json={"target_kind": "profile", "target_id": str(target), "reason": "other"},
+        )
+        assert response.status_code == 404, response.text
+        assert response.json() == NOT_FOUND_BODY
+    assert tworld.trust_store.tables.reports == {}
+
+
 def test_block_then_report_a_session_round_trip(api: TestClient, tworld: TrustWorld) -> None:
     # W10 decision 19 (review F-m19): the blocker reports the blocked partner's checked-in
     # session from the pact the block ended; 202, under that pact.
