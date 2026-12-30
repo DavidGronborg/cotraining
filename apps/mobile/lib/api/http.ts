@@ -43,7 +43,8 @@ function detailOf(body: unknown): unknown {
   return typeof body === 'object' && body !== null ? (body as { detail?: unknown }).detail : undefined;
 }
 
-function errorFor(status: number, body: unknown, what: string): ApiError {
+// Exported for lib/api/account.ts: the export file call answers a zip, not JSON, and maps its refusals through this.
+export function errorFor(status: number, body: unknown, what: string): ApiError {
   const msg = `${what} answered ${status}`;
   if (status === 401) return new ApiError('unauthorized', msg, status);
   if (status === 404) return new ApiError('not-found', msg, status);

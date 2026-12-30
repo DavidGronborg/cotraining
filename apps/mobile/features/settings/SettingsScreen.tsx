@@ -1,8 +1,9 @@
 // Screen 22, Settings (`/settings`), as a shell: the language (saved to /v1/me through the session's typed
-// `updateProfile`), a link to the profile for name and timezone, the policy pages and sign-out. What it
-// deliberately leaves out: export my data and delete account come with WP9, push and quiet-hours settings with
-// WP7; nothing here reads `me.devices` or calls a push API, and `SettingsScreen.test.tsx` fails if an export,
-// delete or push control renders. States per UX-SPEC 5: loading and an error or offline profile read with Retry,
+// `updateProfile`), a link to the profile for name and timezone, the policy pages, the data section and sign-out.
+// The data section (Download my data and Delete my account, features/account/) came with WP9 in W11 (slice
+// wp9-retract-and-retention-mobile). What it still leaves out: push and quiet-hours settings come with WP7; nothing
+// here reads `me.devices` or calls a push API, and `SettingsScreen.test.tsx` fails if a push control renders.
+// States per UX-SPEC 5: loading and an error or offline profile read with Retry,
 // "Couldn't save. Retry." on a failed save, and the saved confirmation as inline text in a polite live region,
 // never a Modal or a sheet (the camera-live pill must stay visible: components/modal-guard.test.ts).
 // Accessibility (slice wp8-a11y-pass-1): the section titles are headers, the policy rows and the profile link reach
@@ -18,6 +19,8 @@ import type { Me, MePatch } from '../../lib/api/me';
 import { type Outcome, useSession } from '../../lib/auth/session';
 import { LOCALES, type Locale } from '../../lib/i18n';
 import { theme } from '../../lib/theme';
+import { DeleteAccountPanel } from '../account/DeleteAccountPanel';
+import { DownloadDataPanel } from '../account/DownloadDataPanel';
 import { ActionButton, ErrorText, TextLink, styles as ui } from '../auth/ui';
 import { type PolicyKind, policyLink } from './policy-links';
 
@@ -133,6 +136,14 @@ function SettingsBody({ me }: { me: Me }): ReactElement {
         {POLICIES.map((kind) => (
           <PolicyRow key={kind} kind={kind} locale={locale} />
         ))}
+      </View>
+      <View style={ui.block} testID="settings-data">
+        <Text style={ui.label} accessibilityRole="header">
+          {t('accountData.title')}
+        </Text>
+        <Text style={ui.body}>{t('accountData.intro')}</Text>
+        <DownloadDataPanel />
+        <DeleteAccountPanel />
       </View>
       <ActionButton label={t('profile.signOut')} secondary disabled={busy} onPress={() => void signOut()} />
     </>

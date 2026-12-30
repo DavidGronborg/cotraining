@@ -1,6 +1,8 @@
 // Screen 22, Settings, through the real session store with the typed /v1/me client and the token store mocked.
 // States per UX-SPEC 5 (loading, load error, offline, saved, "Couldn't save. Retry."), the policy rows, sign-out,
-// and the task's negative control: no export, delete-account or push control renders (WP9, WP7).
+// the data section (Download my data, Delete my account; W11, wp9-retract-and-retention-mobile, whose own tests are in
+// features/account/), and the negative control that stays: no push control renders (WP7).
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, Linking, Platform } from 'react-native';
@@ -47,6 +49,11 @@ jest.mock('expo-router', () => {
 const mockNavigate = jest.fn();
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
+jest.mock('../../lib/api/account', () => ({
+  ...jest.requireActual('../../lib/api/account'),
+  requestErasure: jest.fn(),
+  requestExport: jest.fn(),
+}));
 jest.mock('../../lib/api/auth', () => ({ ...jest.requireActual('../../lib/api/auth'), signOut: jest.fn(async () => {}) }));
 jest.mock('../../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => {
@@ -62,8 +69,13 @@ const mockedGetMe = getMe as jest.MockedFunction<typeof getMe>;
 const mockedUpdateMe = updateMe as jest.MockedFunction<typeof updateMe>;
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {
-  return <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>
+    </QueryClientProvider>
+  );
 }
 
 /** Every text and accessibility label in the rendered tree. */
@@ -83,15 +95,17 @@ function everything(): string[] {
   return out;
 }
 
-const FORBIDDEN = /export|eksport|delete|slet|push|notifikation|notification/i;
+const FORBIDDEN = /push|notifikation|notification/i;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mockConstants.expoConfig = { extra: {} };
   useSession.setState({ status: 'signed-in', me: me(), notice: null, pending: null });
 });
 
 afterEach(async () => {
+  client.clear();
   useSession.setState({ status: 'loading', me: null, notice: null, pending: null });
   await act(async () => {
     await useLocaleStore.getState().setLocale('da');
@@ -258,9 +272,31 @@ describe('Settings (screen 22): the chosen language', () => {
   });
 });
 
-describe('Settings (screen 22): the WP9 and WP7 negative control', () => {
+describe('Settings (screen 22): the data section (WP9)', () => {
   checkEachTest();
-  it('renders no export, delete-account or push control (WP9, WP7)', async () => {
+  it.each(['da', 'en'] as const)('renders its header and both actions in %s', async (lang) => {
+    await act(async () => {
+      await useLocaleStore.getState().setLocale(lang);
+    });
+    const copy = lang === 'da' ? da : en;
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.getByRole('header', { name: copy.accountData.title })).toBeTruthy();
+    expect(screen.getByText(copy.accountData.intro)).toBeTruthy();
+    expect(screen.getByTestId('account-export-request').props.accessibilityLabel).toBe(copy.accountData.export.action);
+    expect(screen.getByTestId('account-delete-open').props.accessibilityLabel).toBe(copy.accountData.delete.action);
+  });
+
+  it('is not shown while the profile is read', async () => {
+    useSession.setState({ me: null });
+    mockedGetMe.mockReturnValue(new Promise(() => {}));
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.queryByTestId('settings-data')).toBeNull();
+  });
+});
+
+describe('Settings (screen 22): the WP7 negative control', () => {
+  checkEachTest();
+  it('renders no push control (WP7)', async () => {
     mockConstants.expoConfig = { extra: { linkDomain: 'links.synthetic.test' } };
     await render(<SettingsScreen />, { wrapper });
     const inDanish = everything();
@@ -273,8 +309,13 @@ describe('Settings (screen 22): the WP9 and WP7 negative control', () => {
     expect([...inDanish, ...inEnglish].filter((s) => FORBIDDEN.test(s))).toEqual([]);
   });
 
-  it('holds no export, delete or push key in the settings copy', () => {
-    const keys = [...Object.keys(da.settings), ...Object.keys(en.settings)];
-    expect(keys.filter((k) => /export|delete|push/i.test(k))).toEqual([]);
+  it('holds no push key in the settings or data-section copy', () => {
+    const keys = [
+      ...Object.keys(da.settings),
+      ...Object.keys(en.settings),
+      ...Object.keys(da.accountData),
+      ...Object.keys(en.accountData),
+    ];
+    expect(keys.filter((k) => /push/i.test(k))).toEqual([]);
   });
 });

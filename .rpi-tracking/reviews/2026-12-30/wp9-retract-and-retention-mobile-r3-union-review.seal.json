@@ -1,0 +1,235 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp9-retract-and-retention-mobile-r3",
+  "run": "wf-wave-wp9-retract-and-retention-mobile-r3",
+  "label": "union-review:wp9-retract-and-retention-mobile-r3",
+  "sealedAt": "2026-12-30T10:06:03.273Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-30/wf-wave-wp9-retract-and-retention-mobile-r3-union-review.md",
+    "sha256": "c28a887d48b1bb0672a7e68058b01da1dfc027f69382ff6022d199ec70b6c627"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "ea24027a1d2db131fb7b5aa926c95891bb849308"
+  },
+  "head": "ea24027a1d2db131fb7b5aa926c95891bb849308",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "9d70b0ef941703e760ca3ef778760a801528397b3f3ed476713f36872e26944b",
+  "files": [
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/DeleteAccountPanel.test.tsx",
+      "sha256": "ad055041c1394675d003557546d7532e936587b304a7fe2e29db5327cf950014",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/DeleteAccountPanel.tsx",
+      "sha256": "265e07d87aa2de0f1afc2687ccabb787cb9560692a44c3ba84316f4c5d46e3ce",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/DownloadDataPanel.test.tsx",
+      "sha256": "15169e25055c4b3da18fdfe68e01d955ce424cdbbc790b70bcce6a659658b3fb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/DownloadDataPanel.tsx",
+      "sha256": "cba002ce8ff27034a57c43d367a49dda021e4736123794fc27da3b774cef838f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/export-file.ts",
+      "sha256": "700187d776ec8a017e66ae5318d97c46423334a0a64ede6c9e9ae5fd00123931",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/queries.ts",
+      "sha256": "0e4f0bb84652554082500f769b5613fa6205dd54f25da4ccf37775f138165142",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/rules.test.ts",
+      "sha256": "1de73a5388a0c3145961dd4bcaabb95952f22487b116169cc878cac8dce2766d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/rules.ts",
+      "sha256": "9945ed3a86ceb36ad1b83b263ff6063f0e2ceb111e00bc614688bc7621e6859e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/view.test.ts",
+      "sha256": "ecb0dba122693bcaeb5e3eccd21b327f2b607934ee16d10dd553478530e1ef96",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/account/view.ts",
+      "sha256": "babfd2b0803795d69aaec67d1b777cc5ff9362f940ecba9ab8c1d376a3b55185",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/settings/SettingsScreen.test.tsx",
+      "sha256": "7ac4422c4d63b1e728f74b015139e56feef591c53994017253655891d0a39e93",
+      "delta": "319708c46bacf71be5b34571b2657b8a9d85ed478e5d5635307cb0da74770dca"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/settings/SettingsScreen.tsx",
+      "sha256": "ef346dfc8f14b705eecd22ee937c515c008378dc8e84154443436d4cb0187f4e",
+      "delta": "fa5d90acb80b67e7d849156c9ce0492a81f45789ee0bb63f013f5634a10684e2"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/account.test.ts",
+      "sha256": "8f8294770e6e6c576cb75e0b05083545b82e3cb2ab750f968df15c8dd537e2de",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/account.ts",
+      "sha256": "67b7965d6de9c452785ecd2ce2a0cbe757aef1a585bfb321ea8e2274e4c7b926",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/http.ts",
+      "sha256": "bfad343af5e944e017ddab6a539a95bd9a1795b2aebea629315344d9f7dc7bed",
+      "delta": "4259156604a5331ff9c1d61b2ce6decedc71e879407632b5bfa16063e48c0ef3"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "33f5aadb67d964b34dbcdc1a4e86c3909c40b1d8e189b24e4e5a28c88689f2f1",
+      "delta": "b820ee7697f231a14907e9cc1199c9e0fde86e156738c83c9fc89ffe3a4e1e13"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "3f5cfaa62afc3790fdf9661c219e45e7af0b37f0f340c67d6501963619f084c8",
+      "delta": "a256d75863222bb98a7bba51e25a0c4673ebbac32af3bd4ce75ed3d0cdf39eed"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-29/wp9-retract-and-retention-mobile-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp9-retract-and-retention-mobile-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp9-retract-and-retention-mobile-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp9-retract-and-retention-mobile-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp9-retract-and-retention-mobile-r3.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-29/wp9-retract-and-retention-mobile-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp9-retract-and-retention-mobile-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp9-retract-and-retention-mobile-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-29/wp9-retract-and-retention-mobile-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp9-retract-and-retention-mobile-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp9-retract-and-retention-mobile-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp9-retract-and-retention-mobile-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp9-retract-and-retention-mobile-r3-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp9-retract-and-retention-mobile-r3-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/STORE-METADATA.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

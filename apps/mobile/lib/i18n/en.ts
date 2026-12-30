@@ -283,6 +283,35 @@ export const en: typeof da = {
     loadError: "Couldn't load your settings.",
     offline: "You're offline. Try again when you're back.",
   },
+  // Screen 22's data section (W11, wp9-retract-and-retention-mobile; AC-9.2, UX-SPEC 5 and 9). Awaits David's and
+  // counsel's read. Numbers by interpolation from features/account/rules.ts. Named `accountData`, not `account`, which
+  // already holds the account bar's links.
+  accountData: {
+    title: 'Your data',
+    intro: 'You can get a copy of your data or delete your account.',
+    export: {
+      action: 'Download my data',
+      note: "The file holds your profile, pacts and history. It's kept for {{hours}} hours.",
+      ready: 'Ready to download until {{until}}.',
+      open: 'Open the file',
+      notHere: "This version of the app can't open the file yet. It's kept until it expires.",
+      expired: 'This download has expired.',
+      again: 'Request again',
+      error: "Couldn't request your data. Try again.",
+      offline: "You're offline. Nothing was requested.",
+      unavailable: "Downloading your data isn't available right now. Try again later.",
+    },
+    delete: {
+      action: 'Delete my account',
+      confirm:
+        "Delete your account? You're signed out now and you leave your pacts. Your name, email address and profile are removed within {{days}} days. Your shared history stays, without your name. This can't be undone.",
+      keep: 'Keep my account',
+      confirmAction: 'Delete account',
+      error: "Couldn't delete your account. Try again.",
+      offline: "You're offline. Nothing was deleted.",
+      unavailable: "Deleting isn't available right now. Try again later.",
+    },
+  },
   // Screen 6, Plan week (W7). Numbers come from data or features/pact/rules.ts by interpolation, never as literals.
   plan: {
     title: 'Plan week',

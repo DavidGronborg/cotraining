@@ -285,6 +285,35 @@ export const da = {
     loadError: 'Kunne ikke hente dine indstillinger.',
     offline: 'Du er offline. Prøv igen, når du er tilbage.',
   },
+  // Screen 22's data section (W11, wp9-retract-and-retention-mobile; AC-9.2, UX-SPEC 5 and 9). Awaits David's and
+  // counsel's read. Numbers by interpolation from features/account/rules.ts. Named `accountData`, not `account`, which
+  // already holds the account bar's links.
+  accountData: {
+    title: 'Dine data',
+    intro: 'Du kan hente en kopi af dine data eller slette din konto.',
+    export: {
+      action: 'Download mine data',
+      note: 'Filen indeholder din profil, dine pagter og din historik. Den gemmes i {{hours}} timer.',
+      ready: 'Klar til download indtil {{until}}.',
+      open: 'Åbn filen',
+      notHere: 'Denne version af appen kan ikke åbne filen endnu. Den gemmes, til den udløber.',
+      expired: 'Downloaden er udløbet.',
+      again: 'Bestil igen',
+      error: 'Kunne ikke bestille dine data. Prøv igen.',
+      offline: 'Du er offline. Intet blev bestilt.',
+      unavailable: 'Download af data er ikke tilgængelig lige nu. Prøv igen senere.',
+    },
+    delete: {
+      action: 'Slet min konto',
+      confirm:
+        'Slet din konto? Du logges ud nu og forlader dine pagter. Dit navn, din e-mailadresse og din profil fjernes inden for {{days}} dage. Jeres fælles historik bliver, uden dit navn. Det kan ikke fortrydes.',
+      keep: 'Behold min konto',
+      confirmAction: 'Slet konto',
+      error: 'Kunne ikke slette kontoen. Prøv igen.',
+      offline: 'Du er offline. Intet blev slettet.',
+      unavailable: 'Sletning er ikke tilgængelig lige nu. Prøv igen senere.',
+    },
+  },
   // Screen 6, Plan week (W7). Numbers come from data or features/pact/rules.ts by interpolation, never as literals.
   plan: {
     title: 'Ugeplan',
