@@ -2,7 +2,7 @@
 // and I decide. The route exists only with a pact (`hasPact` in app/_layout.tsx, AC-8.5); it is reached from Today's
 // pending item and from my partner's submitted row on Plan week.
 //
-// It shows what the API returns: the label, the planned time, the actual start and end, the minutes, "no snaps" (in the lead),
+// It shows what the API returns: the label, the planned time, the actual start and end, the minutes, the snap area,
 // the state, a dispute reason when there is one, and while the session waits, when it approves itself. A rescue row
 // (`rescue_of` set, wp5-rescue-mobile) has no label by contract, so it reads as a rescue of a missed session. Approve and
 // Dispute are offered only through `canVerify` (features/checkin/verdict.ts): never on my own session, which reads
@@ -18,6 +18,9 @@
 // Confirmations are inline text in a polite live region, never a toast, sheet or Modal.
 // Since W10 (wp9-report-block-admin, screen 23) my partner's checked-in session offers Report, inline: never on my own
 // session, never before a check-in (`started_at`). Block lives on the pact profile (plan decision D6).
+// Since W12b (wp8-verify-screen-static) "no snaps" shows in the snap area (`SnapSet`), drawn from the session's
+// `snap_count` (features/verify/snaps.ts); it loads no image and nothing captures (D6). The snap viewer, the 5-minute
+// media URL and re-proof are the follow-ups behind the gate. On my own session the area leaves out "you decide".
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,6 +43,8 @@ import { Skeleton } from '../pact/Skeleton';
 import { ReportPanel } from '../report/ReportPanel';
 import { useNow } from '../plan/useNow';
 import { slotText } from '../plan/week';
+import { SnapSet } from './SnapSet';
+import { snapAreaOf } from './snaps';
 
 /** The refusals that mean the session moved on before my verdict landed: it is already decided. */
 const DECIDED: readonly CheckinErrorKind[] = ['illegal_transition', 'terminal_state', 'window_closed'];
@@ -222,6 +227,7 @@ export default function VerifyScreen(): ReactElement {
         ) : (
           <Text style={ui.body}>{t('verify.lead', { name: ownerName })}</Text>
         )}
+        <SnapSet area={snapAreaOf(session)} name={ownerName} own={own} />
         <View style={ui.block}>
           <Text style={ui.body}>{session.rescue_of != null ? t('rescue.verifyBody') : session.label}</Text>
           <Text style={ui.label}>{t('verify.planned', { time: at(session.slot_start_at) })}</Text>

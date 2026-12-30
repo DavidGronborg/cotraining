@@ -145,6 +145,18 @@ export function session(overrides: Partial<Schemas['SessionResponse']> = {}): Sc
   };
 }
 
+/**
+ * One synthetic slot of a snap set, shaped like `SnapSlot` in features/verify/snaps.ts: declared here so lib imports no
+ * feature module (rework round 2, F-m4); a drift fails the typecheck where a test passes it to `snapAreaOf`.
+ */
+export type SyntheticSnapSlot = { kind: 'missed'; reason: string | null } | { kind: 'unavailable' };
+
+/** One synthetic slot of a snap set for screen 17's snap area: a missed snap by default. No name, no URL. */
+export function snapSlot(overrides: { kind?: SyntheticSnapSlot['kind']; reason?: string | null } = {}): SyntheticSnapSlot {
+  if (overrides.kind === 'unavailable') return { kind: 'unavailable' };
+  return { kind: 'missed', reason: overrides.reason === undefined ? 'window_expired' : overrides.reason };
+}
+
 export function memberPlan(overrides: Partial<Schemas['MemberPlanResponse']> = {}): Schemas['MemberPlanResponse'] {
   return {
     user_id: USER_A,

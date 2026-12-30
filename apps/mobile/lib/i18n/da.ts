@@ -416,7 +416,26 @@ export const da = {
   // Verify a manual session (screen 17 for the manual loop, W7): my partner's session, approve or dispute.
   verify: {
     title: 'Vurdér træning',
-    lead: '{{name}} har tjekket ind manuelt: ingen snaps. Du bestemmer.',
+    lead: '{{name}} har tjekket ind manuelt.',
+    // The snap area in its static form (wp8-verify-screen-static): drafted Danish, for David's read.
+    snaps: {
+      title: 'Snaps',
+      empty: 'Ingen snaps. En træning får {{min}} eller {{max}}, tilfældigt; {{name}} sluttede med {{count}}. Du bestemmer.',
+      emptyOwn: 'Ingen snaps. En træning får {{min}} eller {{max}}, tilfældigt; du sluttede med {{count}}.',
+      missed_one: '{{count}} snap blev misset. Træningen tæller stadig: du bestemmer.',
+      missed_other: '{{count}} snaps blev misset. Træningen tæller stadig: du bestemmer.',
+      missedOwn_one: '{{count}} snap blev misset. Træningen tæller stadig.',
+      missedOwn_other: '{{count}} snaps blev misset. Træningen tæller stadig.',
+      missedMark: 'Misset',
+      unavailable: 'Kunne ikke hentes',
+      slot: 'Snap {{n}} af {{total}}: {{state}}',
+      reason: {
+        window_expired: 'Tiden til den løb ud.',
+        not_reached: 'Træningen sluttede før den.',
+        capture_failed: 'Telefonen kunne ikke tage den.',
+        other: 'Grunden kendes ikke.',
+      },
+    },
     planned: 'Planlagt: {{time}}',
     started: 'Startet: {{time}}',
     ended: 'Afsluttet: {{time}}',

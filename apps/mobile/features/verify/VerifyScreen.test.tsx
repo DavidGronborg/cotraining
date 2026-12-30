@@ -4,7 +4,7 @@
 // of UX-SPEC 5: loading, an error with Retry, not found, offline, the already-decided conflict, a stale refresh and
 // the profile unread. No case reaches a network: every API module is mocked.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { useLocaleStore } from '../../lib/i18n/locale-store';
 import { me, opaque, pact, session, twoMembers, USER_A, USER_B } from '../../lib/testing/fixtures';
 import { sessionKey } from '../checkin/queries';
 import { DISPUTE_REASON_MAX_CHARS } from '../checkin/rules';
+import { SNAPS_PER_SESSION_MAX, SNAPS_PER_SESSION_MIN } from '../pact/rules';
 import { nowMs } from '../plan/clock';
 import { slotText } from '../plan/week';
 import VerifyScreen from './VerifyScreen';
@@ -64,6 +65,9 @@ const LOCALES = [
   ['en', en],
 ] as const;
 
+/** The partner's decide clause in each catalogue; the owner's own view never shows it in the snap area. */
+const DECIDE = { da: /du bestemmer/i, en: /you decide/i } as const;
+
 async function setLocale(locale: 'da' | 'en') {
   await act(async () => {
     await useLocaleStore.getState().setLocale(locale);
@@ -72,6 +76,21 @@ async function setLocale(locale: 'da' | 'en') {
 
 async function press(testID: string) {
   await userEvent.setup().press(screen.getByTestId(testID));
+}
+
+/** The host types on screen; the snap area's D6 control asks that none is an image (wp8-verify-screen-static). */
+function hostTypes(): string[] {
+  const out: string[] = [];
+  const walk = (n: unknown): void => {
+    if (Array.isArray(n)) n.forEach(walk);
+    else if (n !== null && typeof n === 'object' && 'type' in n) {
+      const node = n as { type: string; children: unknown[] | null };
+      out.push(node.type);
+      (node.children ?? []).forEach(walk);
+    }
+  };
+  walk(screen.toJSON());
+  return out;
 }
 
 /** A manual session of the given owner, ended 45 minutes after its start and waiting for the verdict. */
@@ -120,6 +139,22 @@ describe('verify: negative controls', () => {
     expect(screen.queryByText(c.verify.dispute)).toBeNull();
   });
 
+  // Rework round 2 (F-M1, F-M2): on my own session the snap area never tells me to decide; my partner does.
+  it.each(LOCALES)('my own session’s snap area says no snaps without telling me to decide (%s)', async (locale, c) => {
+    await setLocale(locale);
+    mocked.getSession.mockResolvedValue(submitted(USER_A));
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify-snaps')).toBeTruthy());
+    const area = within(screen.getByTestId('verify-snaps'));
+    expect(area.queryAllByText(DECIDE[locale])).toEqual([]);
+    const empty = c.verify.snaps.emptyOwn
+      .replace('{{count}}', '0')
+      .replace('{{min}}', String(SNAPS_PER_SESSION_MIN))
+      .replace('{{max}}', String(SNAPS_PER_SESSION_MAX));
+    expect(area.getByText(empty)).toBeTruthy();
+    expect(screen.getByText(c.verify.ownSession)).toBeTruthy();
+  });
+
   // Negative control 2: a dispute is never sent without a reason.
   it.each(['', '   '])('Send with the reason %j sends nothing and says a reason is required', async (reason) => {
     await render(<VerifyScreen />, { wrapper });
@@ -129,6 +164,16 @@ describe('verify: negative controls', () => {
     await press('verify-send-dispute');
     expect(screen.getByText(da.verify.reasonRequired)).toBeTruthy();
     expect(mocked.disputeSession).not.toHaveBeenCalled();
+  });
+
+  // D6 (wp8-verify-screen-static): before the gate the snap area loads no image, whatever the session's snap count.
+  it.each([0, 2])('loads no image for a session with %d snaps', async (count) => {
+    mocked.getSession.mockResolvedValue(submitted(USER_B, { snap_count: count }));
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify-snaps')).toBeTruthy());
+    const types = hostTypes();
+    expect(types.length).toBeGreaterThan(0);
+    expect(types.filter((t) => /image/i.test(t))).toEqual([]);
   });
 });
 
@@ -149,6 +194,37 @@ describe('verify: my partner’s manual session', () => {
     expect(screen.getByText(c.checkin.state.submitted)).toBeTruthy();
     expect(screen.getByTestId('verify-approve')).toBeTruthy();
     expect(screen.getByTestId('verify-dispute')).toBeTruthy();
+  });
+
+  // wp8-verify-screen-static: the manual path's snap area says there are no snaps, with the pact's range.
+  it.each(LOCALES)('shows the empty snap area with the pact’s snap range, and keeps Approve and Dispute (%s)', async (locale, c) => {
+    await setLocale(locale);
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify-snaps')).toBeTruthy());
+    const empty = c.verify.snaps.empty
+      .replace('{{name}}', 'user-synthetic-b')
+      .replace('{{count}}', '0')
+      .replace('{{min}}', String(SNAPS_PER_SESSION_MIN))
+      .replace('{{max}}', String(SNAPS_PER_SESSION_MAX));
+    expect(screen.getByText(empty)).toBeTruthy();
+    expect(screen.getByText(c.verify.snaps.title)).toBeTruthy();
+    expect(screen.getByTestId('verify-approve')).toBeTruthy();
+    expect(screen.getByTestId('verify-dispute')).toBeTruthy();
+  });
+
+  it('reads counted snaps it cannot show as couldn’t load, and Approve still approves', async () => {
+    mocked.getSession.mockResolvedValue(submitted(USER_B, { snap_count: 2 }));
+    const approved = submitted(USER_B, { snap_count: 2, status: 'verified', verdict_source: 'partner' });
+    mocked.approveSession.mockResolvedValue(approved);
+    await render(<VerifyScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId('verify-snap-2')).toBeTruthy());
+    expect(screen.queryByTestId('verify-snap-3')).toBeNull();
+    expect(screen.getAllByText(da.verify.snaps.unavailable)).toHaveLength(2);
+    expect(screen.queryByTestId('verify-snaps-empty')).toBeNull();
+    mocked.getSession.mockResolvedValue(approved);
+    await press('verify-approve');
+    expect(mocked.approveSession).toHaveBeenCalledWith(BASE, bearer, ID);
+    await waitFor(() => expect(screen.getByText(da.verify.done.approved)).toBeTruthy());
   });
 
   // wp5-rescue-mobile: a rescue row has no label by contract; it reads as a rescue, never a blank line.

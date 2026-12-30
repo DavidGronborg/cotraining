@@ -414,7 +414,25 @@ export const en: typeof da = {
   // Verify a manual session (screen 17 for the manual loop, W7): my partner's session, approve or dispute.
   verify: {
     title: 'Verify session',
-    lead: '{{name}} checked in by hand: no snaps. You decide.',
+    lead: '{{name}} checked in by hand.',
+    snaps: {
+      title: 'Snaps',
+      empty: 'No snaps. A session gets {{min}} or {{max}} at random; {{name}} ended with {{count}}. You decide.',
+      emptyOwn: 'No snaps. A session gets {{min}} or {{max}} at random; you ended with {{count}}.',
+      missed_one: '{{count}} snap was missed. The session still counts: you decide.',
+      missed_other: '{{count}} snaps were missed. The session still counts: you decide.',
+      missedOwn_one: '{{count}} snap was missed. The session still counts.',
+      missedOwn_other: '{{count}} snaps were missed. The session still counts.',
+      missedMark: 'Missed',
+      unavailable: "Couldn't load",
+      slot: 'Snap {{n}} of {{total}}: {{state}}',
+      reason: {
+        window_expired: 'Its time ran out.',
+        not_reached: 'The session ended before it.',
+        capture_failed: "The phone couldn't take it.",
+        other: 'Reason not known.',
+      },
+    },
     planned: 'Planned: {{time}}',
     started: 'Started: {{time}}',
     ended: 'Ended: {{time}}',
