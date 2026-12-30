@@ -1,6 +1,6 @@
 // Screen 20's rules, pure. Negative control 2's rule half: only a settled week (succeeded or failed) is closed.
 import { forfeit, USER_A, USER_B, weekRecap } from '../../lib/testing/fixtures';
-import { isClosedWeek, parseWeekParam, recapView, streakChange } from './view';
+import { isClosedWeek, parseWeekParam, recapShare, recapView, streakChange } from './view';
 
 describe('isClosedWeek (negative control 2, rule half)', () => {
   it.each(['succeeded', 'failed'])('%s is closed', (status) => {
@@ -60,5 +60,41 @@ describe('recapView', () => {
     const view = recapView(weekRecap({ status: 'failed', forfeits: [forfeit()] }), USER_A);
     expect(view.forfeits).toEqual([{ id: forfeit().id, debtorIsMe: false, text: 'synthetic-forfeit: one coffee' }]);
     expect(view.xp).toBe(60);
+  });
+});
+
+describe('recapShare (W12b wp6-mobile-recap)', () => {
+  it('carries sessions counted of target (me first), the streak change and XP', () => {
+    const share = recapShare(recapView(weekRecap({ status: 'succeeded', streak: 4 }), USER_B));
+    expect(share).toEqual({
+      members: [
+        { userId: USER_B, isMe: true, counted: 2, target: 2 },
+        { userId: USER_A, isMe: false, counted: 3, target: 3 },
+      ],
+      change: { kind: 'reached', weeks: 4 },
+      xp: 60,
+    });
+  });
+
+  it('a failed week shares that the streak ended', () => {
+    expect(recapShare(recapView(weekRecap({ status: 'failed', streak: 0 }), USER_A)).change).toEqual({ kind: 'ended' });
+  });
+
+  it('negative control: never carries the forfeit text', () => {
+    const view = recapView(weekRecap({ status: 'failed', forfeits: [forfeit()] }), USER_A);
+    expect(view.forfeits).toHaveLength(1);
+    const share = recapShare(view);
+    expect(share).not.toHaveProperty('forfeits');
+    expect(JSON.stringify(share)).not.toContain('synthetic-forfeit');
+  });
+
+  it('keeps a member with no target as no target', () => {
+    const recap = weekRecap({
+      members: [
+        { user_id: USER_A, target: null, verified: 1, missed: 0, reliability: 90 },
+        { user_id: USER_B, target: 2, verified: 2, missed: 0, reliability: 80 },
+      ],
+    });
+    expect(recapShare(recapView(recap, USER_A)).members[0]).toEqual({ userId: USER_A, isMe: true, counted: 1, target: null });
   });
 });

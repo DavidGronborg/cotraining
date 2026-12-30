@@ -7,7 +7,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Platform, Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError } from '../../lib/api/http';
@@ -278,5 +278,127 @@ describe('the recap states', () => {
     await render(<RecapScreen />, { wrapper });
     expect(await screen.findByTestId('recap-offline', {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByText(da.recap.offline)).toBeTruthy();
+  });
+});
+
+// W12b wp6-mobile-recap: a loaded closed recap is shared as text through the share sheet (react-native `Share`), with
+// the date, both members' sessions, the streak change and XP; never the forfeit text and never a snap (D6, E6-5).
+describe('share the recap as text (W12b wp6-mobile-recap)', () => {
+  checkEachTest();
+  let shareSpy: jest.SpyInstance;
+  beforeEach(() => {
+    shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  });
+  afterEach(() => {
+    shareSpy.mockRestore();
+  });
+
+  const dateIn = (language: string) =>
+    new Date(`${WEEK}T12:00:00Z`).toLocaleDateString(language, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const sharedMessage = (): string => {
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    return (shareSpy.mock.calls[0][0] as { message: string }).message;
+  };
+  const english = async () => {
+    await act(async () => {
+      await useLocaleStore.getState().setLocale('en');
+    });
+  };
+
+  it('a succeeded week shares the date, both members, the streak reached and XP', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    await english();
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    await userEvent.setup().press(screen.getByRole('button', { name: en.recap.share }));
+    expect(sharedMessage()).toBe(
+      [
+        `CoTraining, week of ${dateIn('en')}`,
+        'user-synthetic-a: 3 of 3 approved',
+        'user-synthetic-b: 2 of 2 approved',
+        'The streak reached 3 weeks.',
+        '60 XP this week',
+      ].join('\n'),
+    );
+  });
+
+  it('a failed week shares that the streak ended, neutrally', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'failed' }));
+    mockedStats.getWeekRecap.mockResolvedValue(weekRecap({ status: 'failed', streak: 0 }));
+    await english();
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    await userEvent.setup().press(screen.getByTestId('recap-share'));
+    expect(sharedMessage()).toContain(en.recap.ended);
+  });
+
+  it('negative control: the forfeit text shows on screen but never leaves the app in the share', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'failed' }));
+    mockedStats.getWeekRecap.mockResolvedValue(
+      weekRecap({ status: 'failed', streak: 0, forfeits: [forfeit({ user_id: USER_A })] }),
+    );
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    expect(screen.getByText('Du skylder: synthetic-forfeit: one coffee')).toBeTruthy();
+    await userEvent.setup().press(screen.getByTestId('recap-share'));
+    const message = sharedMessage();
+    expect(message).not.toContain('synthetic-forfeit');
+    expect(message).not.toContain(da.recap.forfeits);
+  });
+
+  it('negative control: an open week has no share key and shares nothing', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'locked' }));
+    await render(<RecapScreen />, { wrapper });
+    expect(await screen.findByTestId('recap-not-closed')).toBeTruthy();
+    expect(screen.queryByTestId('recap-share')).toBeNull();
+    expect(shareSpy).not.toHaveBeenCalled();
+  });
+
+  it('an error has no share key', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    mockedStats.getWeekRecap.mockRejectedValueOnce(new ApiError('shape', 'x'));
+    await render(<RecapScreen />, { wrapper });
+    expect(await screen.findByTestId('recap-error')).toBeTruthy();
+    expect(screen.queryByTestId('recap-share')).toBeNull();
+    expect(shareSpy).not.toHaveBeenCalled();
+  });
+
+  it('a week outside the pact has no share key', async () => {
+    mockedPlanning.getWeek.mockRejectedValueOnce(new ApiError('not-found', 'outside', 404));
+    await render(<RecapScreen />, { wrapper });
+    expect(await screen.findByTestId('recap-not-found')).toBeTruthy();
+    expect(screen.queryByTestId('recap-share')).toBeNull();
+    expect(shareSpy).not.toHaveBeenCalled();
+  });
+
+  it('says it in Danish', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    await userEvent.setup().press(screen.getByRole('button', { name: da.recap.share }));
+    const message = sharedMessage();
+    expect(message.startsWith(`CoTraining, ugen fra ${dateIn('da')}\n`)).toBe(true);
+    expect(message).toContain('user-synthetic-a: 3 af 3 godkendt');
+    expect(message).toContain('Båndet nåede 3 uger.');
+    expect(message).toContain('60 XP i denne uge');
+  });
+
+  it('the share key draws no image (D6)', async () => {
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    await render(<RecapScreen />, { wrapper });
+    expect(await screen.findByTestId('recap-share')).toBeTruthy();
+    expect(hostTypes()).not.toContain('Image');
+    expect(screen.queryByTestId(/snap/)).toBeNull();
+  });
+
+  it('a share sheet that rejects leaves the recap on screen', async () => {
+    shareSpy.mockRejectedValueOnce(new Error('dismissed'));
+    mockedPlanning.getWeek.mockResolvedValue(week({ week_start: WEEK, status: 'succeeded' }));
+    await render(<RecapScreen />, { wrapper });
+    await screen.findByTestId('recap');
+    await userEvent.setup().press(screen.getByTestId('recap-share'));
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('recap')).toBeTruthy();
+    expect(screen.getByTestId('recap-share')).toBeTruthy();
   });
 });

@@ -8,6 +8,9 @@
 // The recap's `streak` is the streak after the week, with no value before it, so the streak change is derived: a
 // succeeded week reached its count, a failed week ended the streak (said neutrally, no blame). Forfeits carry the
 // pact's forfeit text and never an amount (E6-4).
+//
+// What the recap may share (`recapShare`, W12b wp6-mobile-recap): each member's sessions counted of target, the
+// streak change and the XP. Forfeit text and any snap never leave the app through it (D6, E6-5).
 import { type Forfeit, type MemberRecap, rescuedOf, type WeekRecap } from '../../lib/api/stats';
 
 const CLOSED: readonly string[] = ['succeeded', 'failed'];
@@ -85,5 +88,18 @@ export function recapView(recap: WeekRecap, myId: string | undefined): RecapView
     forfeits: recap.forfeits.map((f) => forfeitLine(f, myId)),
     xp: recap.xp,
     change: streakChange(recap),
+  };
+}
+
+export type ShareMember = { userId: string; isMe: boolean; counted: number; target: number | null };
+
+export type RecapShare = { members: ShareMember[]; change: StreakChange; xp: number };
+
+/** What the recap's share text may carry: sessions counted of target (me first), the streak change, XP; never forfeits. */
+export function recapShare(view: RecapView): RecapShare {
+  return {
+    members: view.members.map((m) => ({ userId: m.userId, isMe: m.isMe, counted: m.counted, target: m.target })),
+    change: view.change,
+    xp: view.xp,
   };
 }

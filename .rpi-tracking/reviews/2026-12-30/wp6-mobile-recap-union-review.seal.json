@@ -1,0 +1,124 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp6-mobile-recap",
+  "run": "wf-wave-wp10-admin-metrics-crash",
+  "label": "union-review:wp10-admin-metrics-crash",
+  "sealedAt": "2026-12-30T06:47:27.997Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-30/wf-wave-wp10-admin-metrics-crash-union-review.md",
+    "sha256": "1213e87380cc27597a9ce476ad472ecaf64c19b6a6062a8f5c803331b7aae79a"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "ea24027a1d2db131fb7b5aa926c95891bb849308"
+  },
+  "head": "ea24027a1d2db131fb7b5aa926c95891bb849308",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "c6ab0305b84afd28ffe0ae8e4cd8a22209c1b78a5cc0828fc4e0eb1ce76ec786",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/features/recap/RecapScreen.test.tsx",
+      "sha256": "4f5a7cda0b6ad36531cde66839933b04a155df7ffa9bd67ba78ba07b5ca23124",
+      "delta": "197b0281d3eb9a74073f58be90c72fd2b1e7a01ed23bad4b55b4a0d9bf2e8906"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/recap/RecapScreen.tsx",
+      "sha256": "d8ea30c09cae05a5a6860e903acd4b4b1cb3d5275b47d8d8b8b6b0c626d1d940",
+      "delta": "d4dd9cb9bece4b427a1a34fcd4b8d27c5a674c9302d011be2e92c67992814e16"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/recap/view.test.ts",
+      "sha256": "295655b6d4d33f324dc47d3cc04de684869220c6d95ebf880db5b60ef97a051b",
+      "delta": "aba03ea9b0e1bd64e11e92624f9ffc51dad142eca68ff8597b19ea9fbbe70807"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/recap/view.ts",
+      "sha256": "2adf9a94cde10140162cf356bccabfc4eb41d77a8b7bf7aef869480ae63299d8",
+      "delta": "e99e06d2437397779800e51856bdb01af7740548354bd6ef202c94442985a610"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "49ae92b912833789decc41757ef58e732f67f9619b215e649d182ca6d76fb9aa",
+      "delta": "cd20e0e7bbc0c9e20334ed4cb09c6a88eac6daefe65d498b03ee45086237b609"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "8955e6a27be472331c4f9edad9e3714906e2536770485f4f8e91c99b5fbf8589",
+      "delta": "f7dc992d16ada996ab8b31910520e4bd33bd8f05b167b9f24b9fd32dd615daf0"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp6-mobile-recap-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp6-mobile-recap.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp6-mobile-recap-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp6-mobile-recap-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp6-mobile-recap-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp6-mobile-recap-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

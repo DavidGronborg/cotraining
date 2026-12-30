@@ -6,9 +6,11 @@
 //
 // It shows what the API returns: each member's sessions (verified against the target, missed, rescued), the streak
 // change (the count the week reached, or that it ended, neutrally: "Nobody's fault"), the week's XP, and each forfeit
-// owed in the pact's own words, plainly and never as an amount (E6-4). Gap, not a placeholder: AC-6.5's best snap
-// (the user's pick) and the shareable image have no source before the camera loop (D6), so the screen draws no snap
-// block and no image; W15 `wp6-mobile-recap` adds it (docs/DECISIONS.md W8 wp6-streak-recap-mobile decision 7).
+// owed in the pact's own words, plainly and never as an amount (E6-4). A loaded recap is shared as text through the
+// share sheet (react-native `Share`): the date, each member's sessions, the streak change and the XP (`recapShare` in
+// view.ts), never the forfeit text. Gap, not a placeholder: AC-6.5's best snap (the user's pick) has no source before
+// the camera loop (D6), so the screen draws no snap block and no image; the best snap and a shareable image remain
+// follow-ups, the image needing a view-to-image library and a new dev build (docs/DECISIONS.md W12b wp6-mobile-recap).
 //
 // States per UX-SPEC 5: a skeleton while loading; an error (or offline) says so with Retry; a week with no row says so
 // with a key to Today. Inline states only, no sheet and no Modal: the camera-live pill stays visible.
@@ -19,7 +21,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAnnounce } from '../../components/announce';
 import { StreakChip, type StreakProps, useStreakWords } from '../../components/PactBand';
@@ -33,7 +35,7 @@ import { sides, useCurrentPact } from '../pact/queries';
 import { Skeleton } from '../pact/Skeleton';
 import { useWeek } from '../plan/queries';
 import { useWeekRecap } from './queries';
-import { isClosedWeek, type MemberLine, parseWeekParam, recapView } from './view';
+import { isClosedWeek, type MemberLine, parseWeekParam, recapShare, recapView } from './view';
 
 function Shell({ children }: { children: ReactNode }): ReactElement {
   const { t } = useTranslation();
@@ -185,9 +187,24 @@ export default function RecapScreen(): ReactElement {
 
   const view = recapView(recap.data, me?.id);
   const partner = pact && me ? sides(pact, me.id).partner : undefined;
-  const nameOf = (line: MemberLine) =>
+  const nameOf = (line: { isMe: boolean }) =>
     line.isMe ? (me?.display_name ?? t('cast.you')) : (partner?.display_name ?? t('today.partner'));
   const partnerName = partner?.display_name ?? t('today.partner');
+  const date = dayText(recap.data.week_start, i18n.language);
+  const counted = (line: Pick<MemberLine, 'counted' | 'target'>) =>
+    line.target === null
+      ? t('recap.counted', { count: line.counted })
+      : t('recap.countedOf', { counted: line.counted, target: line.target });
+  // The share text says what the screen shows, from `recapShare`: never the forfeit text, never a snap (D6, E6-5).
+  const share = () => {
+    const data = recapShare(view);
+    const members = data.members
+      .map((m) => t('recap.shareMember', { name: nameOf(m), sessions: counted(m) }))
+      .join('\n');
+    const streak = data.change.kind === 'reached' ? t('recap.reached', { count: data.change.weeks }) : t('recap.ended');
+    const message = t('recap.shareMessage', { date, members, streak, xp: t('recap.xp', { xp: data.xp }) });
+    void Share.share({ message }).catch(() => undefined);
+  };
 
   return (
     <Shell>
@@ -237,6 +254,7 @@ export default function RecapScreen(): ReactElement {
           })
         )}
       </View>
+      <ActionButton label={t('recap.share')} onPress={share} secondary testID="recap-share" />
     </Shell>
   );
 }

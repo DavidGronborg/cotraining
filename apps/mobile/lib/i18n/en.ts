@@ -71,6 +71,10 @@ export const en: typeof da = {
     forfeitPartner: '{{name}} owes: {{text}}',
     noForfeit: 'No forfeit this week.',
     link: "Last week's recap",
+    // wp6-mobile-recap (W12b): the share text; drafted unattended, for David's read (UX-SPEC 11). No snap, no forfeit.
+    share: 'Share recap',
+    shareMember: '{{name}}: {{sessions}}',
+    shareMessage: 'CoTraining, week of {{date}}\n{{members}}\n{{streak}}\n{{xp}}',
   },
   // Spoken words that belong to no one screen (slice wp8-a11y-pass-2, W9 decision 2): refreshed is said on iOS once a
   // Retry the user pressed brings the data back, on Today, its streak chip, the streak screen and the recap.
