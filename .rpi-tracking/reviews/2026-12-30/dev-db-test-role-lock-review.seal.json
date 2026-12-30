@@ -1,0 +1,107 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "dev-db-test-role-lock",
+  "run": "wf-wave-dev-db-test-role-lock",
+  "label": "review:dev-db-test-role-lock",
+  "sealedAt": "2026-12-30T23:07:43.850Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-30/dev-db-test-role-lock-review.md",
+    "sha256": "66e7c20e18d5f95e56a6282e730f064a1e23b424dcd8300d99feb60ccf2f2ab0"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "afb946814074870bee5b59776e41fc3a8d08a4f5"
+  },
+  "head": "afb946814074870bee5b59776e41fc3a8d08a4f5",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "4c0f5e1e6082ce8d7120b46236cd48a175d4532ffce0afee58e0cd37d47cdd45",
+  "files": [
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "c95468ab0c9bd2e090be460a07f0b21edab891b476132153577b8ed94d6bb2b5",
+      "delta": "130568c763006b3bc5719c8cd4875fb9efae85eda0182aa6719260080f76bb9c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration.py",
+      "sha256": "0fcdf9cc8959f078fd727352dc8ec021c5aff8aa79dd77cff7aeb854bcd51dab",
+      "delta": "e54476b7d91408af866ac4e9e3acf6381924c2d42e28e4ff571161b6a902e9a9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "d7b6aec703d4e527c98ded24e750f9b3b78ba7ac0327f67eea65e30371a036a5",
+      "delta": "29e350488b7d86151a25140e693c2d603eff2419583026eea207c44e74832aee"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_role_lock.py",
+      "sha256": "ca674a2d361f63ec094d4ce87a69575e649a7dc2fa886ec50a418701e08787a8",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/dev-db-test-role-lock-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/dev-db-test-role-lock.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/dev-db-test-role-lock-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/dev-db-test-role-lock-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/dev-db-test-role-lock-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

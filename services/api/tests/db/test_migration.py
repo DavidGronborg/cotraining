@@ -18,7 +18,16 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from cotraining.adapters.db.roles import ALL_ROLES, OWNER, password_env
-from tests.db.support import API_DIR, HEAD_REVISION, PLACEHOLDER, TestDb, downgrade, upgrade
+from tests.db.support import (
+    API_DIR,
+    HEAD_REVISION,
+    PLACEHOLDER,
+    TestDb,
+    arole_lock,
+    downgrade,
+    downgrade_reporting_kept,
+    upgrade,
+)
 
 REVISION_0001 = API_DIR / "alembic" / "versions" / "0001_domain_events.py"
 
@@ -119,25 +128,13 @@ async def test_downgrade_then_upgrade_round_trips(fresh_db: TestDb) -> None:
         assert exists is True, table
 
 
-async def _roles_used_elsewhere(db: TestDb) -> set[str]:
-    """The ct_* roles another database or a session still depends on: the downgrade keeps those."""
-    rows = await _rows(
-        db,
-        "SELECT r.rolname FROM pg_roles r WHERE r.rolname LIKE 'ct\\_%' AND ("
-        "EXISTS (SELECT 1 FROM pg_shdepend d WHERE d.refobjid = r.oid "
-        "AND d.refclassid = 'pg_authid'::regclass AND d.dbid <> "
-        "(SELECT oid FROM pg_database WHERE datname = current_database())) "
-        "OR EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.usename = r.rolname))",
-    )
-    return {str(r[0]) for r in rows} & set(ALL_ROLES)
-
-
 async def test_downgrade_drops_the_roles_nothing_else_uses(fresh_db: TestDb) -> None:
     # Runs before this module's migrated_db exists (module scope), so on a server no other run
-    # uses, nothing depends on the roles and the downgrade must drop all five.
+    # uses, nothing depends on the roles and the downgrade must drop all five. The kept set is
+    # read under the same role lock as the downgrade, so another checkout cannot change it between
+    # the read and the downgrade (W12j).
     await asyncio.to_thread(upgrade, fresh_db.name)
-    kept = await _roles_used_elsewhere(fresh_db)
-    await asyncio.to_thread(downgrade, fresh_db.name)
+    kept = await asyncio.to_thread(downgrade_reporting_kept, fresh_db.name)
 
     remaining = await _rows(fresh_db, "SELECT rolname FROM pg_roles WHERE rolname LIKE 'ct\\_%'")
     assert {str(r[0]) for r in remaining} & set(ALL_ROLES) == kept
@@ -222,46 +219,51 @@ async def _drop_roles(db: TestDb, *roles: str) -> None:
 
 
 async def test_role_setup_runs_as_a_non_superuser_admin(fresh_db: TestDb) -> None:
-    # A hosted admin (Azure Flexible Server) has CREATEROLE but is not a superuser.
-    revision = _revision_0001()
-    admin, target = _probe_role(), _probe_role()
-    await _superuser(fresh_db, f"CREATE ROLE {admin} NOLOGIN CREATEROLE")
-    try:
-        await _as(
-            fresh_db,
-            admin,
-            revision._ensure_role_sql(target),
-            revision._set_password_sql(target),
-            password=PLACEHOLDER,
-        )
-        assert await _attributes(fresh_db, target) == (True, False, False, False, False)
-    finally:
-        await _drop_roles(fresh_db, target, admin)
+    async with arole_lock():
+        # A hosted admin (Azure Flexible Server) has CREATEROLE but is not a superuser.
+        revision = _revision_0001()
+        admin, target = _probe_role(), _probe_role()
+        await _superuser(fresh_db, f"CREATE ROLE {admin} NOLOGIN CREATEROLE")
+        try:
+            await _as(
+                fresh_db,
+                admin,
+                revision._ensure_role_sql(target),
+                revision._set_password_sql(target),
+                password=PLACEHOLDER,
+            )
+            assert await _attributes(fresh_db, target) == (True, False, False, False, False)
+        finally:
+            await _drop_roles(fresh_db, target, admin)
 
 
 async def test_role_setup_strips_wider_attributes(fresh_db: TestDb) -> None:
-    revision = _revision_0001()
-    target = _probe_role()
-    await _superuser(fresh_db, f"CREATE ROLE {target} NOLOGIN CREATEDB CREATEROLE BYPASSRLS")
-    try:
-        await _superuser(fresh_db, revision._ensure_role_sql(target))
-        assert await _attributes(fresh_db, target) == (True, False, False, False, False)
-    finally:
-        await _drop_roles(fresh_db, target)
+    async with arole_lock():
+        revision = _revision_0001()
+        target = _probe_role()
+        await _superuser(fresh_db, f"CREATE ROLE {target} NOLOGIN CREATEDB CREATEROLE BYPASSRLS")
+        try:
+            await _superuser(fresh_db, revision._ensure_role_sql(target))
+            assert await _attributes(fresh_db, target) == (True, False, False, False, False)
+        finally:
+            await _drop_roles(fresh_db, target)
 
 
 async def test_role_setup_refuses_a_role_it_cannot_narrow(fresh_db: TestDb) -> None:
-    revision = _revision_0001()
-    admin, target = _probe_role(), _probe_role()
-    await _superuser(
-        fresh_db, f"CREATE ROLE {admin} NOLOGIN CREATEROLE", f"CREATE ROLE {target} LOGIN CREATEDB"
-    )
-    try:
-        with pytest.raises(DBAPIError):
-            await _as(fresh_db, admin, revision._ensure_role_sql(target))
-        assert await _attributes(fresh_db, target) == (True, False, True, False, False)
-    finally:
-        await _drop_roles(fresh_db, target, admin)
+    async with arole_lock():
+        revision = _revision_0001()
+        admin, target = _probe_role(), _probe_role()
+        await _superuser(
+            fresh_db,
+            f"CREATE ROLE {admin} NOLOGIN CREATEROLE",
+            f"CREATE ROLE {target} LOGIN CREATEDB",
+        )
+        try:
+            with pytest.raises(DBAPIError):
+                await _as(fresh_db, admin, revision._ensure_role_sql(target))
+            assert await _attributes(fresh_db, target) == (True, False, True, False, False)
+        finally:
+            await _drop_roles(fresh_db, target, admin)
 
 
 def _error_texts(err: DBAPIError) -> str:
@@ -275,15 +277,16 @@ def _error_texts(err: DBAPIError) -> str:
 
 
 async def test_failed_password_change_does_not_report_the_value(fresh_db: TestDb) -> None:
-    revision = _revision_0001()
-    weak, target = _probe_role(), _probe_role()
-    synthetic = "synthetic-" + "".join(random.choices(string.ascii_lowercase, k=12))  # noqa: S311 - synthetic test value
-    await _superuser(fresh_db, f"CREATE ROLE {weak} NOLOGIN", f"CREATE ROLE {target} NOLOGIN")
-    try:
-        with pytest.raises(DBAPIError) as caught:
-            await _as(fresh_db, weak, revision._set_password_sql(target), password=synthetic)
-        reported = _error_texts(caught.value)
-        assert target in reported
-        assert synthetic not in reported
-    finally:
-        await _drop_roles(fresh_db, target, weak)
+    async with arole_lock():
+        revision = _revision_0001()
+        weak, target = _probe_role(), _probe_role()
+        synthetic = "synthetic-" + "".join(random.choices(string.ascii_lowercase, k=12))  # noqa: S311 - synthetic test value
+        await _superuser(fresh_db, f"CREATE ROLE {weak} NOLOGIN", f"CREATE ROLE {target} NOLOGIN")
+        try:
+            with pytest.raises(DBAPIError) as caught:
+                await _as(fresh_db, weak, revision._set_password_sql(target), password=synthetic)
+            reported = _error_texts(caught.value)
+            assert target in reported
+            assert synthetic not in reported
+        finally:
+            await _drop_roles(fresh_db, target, weak)

@@ -31,7 +31,6 @@ from alembic.config import Config
 from sqlalchemy import URL
 from sqlalchemy.exc import DBAPIError
 
-from alembic import command
 from cotraining.adapters.db.roles import ALL_ROLES, OWNER
 from tests.db.support import (
     ALEMBIC_INI,
@@ -42,8 +41,11 @@ from tests.db.support import (
     PORT,
     SUPERUSER,
     TestDb,
+    arole_lock,
+    downgrade_reporting_kept,
+    upgrade_with,
 )
-from tests.db.test_migration import _error_texts, _roles_used_elsewhere, _rows, _superuser
+from tests.db.test_migration import _error_texts, _rows, _superuser
 
 IDENTITY_TABLES = ("users", "auth_identities", "refresh_tokens", "magic_links", "devices")
 PACT_TABLES = ("pacts", "pact_members", "invites")
@@ -81,28 +83,32 @@ def _admin_config(database: str, user: str, script_location: Path | None = None)
 async def _database_owner_admin(db: TestDb) -> AsyncIterator[str]:
     """A LOGIN CREATEROLE CREATEDB non-superuser that owns ``db``; dropped on exit."""
     admin = _admin_name()
-    existing = await _rows(
-        db,
-        "SELECT rolname FROM pg_roles WHERE rolname IN ("  # noqa: S608 - fixed role names
-        + ", ".join(f"'{role}'" for role in ALL_ROLES)
-        + ")",
-    )
-    await _superuser(
-        db,
-        f"CREATE ROLE {admin} LOGIN CREATEROLE CREATEDB PASSWORD '{PLACEHOLDER}'",
-        f'ALTER DATABASE "{db.name}" OWNER TO {admin}',
-        # What a PostgreSQL 16 creator holds on a role it created: ADMIN, no SET, no INHERIT.
-        *(
-            f"GRANT {row[0]} TO {admin} WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"
-            for row in existing
-        ),
-    )
+    # The role list is read and the grants written under one role-lock acquisition (W12j); the
+    # body's upgrade takes the lock itself, so the yield stays outside every lock block.
+    async with arole_lock():
+        existing = await _rows(
+            db,
+            "SELECT rolname FROM pg_roles WHERE rolname IN ("  # noqa: S608 - fixed role names
+            + ", ".join(f"'{role}'" for role in ALL_ROLES)
+            + ")",
+        )
+        await _superuser(
+            db,
+            f"CREATE ROLE {admin} LOGIN CREATEROLE CREATEDB PASSWORD '{PLACEHOLDER}'",
+            f'ALTER DATABASE "{db.name}" OWNER TO {admin}',
+            # What a PostgreSQL 16 creator holds on a role it created: ADMIN, no SET, no INHERIT.
+            *(
+                f"GRANT {row[0]} TO {admin} WITH ADMIN TRUE, SET FALSE, INHERIT FALSE"
+                for row in existing
+            ),
+        )
     try:
         yield admin
     finally:
-        await _superuser(db, f'ALTER DATABASE "{db.name}" OWNER TO {SUPERUSER}')
-        await _superuser(db, f"DROP OWNED BY {admin}")
-        await _superuser(db, f"DROP ROLE IF EXISTS {admin}")
+        async with arole_lock():
+            await _superuser(db, f'ALTER DATABASE "{db.name}" OWNER TO {SUPERUSER}')
+            await _superuser(db, f"DROP OWNED BY {admin}")
+            await _superuser(db, f"DROP ROLE IF EXISTS {admin}")
 
 
 async def _exists(db: TestDb, relation: str) -> bool:
@@ -115,7 +121,7 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
 ) -> None:
     async with _database_owner_admin(fresh_db) as admin:
         cfg = _admin_config(fresh_db.name, admin)
-        await asyncio.to_thread(command.upgrade, cfg, "head")
+        await asyncio.to_thread(upgrade_with, cfg, "head")
 
         assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [
             (HEAD_REVISION,)
@@ -146,13 +152,13 @@ async def test_full_upgrade_and_downgrade_run_as_a_non_superuser_database_owner(
         ) == [(False,)]
 
         # A rerun at head changes nothing.
-        await asyncio.to_thread(command.upgrade, cfg, "head")
+        await asyncio.to_thread(upgrade_with, cfg, "head")
         assert await _rows(fresh_db, "SELECT version_num FROM alembic_version") == [
             (HEAD_REVISION,)
         ]
 
-        kept = await _roles_used_elsewhere(fresh_db)
-        await asyncio.to_thread(command.downgrade, cfg, "base")
+        # The kept set is read under the same role lock as the downgrade (W12j).
+        kept = await asyncio.to_thread(downgrade_reporting_kept, fresh_db.name, "base", cfg)
         for table in (
             "domain_events",
             *IDENTITY_TABLES,
@@ -266,7 +272,7 @@ async def test_upgrade_as_the_admin_fails_without_the_fix(
     async with _database_owner_admin(fresh_db) as admin:
         cfg = _admin_config(fresh_db.name, admin, script_location=scripts)
         with pytest.raises(DBAPIError) as caught:
-            await asyncio.to_thread(command.upgrade, cfg, "head")
+            await asyncio.to_thread(upgrade_with, cfg, "head")
         assert expected in _error_texts(caught.value)
 
     # One transaction wraps every revision: nothing of 0001 to 0009 is left behind.
