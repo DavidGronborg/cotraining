@@ -1,0 +1,113 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp9-export-chat-messages",
+  "run": "wf-wave-wp9-export-chat-messages",
+  "label": "review:wp9-export-chat-messages",
+  "sealedAt": "2026-12-31T00:45:12.504Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-31/wp9-export-chat-messages-review.md",
+    "sha256": "f407a06a3f7ed37be97dca59f1690475431d7fb2ca18b3c71eba32d092cd7f02"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "71619bb5fb671da35c34cd08c58e3f460a0e5015"
+  },
+  "head": "71619bb5fb671da35c34cd08c58e3f460a0e5015",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "25747579914247a1285718fa28880fb2790663cfea041c4407c5d085139d8d33",
+  "files": [
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/export.py",
+      "sha256": "efd9301698d9bf9c1abe0634c9358d7257cb3b3f5f1c1ad299c99ab458843324",
+      "delta": "6acbab871ef356729f82bfeb9aea6e6276819d0b122504032019b20e3a92f50e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/export/builder.py",
+      "sha256": "0baee80ed85b4db5888fdd1a78fd08b460bbbd538feae12f060826a6d5caf88e",
+      "delta": "9e93667c5da3c4af39ec470e4526a47303caafcefb3902538cf4ea2a2790f512"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_export_builder.py",
+      "sha256": "7f606094a7c70ed6c3c63bad5d5b8b3f6e3a118753ccd020ef56c46702c32e98",
+      "delta": "ca06e4865433d802a4f520e8347bf7297943879c07d74b21d3ffec3d4fbb1c63"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_export_store.py",
+      "sha256": "fa6a6275a02450793187ae0c8b13994129860184ed49c22d06f98704006e3bfe",
+      "delta": "46d2a64d8f2eb40673db8b431d8500264079a716a181eec27d92871d40a28f80"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_export_coverage.py",
+      "sha256": "924375db2f3faa963b61b9ad089b17c7ca2cd49fb06ca99a778dd827f1ab1377",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp9-export-chat-messages-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp9-export-chat-messages.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp9-export-chat-messages-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp9-export-chat-messages-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp9-export-chat-messages-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

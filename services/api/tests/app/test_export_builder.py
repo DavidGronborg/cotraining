@@ -1,4 +1,5 @@
-"""The export zip (W10, AC-9.2): deterministic bytes, every group, no partner id."""
+"""The export zip (W10, AC-9.2): deterministic bytes, every group, no partner id; since W12n the
+chat and nudges files too, and a README that names every file."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import uuid
 import zipfile
 from datetime import UTC, datetime
 
-from cotraining.app.export.builder import GROUPS, PARTNER, build_export
+from cotraining.app.export.builder import GROUPS, PARTNER, README, build_export
 from cotraining.app.ports import ExportData
 
 AT = datetime(2026, 12, 28, 9, 30, tzinfo=UTC)
@@ -22,6 +23,24 @@ def _data() -> ExportData:
         groups={
             "profile": [{"record": "profile", "id": str(A), "display_name": "user-synthetic-a"}],
             "pacts": [{"record": "pact", "id": "pact-demo-1", "created_by_me": True}],
+            "chat": [
+                {
+                    "record": "chat_message",
+                    "id": "item-demo-1",
+                    "pact_id": "pact-demo-1",
+                    "seq": 3,
+                    "body": "text-synthetic-of-a",
+                }
+            ],
+            "nudges": [
+                {
+                    "record": "nudge",
+                    "id": "nudge-demo-1",
+                    "kind": "nudge",
+                    "sent_by_me": False,
+                    "session_id": str(B),
+                }
+            ],
             "events": [
                 {
                     "record": "event",
@@ -59,3 +78,11 @@ def test_no_partner_id_is_written_anywhere() -> None:
     assert events[0]["payload"] == {"by": str(A), "owner_id": PARTNER, "nested": [PARTNER]}
     assert json.loads(files["profile.json"])[0]["id"] == str(A)
     assert json.loads(files["devices.json"]) == []
+    assert json.loads(files["nudges.json"])[0]["session_id"] == PARTNER
+    assert json.loads(files["chat.json"])[0]["body"] == "text-synthetic-of-a"
+
+
+def test_the_readme_names_every_file() -> None:
+    assert all(f"{group}.json" in README for group in GROUPS)
+    assert "partner's messages and reactions" in README
+    assert "not part of this export" in README

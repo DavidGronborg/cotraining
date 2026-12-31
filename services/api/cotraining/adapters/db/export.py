@@ -5,6 +5,12 @@ which the builder replaces (``cotraining.app.export.builder``), and a row says w
 created a pact or owes a forfeit instead of naming the other member. The user's events come
 through ``ct_export_events(:user_id)`` (revision 0010), so ``ct_api`` keeps no SELECT on
 ``domain_events``. Values are made JSON-safe here: ids and instants as text.
+
+Since W12n (``wp9-export-chat-messages``) the export also holds the user's own chat messages and
+reactions (``timeline_items`` where the user is the actor; never the partner's) and the nudges and
+call-outs the user sent or received (``partner_nudges``, with ``sent_by_me`` instead of either id).
+``EXPORTED`` and ``NOT_EXPORTED`` say, for every table of the personal-data map, which group reads
+it or why none does.
 """
 
 from __future__ import annotations
@@ -58,7 +64,7 @@ _GROUPS: tuple[tuple[str, str, str], ...] = (
         "planning",
         "session",
         "SELECT id, pact_week_id, scheduled_day, slot_start_at, label, tags, "
-        "status, rescheduled_from, created_at, rescue_of FROM planned_sessions "
+        "status, rescheduled_from, created_at, rescue_of, planned_minutes FROM planned_sessions "
         "WHERE user_id = :user_id ORDER BY slot_start_at, id",
     ),
     (
@@ -96,12 +102,86 @@ _GROUPS: tuple[tuple[str, str, str], ...] = (
         "WHERE user_id = :user_id OR creditor_id = :user_id ORDER BY created_at, id",
     ),
     (
+        "chat",
+        "chat_message",
+        "SELECT id, pact_id, seq, body, created_at FROM timeline_items "
+        "WHERE actor_id = :user_id AND kind = 'message' ORDER BY seq",
+    ),
+    (
+        "chat",
+        "chat_reaction",
+        "SELECT id, pact_id, seq, ref_id, reaction, created_at FROM timeline_items "
+        "WHERE actor_id = :user_id AND kind = 'reaction' ORDER BY seq",
+    ),
+    (
+        "nudges",
+        "nudge",
+        "SELECT id, pact_id, kind, session_id, local_day, (sender_id = :user_id) AS sent_by_me, "
+        "created_at FROM partner_nudges WHERE sender_id = :user_id OR recipient_id = :user_id "
+        "ORDER BY created_at, id",
+    ),
+    (
         "events",
         "event",
         "SELECT seq, pact_id, type, payload, occurred_at "
         "FROM ct_export_events(:user_id) ORDER BY seq",
     ),
 )
+
+# Export coverage (W12n): every table of ``cotraining.app.erasure.model.PERSONAL_DATA_MAP`` has
+# an entry in exactly one of ``EXPORTED`` (the group that reads it, and the name its SQL reads it
+# by) or ``NOT_EXPORTED`` (why not), or ``tests/test_export_coverage.py`` fails. A slice that adds
+# a table to the map adds its entry here in the same slice.
+EXPORTED: Mapping[str, tuple[str, str]] = {
+    "users": ("profile", "users"),
+    "domain_events": ("events", "ct_export_events"),
+    "auth_identities": ("sign_in", "auth_identities"),
+    "devices": ("devices", "devices"),
+    "pacts": ("pacts", "pacts"),
+    "pact_members": ("pacts", "pact_members"),
+    "pact_weeks": ("planning", "pact_weeks"),
+    "week_plans": ("planning", "week_plans"),
+    "planned_sessions": ("planning", "planned_sessions"),
+    "reschedule_requests": ("planning", "reschedule_requests"),
+    "xp_entries": ("game", "xp_entries"),
+    "badge_awards": ("game", "badge_awards"),
+    "forfeit_entries": ("game", "forfeit_entries"),
+    "timeline_items": ("chat", "timeline_items"),
+    "partner_nudges": ("nudges", "partner_nudges"),
+}
+NOT_EXPORTED: Mapping[str, str] = {
+    "refresh_tokens": "a sign-in credential (a token hash), never handed out",
+    "magic_links": "a short-lived sign-in credential keyed by the address, which profile.json "
+    "already holds",
+    "invites": "a one-time code hash; an accepted invite is the membership in pacts.json",
+    "notification_outbox": "a delivery queue pruned after sending; its text is derived from rows "
+    "the export holds",
+    "game_facts": "the projector's input; its results are game.json and checkins.json "
+    "(VERIFY David)",
+    "erasure_requests": "an open request refuses every authenticated route, so no export can "
+    "see one",
+    "data_exports": "the export's own bookkeeping, read through GET /v1/me/exports/{export_id}",
+    "reports": "a safety record; whether a user's own reports belong in the export is open "
+    "(VERIFY David, named follow-up)",
+    "blocks": "a safety record; open as reports (VERIFY David, named follow-up)",
+    "legal_holds": "an admin's freeze, not the user's data (VERIFY David)",
+    "snap_moments": "the session's secret snap moments: the API role may only insert them "
+    "(revision 0015), and before the moment job nothing in a row is the user's own beyond the "
+    "scheduled codes; exporting an ended session's moments without fire_at is a named follow-up "
+    "(VERIFY David, named follow-up)",
+}
+
+
+def _reads() -> dict[str, str]:
+    reads: dict[str, list[str]] = {"profile": [_USER]}
+    for group, _kind, sql in _GROUPS:
+        reads.setdefault(group, []).append(sql)
+    return {group: "\n".join(texts) for group, texts in reads.items()}
+
+
+# Every SQL text the store runs for a group, joined with a newline (the coverage test reads it).
+EXPORT_READS: Mapping[str, str] = _reads()
+
 _PARTNERS = text(
     "SELECT DISTINCT o.user_id FROM pact_members m JOIN pact_members o ON o.pact_id = m.pact_id "
     "WHERE m.user_id = :user_id AND o.user_id <> :user_id"
