@@ -91,6 +91,18 @@ jest.mock('../lib/api/stats', () => {
     getWeekRecap: jest.fn(async () => weekRecap()),
   };
 });
+// The pair chat (wp4b-mobile-chat) reads the chat api: an empty thread, so `/chat` renders its empty state without a
+// network, and nothing is sent.
+jest.mock('../lib/api/chat', () => {
+  const actual = jest.requireActual('../lib/api/chat');
+  const { timelinePage } = jest.requireActual('../lib/testing/fixtures');
+  return {
+    ...actual,
+    getTimeline: jest.fn(async () => actual.asTimelinePage(timelinePage([]))),
+    sendMessage: jest.fn(),
+    addReaction: jest.fn(),
+  };
+});
 jest.mock('../lib/auth/token-store', () => ({
   loadTokens: jest.fn(async () => null),
   saveTokens: jest.fn(async () => {}),

@@ -1,0 +1,227 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4b-mobile-chat",
+  "run": "wf-wave-wp4b-mobile-chat",
+  "label": "review:wp4b-mobile-chat",
+  "sealedAt": "2026-12-31T01:45:21.535Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-31/wp4b-mobile-chat-review.md",
+    "sha256": "b07e0105170a58910f3e1042f15f01aa13d9354d8959214549fbb74e0df4df40"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "c34951fb5759bfe3067e985c086f80cc5ae60ee6"
+  },
+  "head": "c34951fb5759bfe3067e985c086f80cc5ae60ee6",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "cd21c07573a8b29a83084533a452a7b713cd4c7158bf13acfc7cc99f19bd20f6",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "fc16696d2d26460a7da214bc64368acc035e4f7e093e6c9a7e42b046c1b909e8",
+      "delta": "5a5dc6a1a6992feb5c41c718fd74f0898511697c482ec5d15c3c260bcfb753cb"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/chat.tsx",
+      "sha256": "78fc45fe6cf22798d190b0609d6f37ef78a856feace27f5dcc64f33e8a455e71",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "23b5e5a83b9111a03f4ee5d6277658b9f4ff70d195c02d2a90664461c3e7d75a",
+      "delta": "813d00765f4ca07711acb259741ab583ab8c9e12b0aae8f3d23faf8d350bfdee"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/Bubble.tsx",
+      "sha256": "776ef02f111da61d5075a50a2f0ad7c23ca9ad805ba97db9882563b85de38bae",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/ChatLink.test.tsx",
+      "sha256": "41c0472779610cc6f6798a4141c6be10f1615a0514fdb5f8d1ea1c128af2d3d8",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/ChatLink.tsx",
+      "sha256": "986328fc6a112cd9c0e9c666757193bbcaa5a58f0a2dbeef28be87de4c180701",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/ChatScreen.test.tsx",
+      "sha256": "14dd778abb724ce393d50a511a159697bd824cbc216ef95a353a67e6db4ad096",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/ChatScreen.tsx",
+      "sha256": "b85d09d96b13064cba2b4d5e7fdb699fb7fcc2e940c9c5c23aa5e836fcab4ed3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/Composer.tsx",
+      "sha256": "f13b2bea1e600bd3e201cf66274062b7aca19de76136432582d6d18c6d70cdf3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/no-realtime.test.ts",
+      "sha256": "26f6cdb8aa7a938e02a4a1e4ab05afb23da47be28ddcfe6fb2e957114cfd1d07",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/queries.test.tsx",
+      "sha256": "9cca7e2f00bf4b9871caf96fe2d67484685a5ad8dc276722cadcec3e4b4e0e89",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/queries.ts",
+      "sha256": "4dc5ac3032a3485456dad33b881a440e889bf5eba2398c312fb958a1bfbf9e9c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/rules.test.ts",
+      "sha256": "9d8fedb63f3d6171211aebf7d644be95dd5862a0fbd379b2398063e36023aca1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/rules.ts",
+      "sha256": "c3aad44c1ccf22e80739eebb1318c1cb09ef6d1fe0c321307b47b83c254f23cb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/view.test.ts",
+      "sha256": "99b78db79e10154fbdcac1d489346d9f5536177aa5f715f868300ced7ce8c127",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/chat/view.ts",
+      "sha256": "6e789780d1b394ded9cc0d618499d4041bc237f41cff4fdd0b42588751a1a213",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/routes.test.tsx",
+      "sha256": "4a29713c2c76c93bad5058fab732b04c32edebad40ac364f138cfe917c98d7f5",
+      "delta": "168929e4e1d0b49388f7bda92ed6cb2cee83b4f74175f4f195050237086139f1"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.test.tsx",
+      "sha256": "4edff60bcac11e1cc80af6f6e2f3ab723d4aa7907524785fefd78bcfc3b8b079",
+      "delta": "78faaf9e9e8b26fbed65ae2c3cafed1b76e87b8df6965b406d86dad0b912e919"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.tsx",
+      "sha256": "9538b8ba87a21f0fbc66c2c61c1340fb0ace49b73bc197d7a5ca90e32552dd5f",
+      "delta": "9ed3649bceba2dd6e04a1859efefef1f7d1c4f85c1b7387473d0453ca0839363"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/chat.test.ts",
+      "sha256": "a900c6e8b32d41a8d8533f097bbf65391a221c7354b197ded73dd2e1fcf483ee",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/api/chat.ts",
+      "sha256": "5b977364256e02823ba25725925f86f8dbdc251ff12c7f0fe1431c1b2dffcf83",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "92ad48d7ac413b4311dd0cce66dee69d3e9dcab3b1ce2c9b345c16025adb1300",
+      "delta": "4a7ba9e32b67f106d9a3fadf68ccab71708537936c9d77f14974e84a92ae34f3"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "c59fd793f18e89c36866ea80cbacf277f3ccdc2c052bf2b18a5b820fbb0cc88f",
+      "delta": "452cc3a30de8c80c0576eadb364beb6d346c9c19c087342010d3ddc8910a002a"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/testing/fixtures.ts",
+      "sha256": "ec55cea6523de24844a17fa7574b6468415dba4132806f52555b9c706f2cbfd7",
+      "delta": "3709e8b0a1bbc09262a1cb84d26ccbf98a6dcce7da8d44ae510dbc67ceb84146"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4b-mobile-chat-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4b-mobile-chat.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4b-mobile-chat-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4b-mobile-chat-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4b-mobile-chat-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -254,3 +254,43 @@ export function adminReport(overrides: Partial<Schemas['AdminReportResponse']> =
     ...overrides,
   };
 }
+
+// The pair chat (W13a, wp4b-mobile-chat): timeline items and a page, for the same synthetic pact and members. Message
+// text is synthetic; the cursors are opaque values built by `opaque()`, as the API's are to a client.
+type TimelineItem = Schemas['TimelineItemResponse'];
+
+/** A synthetic text message from the partner (user B) unless overridden. */
+export function timelineMessage(overrides: Partial<TimelineItem> = {}): TimelineItem {
+  return {
+    id: '00000000-0000-7000-8000-000000000c51',
+    kind: 'message',
+    actor_id: USER_B,
+    created_at: '2027-03-23T07:30:00Z',
+    body: 'Run at seven?',
+    ref_id: null,
+    reaction: null,
+    ...overrides,
+  };
+}
+
+/** A synthetic reaction by user A on the message `timelineMessage()` makes unless overridden. */
+export function timelineReaction(overrides: Partial<TimelineItem> = {}): TimelineItem {
+  return {
+    id: '00000000-0000-7000-8000-000000000c61',
+    kind: 'reaction',
+    actor_id: USER_A,
+    created_at: '2027-03-23T07:31:00Z',
+    body: null,
+    ref_id: '00000000-0000-7000-8000-000000000c51',
+    reaction: 'thumbs_up',
+    ...overrides,
+  };
+}
+
+/** One page of the thread, oldest first; no cursors unless given. */
+export function timelinePage(
+  items: TimelineItem[] = [],
+  { older = null, newer = null }: { older?: string | null; newer?: string | null } = {},
+): Schemas['TimelinePageResponse'] {
+  return { items, older, newer };
+}

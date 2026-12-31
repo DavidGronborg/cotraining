@@ -195,6 +195,25 @@ describe('Today with a pact', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
+  // wp4b-mobile-chat: the pair chat's entry is a link named for the partner, never a second key (AC-8.3).
+  it('active with a partner: links to the chat by name, and Plan your week stays the one key', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ signed_at: 'x' }, { signed_at: 'x' }) })]);
+    await render(<TodayScreen />, { wrapper });
+    const link = await screen.findByTestId('today-chat-link');
+    expect(link.props.accessibilityRole).toBe('link');
+    expect(link.props.accessibilityLabel).toBe(da.chat.link.replace('{{name}}', 'user-synthetic-b'));
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([da.today.plan]);
+    await userEvent.setup().press(link);
+    expect(mockRouter.push).toHaveBeenCalledWith('/chat');
+  });
+
+  it('pending and alone: no chat link', async () => {
+    mockedList.mockResolvedValue([pact()]);
+    await render(<TodayScreen />, { wrapper });
+    await waitFor(() => expect(screen.getByText(da.pactTerms.waitingJoin)).toBeTruthy());
+    expect(screen.queryByTestId('today-chat-link')).toBeNull();
+  });
+
   it.each([
     ['paused', da.today.paused],
     ['completed', da.today.completed],

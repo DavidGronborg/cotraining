@@ -1,6 +1,6 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
-// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), `/rescue/[session]`, the rescue view (wp5-rescue-mobile), and `/streak` and `/recap/[week]` (wp6-streak-recap-mobile). Also: an invite link opens its preview signed in, and after sign-in
+// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), `/rescue/[session]`, the rescue view (wp5-rescue-mobile), and `/streak` and `/recap/[week]` (wp6-streak-recap-mobile), and `/chat`, the pair chat (wp4b-mobile-chat). Also: an invite link opens its preview signed in, and after sign-in
 // when it arrived signed out; sign-out forgets the pacts cache and a held code. Since wp8-a11y-pass-2 each describe
 // checks the route each test ends on with pass 1's helper (labels, roles, 44 pt, text that scales, a header), the
 // startup overlay is one named progressbar, and the preview a held invite opens after sign-in has its header.
@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import RootLayout from '../../app/_layout';
+import ChatRoute from '../../app/chat';
 import HomeRoute from '../../app/index';
 import InviteCodeRoute from '../../app/invite/[code]';
 import InviteRoute from '../../app/invite/index';
@@ -24,6 +25,7 @@ import VerifyRoute from '../../app/verify/[session]';
 import AgeRoute from '../../app/welcome/age';
 import DevRoute from '../../app/welcome/dev';
 import WelcomeRoute from '../../app/welcome/index';
+import * as chatApi from '../../lib/api/chat';
 import * as checkin from '../../lib/api/checkin';
 import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
@@ -45,6 +47,7 @@ import {
   twoMembers,
   USER_B,
   week,
+  timelinePage,
   weekRecap,
 } from '../../lib/testing/fixtures';
 import { PACTS_KEY } from './queries';
@@ -106,7 +109,16 @@ jest.mock('../../lib/api/stats', () => ({
   getWeekRecap: jest.fn(),
 }));
 
+// The pair chat (wp4b-mobile-chat) reads the chat api: mocked, so no case reaches a network.
+jest.mock('../../lib/api/chat', () => ({
+  ...jest.requireActual('../../lib/api/chat'),
+  getTimeline: jest.fn(),
+  sendMessage: jest.fn(),
+  addReaction: jest.fn(),
+}));
+
 const mocked = api as jest.Mocked<typeof api>;
+const mockedChat = chatApi as jest.Mocked<typeof chatApi>;
 const mockedRescue = rescueApi as jest.Mocked<typeof rescueApi>;
 const mockedStats = stats as jest.Mocked<typeof stats>;
 const mockedCheckin = checkin as jest.Mocked<typeof checkin>;
@@ -125,6 +137,7 @@ const routes = {
   'verify/[session]': VerifyRoute,
   'rescue/[session]': RescueRoute,
   streak: StreakRoute,
+  chat: ChatRoute,
   'recap/[week]': RecapRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
@@ -168,6 +181,7 @@ beforeEach(() => {
   mockedCheckin.getSession.mockResolvedValue(session({ id: 'synthetic-1', user_id: USER_B, status: 'submitted' }));
   mockedStats.getPactStats.mockResolvedValue(stats.asPactStats(pactStats()));
   mockedStats.getWeekRecap.mockResolvedValue(weekRecap({ week_start: '2027-03-15' }));
+  mockedChat.getTimeline.mockResolvedValue(chatApi.asTimelinePage(timelinePage([])));
 });
 
 afterEach(() => {
@@ -271,6 +285,15 @@ describe('signed in with no pact (AC-8.5)', () => {
     expect(mockedStats.getWeekRecap).not.toHaveBeenCalled();
   });
 
+  it('/chat does not exist: it lands on the invite path, never the chat (wp4b-mobile-chat)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/chat' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/chat');
+    expect(screen.queryByText(da.chat.title)).toBeNull();
+    expect(mockedChat.getTimeline).not.toHaveBeenCalled();
+  });
+
   it('/pact does not exist while the pacts list is still loading', async () => {
     signIn();
     mocked.listPacts.mockReturnValue(new Promise(() => {}));
@@ -303,6 +326,17 @@ describe('signed in with a pact', () => {
     const r = await renderRouter(routes, { initialUrl: '/pact/terms' });
     await waitFor(() => expect(screen.getByText(da.pactTerms.consent)).toBeTruthy());
     expect(r.getPathname()).toBe('/pact/terms');
+  });
+
+  it('/chat renders the pair chat with a pact (wp4b-mobile-chat)', async () => {
+    signIn();
+    const p = pact({ status: 'active', members: twoMembers() });
+    mocked.listPacts.mockResolvedValue([p]);
+    queryClient.setQueryData(PACTS_KEY, [p]);
+    const r = await renderRouter(routes, { initialUrl: '/chat' });
+    await waitFor(() => expect(screen.getByTestId('chat-empty')).toBeTruthy());
+    expect(r.getPathname()).toBe('/chat');
+    expect(mockedChat.getTimeline).toHaveBeenCalled();
   });
 
   it('/plan renders Plan week for an active pact (W7)', async () => {

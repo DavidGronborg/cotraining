@@ -1,6 +1,7 @@
 // Screen 5, Today (`/`). With no pact the only content is the invite path (AC-8.5): one heading, one line and
 // one key to `/invite`, nothing of a pact. With a pact: both people (Cast), the streak chip once the pact is
-// active (the server's `streak_state`, a link to `/streak`, since wp6-streak-recap-mobile; TodayStreak) and the
+// active (the server's `streak_state`, a link to `/streak`, since wp6-streak-recap-mobile; TodayStreak), the link to
+// the pair chat once there is a partner (`/chat`, screen 16, since wp4b-mobile-chat; ChatLink) and the
 // one primary key that is owed (AC-8.3): Sign the terms, Share invite, or none; and the Plan your week key to `/plan`
 // once the pact is active. Since wp5-manual-checkin-mobile an active pact also reads this week and the week before
 // (W7 check-in-mobile decision 4, superseding plan-week decision 7 for Today): "This week" shows my progress, my
@@ -31,6 +32,7 @@ import { planningErrorKind } from '../../lib/api/planning';
 import { useSession } from '../../lib/auth/session';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
+import { ChatLink } from '../chat/ChatLink';
 import { CheckInPanel } from '../checkin/CheckInPanel';
 import { myLiveSession, pendingForMe, previousWeekStart, verdictOf } from '../checkin/verdict';
 import { VerdictLine } from '../checkin/VerdictLine';
@@ -237,6 +239,7 @@ export default function TodayScreen(): ReactElement {
         />
         {alone && <Text style={ui.body}>{t('pactTerms.waitingJoin')}</Text>}
         {pact.status === 'active' && <TodayStreak pact={pact} />}
+        <ChatLink pact={pact} me={me} />
         {pact.status === 'paused' && <Text style={ui.body}>{t('today.paused')}</Text>}
         {pact.status === 'completed' && <Text style={ui.body}>{t('today.completed')}</Text>}
         {unknownSide && (
