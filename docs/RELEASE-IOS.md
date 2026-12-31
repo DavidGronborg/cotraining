@@ -1,6 +1,6 @@
 # Releasing the iOS app to TestFlight (internal testing)
 
-David's hand steps, from nothing to the CoTraining shell running on his iPhone through TestFlight internal testing. Every step here is David's: an agent never logs in to Apple or Expo, never runs `eas build` or `eas submit`, and never writes an id, key or token into this repository.
+David's hand steps, from nothing to the CoTraining shell running on his iPhone through TestFlight internal testing. Every step here is David's: an agent never logs in to Apple or Expo, never runs `eas build` or `eas submit`, and never writes a key or token, or any Apple id but the App Store Connect app id David decided on (step 7), into this repository.
 
 Scope: TestFlight **internal** testing only (no beta review, no external testers, no real users under D6). The listing text and privacy-label answers are in `docs/STORE-METADATA.md`, the Play internal track in `docs/RELEASE-ANDROID.md` and the operations runbook in `docs/RUNBOOK.md`; screenshots are still to come.
 
@@ -56,7 +56,7 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
    eas submit -p ios --profile production --latest
    ```
 
-   EAS asks for the Apple ID and the App Store Connect app (from step 3) interactively and can create an App Store Connect API key, which it stores on expo.dev, not here. `submit.production` in `eas.json` holds only the Android track (`internal`, `draft`, `docs/RELEASE-ANDROID.md`) on purpose: no Apple ID, team id or app id is committed, and `apps/mobile/eas-submit.test.ts` fails if one is. Apple processes the build for 5 to 30 minutes.
+   `submit.production.ios.ascAppId` in `eas.json` names the App Store Connect app, `6850206434` (David, 2026-12-31): its numeric Apple ID, not a credential. With it the submit asks nothing; EAS uses the App Store Connect API key it stores on expo.dev, not here (on the first submit it asks for the Apple ID and creates that key). Never submit without it: `eas submit` then reads the bundle id from the local `app.config.ts`, which outside a build is the placeholder `invalid.cotraining.placeholder`, creates a new App Store Connect app for that id and uploads there, and Apple rejects the binary (ITMS-90053, ITMS-90055; seen 2026-12-31 with build 7). If the id is ever removed, set `COTRAINING_IOS_BUNDLE_ID=dk.dsgit.cotraining` in the shell before submitting. Nothing else Apple's is committed: no Apple ID, team id or key, and `apps/mobile/eas-submit.test.ts` fails if one is. `submit.production.android` holds the Android track (`internal`, `draft`, `docs/RELEASE-ANDROID.md`). Apple processes the build for 5 to 30 minutes.
 
 8. **Add himself as an internal tester and install.** In App Store Connect, the app, *TestFlight*, *Internal Testing*, *+* to create a group (for example "Team"), add David's App Store Connect user, and add the processed build to the group. Install the *TestFlight* app on the iPhone, sign in with the same Apple ID, accept the invite, and install CoTraining. Internal testing needs no beta review.
 

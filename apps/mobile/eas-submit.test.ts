@@ -1,10 +1,13 @@
 // The submit profiles in eas.json (W10, slice wp10-runbook-release-config).
 //
 // Rule: eas.json submits Android to the Play internal track as a draft, names no credential, key file or store
-// id, carries no iOS key in any submit profile, and its production build profile raises the Android version
-// code (android.autoIncrement, with cli.appVersionSource: remote), so Play accepts every new upload. The Google
-// service account key lives on expo.dev (the project's Android credentials) and in Google Cloud; the Apple
-// answers stay interactive (docs/RELEASE-ANDROID.md, docs/RELEASE-IOS.md step 7). The EXPO_PUBLIC_DEV_SIGNIN
+// id but one, and its production build profile raises the Android version code (android.autoIncrement, with
+// cli.appVersionSource: remote), so Play accepts every new upload. The one store id is submit.production.ios's
+// ascAppId, the numeric Apple ID of the App Store Connect app (David, 2026-12-31, DECISIONS "David's
+// decisions"): it is not a credential, and without it eas submit reads the bundle id from the local config,
+// which outside a build is the placeholder, and creates a stray App Store Connect app for it. The App Store
+// Connect API key stays on expo.dev and the Google service account key on expo.dev and in Google Cloud
+// (docs/RELEASE-ANDROID.md, docs/RELEASE-IOS.md step 7). The EXPO_PUBLIC_DEV_SIGNIN
 // rule for the build profiles is guarded in app.config.test.ts, not here.
 //
 // The deny-lists below hold key names and file suffixes only: never a real id or key path.
@@ -25,7 +28,6 @@ const CREDENTIAL_KEYS = [
   'ascApiKeyIssuerId',
   'appleId',
   'appleTeamId',
-  'ascAppId',
   'companyName',
 ];
 
@@ -68,9 +70,15 @@ describe('eas.json submit profiles', () => {
     expect(found).toEqual([]);
   });
 
-  it('has no iOS submit profile in any submit profile: the Apple answers stay interactive', () => {
+  it('names the App Store Connect app by its numeric Apple ID in the production iOS profile, and nothing else', () => {
+    const ios = eas.submit.production.ios as Record<string, Json> | undefined;
+    expect(Object.keys(ios ?? {})).toEqual(['ascAppId']);
+    expect(String(ios?.ascAppId)).toMatch(/^[0-9]{9,10}$/);
+  });
+
+  it('has an iOS submit profile only in production', () => {
     const found = Object.entries(eas.submit)
-      .filter(([, profile]) => Object.keys(profile).includes('ios'))
+      .filter(([name, profile]) => name !== 'production' && Object.keys(profile).includes('ios'))
       .map(([name]) => name);
     expect(found).toEqual([]);
   });

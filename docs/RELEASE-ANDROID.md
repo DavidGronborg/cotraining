@@ -8,7 +8,7 @@ These steps are written from Expo's documented submit options (checked 2026-12-2
 
 ## What the repository already holds
 
-- `apps/mobile/eas.json` `submit.production.android`: `track: internal` and `releaseStatus: draft`. Nothing else: no service account key path, no application id. `apps/mobile/eas-submit.test.ts` fails when a credential key, a key file name or an iOS key in any submit profile is added, or when the production build profile loses the Android version code increment.
+- `apps/mobile/eas.json` `submit.production.android`: `track: internal` and `releaseStatus: draft`. Nothing else: no service account key path, no application id. `apps/mobile/eas-submit.test.ts` fails when a credential key, a key file name or an iOS submit profile other than production's `ascAppId` (`docs/RELEASE-IOS.md` step 7) is added, or when the production build profile loses the Android version code increment.
 - The three build profiles (`development`, `preview`, `production`), shared with iOS. They set no Android variable yet; `production` raises the iOS build number and the Android version code (`ios.autoIncrement`, `android.autoIncrement`); see the prerequisite below.
 
 ## Prerequisite: the application id
