@@ -408,6 +408,34 @@ describe('profile and sign-out', () => {
     expect(stored()).toBeNull();
     expect(s.getState().status).toBe('signed-out');
   });
+
+  it('runs the before-sign-out hook first, while authed still has the bearer (WP7 push)', async () => {
+    const { deps, order } = fakeDeps(live('1'));
+    const s = createSessionStore({
+      ...deps,
+      beforeSignOut: async () => {
+        order.push('hook');
+        await s.getState().authed(async (bearer) => order.push(`bearer:${bearer}`));
+      },
+    });
+    deps.api.signOut.mockImplementation(async () => {
+      order.push('logout');
+    });
+    await s.getState().bootstrap();
+    await s.getState().signOut();
+    expect(order).toEqual(['hook', `bearer:${opaque('access-1')}`, 'logout', 'clear']);
+    expect(s.getState().status).toBe('signed-out');
+  });
+
+  it('a rejecting before-sign-out hook does not stop the sign-out', async () => {
+    const { deps, stored } = fakeDeps(live('1'));
+    const s = createSessionStore({ ...deps, beforeSignOut: () => Promise.reject(new Error('synthetic')) });
+    await s.getState().bootstrap();
+    await s.getState().signOut();
+    expect(deps.api.signOut).toHaveBeenCalledWith(BASE, opaque('refresh-1'));
+    expect(stored()).toBeNull();
+    expect(s.getState().status).toBe('signed-out');
+  });
 });
 
 describe('authed: the one bearer path for feature calls (W5 decision 1)', () => {

@@ -1,7 +1,8 @@
 // Screen 22, Settings, through the real session store with the typed /v1/me client and the token store mocked.
 // States per UX-SPEC 5 (loading, load error, offline, saved, "Couldn't save. Retry."), the policy rows, sign-out,
 // the data section (Download my data, Delete my account; W11, wp9-retract-and-retention-mobile, whose own tests are in
-// features/account/), and the negative control that stays: no push control renders (WP7).
+// features/account/), the Notifications section (WP7, wp7-push-client) and its negative control, narrowed: push copy
+// renders only inside that section.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -16,6 +17,7 @@ import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
+import { usePushStore } from '../../lib/push/store';
 import { me, opaque } from '../../lib/testing/fixtures';
 import SettingsScreen, { asLocale } from './SettingsScreen';
 
@@ -47,6 +49,14 @@ jest.mock('expo-router', () => {
   };
 });
 const mockNavigate = jest.fn();
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(),
+  requestPermissionsAsync: jest.fn(),
+  getExpoPushTokenAsync: jest.fn(),
+  unregisterForNotificationsAsync: jest.fn(async () => {}),
+}));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const mockedNotifications = require('expo-notifications') as { requestPermissionsAsync: jest.Mock };
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/me', () => ({ getMe: jest.fn(), updateMe: jest.fn() }));
 jest.mock('../../lib/api/account', () => ({
@@ -78,14 +88,15 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-/** Every text and accessibility label in the rendered tree. */
-function everything(): string[] {
+/** Every text and accessibility label in the rendered tree, leaving out the subtree whose testID is `skip`. */
+function everything(skip?: string): string[] {
   const out: string[] = [];
   const walk = (node: unknown): void => {
     if (typeof node === 'string') out.push(node);
     else if (Array.isArray(node)) node.forEach(walk);
     else if (node !== null && typeof node === 'object') {
       const n = node as { props?: Record<string, unknown>; children?: unknown };
+      if (skip !== undefined && n.props?.testID === skip) return;
       const label = n.props?.accessibilityLabel;
       if (typeof label === 'string') out.push(label);
       walk(n.children ?? null);
@@ -96,12 +107,14 @@ function everything(): string[] {
 }
 
 const FORBIDDEN = /push|notifikation|notification/i;
+const pushAsk = usePushStore.getState().ask;
 
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mockConstants.expoConfig = { extra: {} };
   useSession.setState({ status: 'signed-in', me: me(), notice: null, pending: null });
+  usePushStore.setState({ permission: null, ask: pushAsk });
 });
 
 afterEach(async () => {
@@ -294,19 +307,23 @@ describe('Settings (screen 22): the data section (WP9)', () => {
   });
 });
 
-describe('Settings (screen 22): the WP7 negative control', () => {
+describe('Settings (screen 22): the WP7 negative control, narrowed to the one Notifications section', () => {
   checkEachTest();
-  it('renders no push control (WP7)', async () => {
+  it('renders push copy only inside the Notifications section', async () => {
     mockConstants.expoConfig = { extra: { linkDomain: 'links.synthetic.test' } };
+    usePushStore.setState({ permission: 'undetermined' });
     await render(<SettingsScreen />, { wrapper });
-    const inDanish = everything();
+    const inDanish = everything('settings-push');
     expect(inDanish).toContain(da.settings.language);
+    expect(screen.getByTestId('settings-push')).toBeTruthy();
     await act(async () => {
       await useLocaleStore.getState().setLocale('en');
     });
-    const inEnglish = everything();
+    const inEnglish = everything('settings-push');
     expect(inEnglish).toContain(en.settings.language);
     expect([...inDanish, ...inEnglish].filter((s) => FORBIDDEN.test(s))).toEqual([]);
+    // The control is live: the whole tree does hold push copy, inside the section.
+    expect(everything().filter((s) => FORBIDDEN.test(s)).length).toBeGreaterThan(0);
   });
 
   it('holds no push key in the settings or data-section copy', () => {
@@ -319,3 +336,62 @@ describe('Settings (screen 22): the WP7 negative control', () => {
     expect(keys.filter((k) => /push/i.test(k))).toEqual([]);
   });
 });
+
+describe('Settings (screen 22): Notifications (WP7)', () => {
+  checkEachTest();
+  it('undetermined offers Turn on, and a press asks once', async () => {
+    const ask = jest.fn(async () => {});
+    usePushStore.setState({ permission: 'undetermined', ask });
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.getByRole('header', { name: da.push.section })).toBeTruthy();
+    expect(screen.getByTestId('settings-push-state').props.children).toBe(da.push.state.undetermined);
+    await userEvent.setup().press(screen.getByRole('button', { name: da.push.turnOn }));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('settings-push-open-settings')).toBeNull();
+  });
+
+  it.each(['denied', 'blocked'] as const)('%s offers Open settings, which opens the system settings', async (state) => {
+    const spy = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    usePushStore.setState({ permission: state });
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.getByTestId('settings-push-state').props.children).toBe(da.push.state[state]);
+    expect(screen.queryByTestId('settings-push-turn-on')).toBeNull();
+    await userEvent.setup().press(screen.getByRole('link', { name: da.push.openSettings }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it.each(['granted', 'unsupported'] as const)('%s shows its state line and no row', async (state) => {
+    usePushStore.setState({ permission: state });
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.getByTestId('settings-push-state').props.children).toBe(da.push.state[state]);
+    expect(screen.queryByTestId('settings-push-turn-on')).toBeNull();
+    expect(screen.queryByTestId('settings-push-open-settings')).toBeNull();
+  });
+
+  it('before the first read shows the header alone', async () => {
+    usePushStore.setState({ permission: null });
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.getByRole('header', { name: da.push.section })).toBeTruthy();
+    expect(screen.queryByTestId('settings-push-state')).toBeNull();
+  });
+
+  it('rendering never asks for the permission', async () => {
+    const ask = jest.fn(async () => {});
+    usePushStore.setState({ permission: 'undetermined', ask });
+    await render(<SettingsScreen />, { wrapper });
+    expect(ask).not.toHaveBeenCalled();
+    expect(mockedNotifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('is in English too', async () => {
+    usePushStore.setState({ permission: 'blocked' });
+    await act(async () => {
+      await useLocaleStore.getState().setLocale('en');
+    });
+    await render(<SettingsScreen />, { wrapper });
+    expect(screen.getByRole('header', { name: en.push.section })).toBeTruthy();
+    expect(screen.getByTestId('settings-push-state').props.children).toBe(en.push.state.blocked);
+  });
+});
+

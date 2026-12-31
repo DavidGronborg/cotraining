@@ -626,4 +626,39 @@ export const da = {
     release: 'Frigiv',
     commandError: 'Kunne ikke gemme. Prøv igen.',
   },
+  // Push (W14b, wp7-push-client): Settings' Notifications row, the Android channel names and the iOS button labels.
+  // Drafted unattended, for David's read (UX-SPEC 11). The `action` labels are the server's push_copy.ACTION_LABELS,
+  // word for word (lib/push/channels.test.ts compares them).
+  push: {
+    section: 'Notifikationer',
+    state: {
+      granted: 'Notifikationer er slået til på denne enhed.',
+      undetermined: 'Få besked, når din partner træner, og når det er tid til din træning.',
+      denied: 'Notifikationer er slået fra. Du kan slå dem til i telefonens indstillinger.',
+      blocked: 'Notifikationer er slået fra i telefonens indstillinger.',
+      unsupported: 'Notifikationer virker ikke på denne enhed endnu.',
+    },
+    turnOn: 'Slå notifikationer til',
+    openSettings: 'Åbn indstillinger',
+    channel: {
+      snapNow: 'Snap nu',
+      reminders: 'Påmindelser',
+      nudges: 'Fra din partner',
+    },
+    action: {
+      plan_week: 'Planlæg ugen',
+      view_week: 'Se ugen',
+      start_session: 'Start passet',
+      nudge: 'Giv et skub',
+      react: 'Reagér',
+      snap_now: 'Snap nu',
+      verify: 'Godkend',
+      view: 'Se svaret',
+      call_out: 'Kald op',
+      prove_it: 'Vis det',
+      rescue: 'Red passet',
+      week_recap: 'Se ugen samlet',
+      open_chat: 'Åbn chatten',
+    },
+  },
 };

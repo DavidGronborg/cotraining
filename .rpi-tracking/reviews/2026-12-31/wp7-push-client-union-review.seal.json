@@ -1,0 +1,262 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp7-push-client",
+  "run": "wf-wave-wp7-push-client",
+  "label": "union-review:wp7-push-client",
+  "sealedAt": "2026-12-31T15:46:40.465Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-31/wf-wave-wp7-push-client-union-review.md",
+    "sha256": "580cfc0e49b987c5207f5922032bb604287f627f4e41ff8fb84266a38816e1ae"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "232603f3368fca68afb053b27c68a49cb9ff1ea5"
+  },
+  "head": "232603f3368fca68afb053b27c68a49cb9ff1ea5",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "deb5fd832fc71e75fa37d79157486739d7cc900e5b727147d5a50f7596149917",
+  "files": [
+    {
+      "status": "A",
+      "path": "apps/mobile/app.config.push.test.ts",
+      "sha256": "808eb46ef1dda131ee4fe94d17f1f572520ec40cee0b9383c639ead9f7b71d30",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.ts",
+      "sha256": "82c9964b9d3f2cfbdb422d5ce26b37d704af7fef3eb296e79b57c06cc7ae0fdf",
+      "delta": "a24adc4f0707714997182c268ccb43d49a247a18254c923effdf97cce89eeebb"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "beba6e2d1401614de1c8b5281ecd6daf887b4c265442dfc7052302b7c518fc7c",
+      "delta": "c7c717fec614bb80afd74ee3e3245e1aff92f0ac7844fe4707c5ae04e40ef371"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/settings/SettingsScreen.test.tsx",
+      "sha256": "d03e1865612f9e1105a53b54ecb4b0d03eba1fdd3e218aa31984f38e24bafba8",
+      "delta": "aea3afbfe0198f9977e6fedf079f8ce3b8cd363506bd92668fd84ff959da3a96"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/settings/SettingsScreen.tsx",
+      "sha256": "9f40f39cd0ddd8598cfdeb483341485629d77f96fd6621989e1d42f9d416ee5c",
+      "delta": "5faaeeaffd35c19820fc1171c22721ef4591dce21b64d054f2a9c4be9f13ef38"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/me.ts",
+      "sha256": "a94bb844fe505b7ab0a6db73014b2bf2611aac98c46bf8c887d34dd87925de0f",
+      "delta": "04982ce523539a6305e87964fd3d0111bb9cc67784e01eb2a7fd529867717cc9"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/session.test.ts",
+      "sha256": "b7248c8ad4b4f7365f22b80f0ae38b68933aba022b17835afee060173ecff424",
+      "delta": "7acf187ffe5756bc00a7d451546b125bc8d311f356d43cf13129ac03e376f647"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/session.ts",
+      "sha256": "fe1df3ee719b84a807731c35a20d7c296e018f95e3410cc139d6665246a7e968",
+      "delta": "6212037b826d7afac66088b30290d767d0af61f2c6355690de8041ce4813ca85"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/sign-out-hooks.test.ts",
+      "sha256": "a89b2e4ebb77eae1ce24a577947187381720e8bb88453a75ef377273015f5cff",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/sign-out-hooks.ts",
+      "sha256": "d165ae32dfe81bbea0fbf427d409e3d32fcb115e5631371330574e54f782d33b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "9e9b058debd3cac60b55873dd22b4cb330982be64dabe2369c432f1b083aa246",
+      "delta": "9af7a62c870eff70af1c4e836b6c8a0886a86bcd7a9f66d6c1e96db2a042d83a"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "a555ee1cea63e1883f1eecaa304caf589fbfbeb53eade09fd19438a9ffb4c2d8",
+      "delta": "687abaf1d30388fe299deddbd8db354128929af7b116b3d49f4373bebf18c1fc"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/PushLifecycle.test.tsx",
+      "sha256": "b242efa6bce66640bfeacf05c439ec39548a91e31e995f7711cefea2d7df7c5d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/PushLifecycle.tsx",
+      "sha256": "0c3798ccff16b16ee3485fa8cf579bae78a0bf66333f3c16952f35931a4e1ee6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/boundary.test.ts",
+      "sha256": "f70e8c77d4a2b9e6bcac550dfbb878cd5b116bfde7c588077f4cab97c9949803",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/channels.test.ts",
+      "sha256": "5a23cb53fafc10683d42aea66f44b3818d3504381edc1c9a31438920fea84e32",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/channels.ts",
+      "sha256": "b61d69cfbf1acb6301434e585f6560724679277c1aa59e83d18e5782142c8bcf",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/links.test.ts",
+      "sha256": "aca7101b31299ebb74ca1bdedba87497124aded88657c329e0e42cdb46b9561b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/links.ts",
+      "sha256": "ac275d4271e7beec48be5ac7a09b318f323cb6965af6c9cd2c8bb1814bcd3169",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/permission.test.ts",
+      "sha256": "fcea496273ac4fdf581e86109ba6ea876f4507be7c44b4dedb2350d4bf4640ff",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/permission.ts",
+      "sha256": "b21d2e0cb090d494ede365abeedfbeabc83d2db8f0d874dab0a122b30b685c9c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/store.test.ts",
+      "sha256": "d59a48549f6f318f37b35ba37cc2c9a8225c21b64f54ea7cd3802f332d43414a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/store.ts",
+      "sha256": "3022ddfcb5d56e9f05dbf6f8c41800e12b4f7b8c087d4dc53a0c960bb1d192c5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/token.test.ts",
+      "sha256": "641b532e4dd846eb55c5a2a37af5143cd967397555179db1ba98fcee5f4f748b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/token.ts",
+      "sha256": "1d27d9eaf084bf8a84fa64ada73f55103f75f4c92141d411e44fcadde556271f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/triggers.test.ts",
+      "sha256": "1b3156035b416f3e07042766f33b1eced590c743dde9c110546c3458889a0372",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/push/triggers.ts",
+      "sha256": "a102a9d3cb265da782eac63cc5f9fa959cd71e9b964af7b4290d36d1717f11ad",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/package.json",
+      "sha256": "866b209a7b2e2d5d225689d320fae60db5d7fd7a6cfc031ff864cdb870ef62d8",
+      "delta": "1b0827241e5462cb609c8f449d352eb060bca190ab7a7f2b9ff6c0b8141f32e0"
+    },
+    {
+      "status": "M",
+      "path": "package-lock.json",
+      "sha256": "bda1580ed4cbace804928a9e0602774264dfb9de71ba9d11c8e141f28ef55bcb",
+      "delta": "e00d3b3777873a7e0f909f0764ca58e5d4352b44d88df5fe6ce936cf8db44a75"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp7-push-client-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp7-push-client.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp7-push-client-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp7-push-client-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp7-push-client-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp7-push-client-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -22,6 +22,7 @@ import { type Locale, LOCALES } from '../i18n';
 import { useLocaleStore } from '../i18n/locale-store';
 import { useAdminSession } from './admin-session';
 import { deviceTimeZone } from './device-zone';
+import { runBeforeSignOut } from './sign-out-hooks';
 import * as tokenStore from './token-store';
 import type { StoredTokens } from './token-store';
 
@@ -55,6 +56,8 @@ export type SessionDeps = {
   locale: () => Locale;
   applyLocale: (locale: Locale) => Promise<void>;
   timeZone: () => string | undefined;
+  /** Runs while the bearer is still valid, before the logout (lib/auth/sign-out-hooks.ts; WP7 push). */
+  beforeSignOut?: () => Promise<void>;
 };
 
 export type SessionState = {
@@ -119,6 +122,7 @@ export const defaultDeps: SessionDeps = {
   locale: () => useLocaleStore.getState().locale,
   applyLocale: (locale) => useLocaleStore.getState().setLocale(locale),
   timeZone: () => deviceTimeZone(),
+  beforeSignOut: () => runBeforeSignOut(),
 };
 
 export function createSessionStore(deps: SessionDeps = defaultDeps) {
@@ -304,6 +308,8 @@ export function createSessionStore(deps: SessionDeps = defaultDeps) {
       },
 
       signOut: async () => {
+        // Before anything is revoked: a hook may still make a bearer call (the push device's DELETE).
+        if (deps.beforeSignOut !== undefined) await deps.beforeSignOut().catch(() => undefined);
         generation += 1;
         signingOut = true;
         try {

@@ -13,6 +13,11 @@
 //                              (ios.associatedDomains `applinks:<host>` and extra.linkDomain). No default: unset,
 //                              invites use the `cotraining://i/{code}` scheme only. A malformed value throws in
 //                              an EAS build and is ignored outside one.
+//   COTRAINING_PUSH            exactly `on` adds push (WP7, cotraining-D12): the expo-notifications plugin, whose
+//                              `aps-environment` is `production` in the production profile and `development` in every
+//                              other, and extra.push, which the app reads before it asks. Otherwise the plugin is
+//                              marked as already run, so the copy Expo's prebuild applies for an installed package
+//                              writes nothing and the build needs no push capability on its App ID.
 //
 // When either profile variable is set this is an EAS build and the config is strict: a missing or
 // malformed id throws, so no build is ever signed with a placeholder. Outside a build (tests,
@@ -21,10 +26,11 @@
 // (localhost, loopback or a private network), because the phone could never reach it: TestFlight
 // build 1 shipped calling localhost. The development profile keeps the local default.
 //
-// No camera, microphone, photo library or push permission is declared (D6). This file imports no
-// other repository file, so Expo's config loader only has to evaluate this one.
+// No camera, microphone or photo library permission is declared (D6). Push is declared only with
+// COTRAINING_PUSH=on (cotraining-D12 lifted D6's build lock for push on David's devices with synthetic
+// testers). This file imports no other repository file, so Expo's config loader only has to evaluate this one.
 import type { ConfigContext, ExpoConfig } from 'expo/config';
-import { type ConfigPlugin, withEntitlementsPlist } from 'expo/config-plugins';
+import { type ConfigPlugin, History, withEntitlementsPlist } from 'expo/config-plugins';
 
 type Env = Record<string, string | undefined>;
 
@@ -46,6 +52,16 @@ export const stripAppleSignInEntitlement: ConfigPlugin = (config) =>
     mod.modResults = withoutAppleSignIn(mod.modResults) as typeof mod.modResults;
     return mod;
   });
+
+// Without COTRAINING_PUSH, the push plugin is recorded as run. Expo's prebuild applies expo-notifications' plugin
+// whenever the package is installed, and that plugin writes `aps-environment`; it is a run-once plugin, so a
+// history entry under its name makes the auto-applied copy a no-op. No mod is registered, so the Apple strip above
+// stays the config's only entitlements mod.
+export const PUSH_PLUGIN = 'expo-notifications';
+export const PUSH_OFF_MARK = 'off: COTRAINING_PUSH is not on';
+
+export const withoutPush: ConfigPlugin = (config) =>
+  History.addHistoryItem(config, { name: PUSH_PLUGIN, version: PUSH_OFF_MARK });
 
 const PLACEHOLDER_BUNDLE_ID = 'invalid.cotraining.placeholder';
 const DEFAULT_API_BASE_URL = 'http://localhost:4710';
@@ -87,6 +103,7 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
   const apiBaseUrl = apiBaseUrlSet ?? DEFAULT_API_BASE_URL;
   const devSignIn = value(env, 'EXPO_PUBLIC_DEV_SIGNIN') === 'on';
   const appleSignIn = value(env, 'COTRAINING_APPLE_SIGNIN') === 'on';
+  const push = value(env, 'COTRAINING_PUSH') === 'on';
   const googleIosClientId = value(env, 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
   const linkDomainSet = value(env, 'COTRAINING_LINK_DOMAIN');
   const linkDomain = linkDomainSet !== undefined && LINK_DOMAIN_PATTERN.test(linkDomainSet) ? linkDomainSet : undefined;
@@ -143,11 +160,13 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       ['expo-secure-store', { faceIDPermission: false }],
       'expo-web-browser',
       ...(appleSignIn ? ['expo-apple-authentication'] : []),
+      ...(push ? [[PUSH_PLUGIN, { mode: profile === 'production' ? 'production' : 'development' }] as [string, unknown]] : []),
     ],
     extra: {
       apiBaseUrl,
       devSignIn,
       appleSignIn,
+      ...(push ? { push: true } : {}),
       ...(googleIosClientId !== undefined ? { googleIosClientId } : {}),
       ...(linkDomain !== undefined ? { linkDomain } : {}),
       ...(projectId !== undefined ? { eas: { projectId } } : {}),
@@ -155,7 +174,8 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
   };
   // Without the flag, strip the entitlement that the auto-applied Apple plugin writes. Registered on the
   // config itself, before any plugin, this entitlements mod runs after every plugin's (mods chain in reverse).
-  return appleSignIn ? config : stripAppleSignInEntitlement(config);
+  const signed = appleSignIn ? config : stripAppleSignInEntitlement(config);
+  return push ? signed : withoutPush(signed);
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => buildConfig(process.env, config);

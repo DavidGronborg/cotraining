@@ -622,4 +622,38 @@ export const en: typeof da = {
     release: 'Release',
     commandError: "Couldn't save. Try again.",
   },
+  // Push (W14b, wp7-push-client); drafted unattended, for David's read (UX-SPEC 11). `action` is the server's
+  // push_copy.ACTION_LABELS, word for word.
+  push: {
+    section: 'Notifications',
+    state: {
+      granted: 'Notifications are on for this device.',
+      undetermined: 'Hear when your partner trains, and when it is time for your session.',
+      denied: "Notifications are off. You can turn them on in your phone's settings.",
+      blocked: "Notifications are turned off in your phone's settings.",
+      unsupported: "Notifications don't work on this device yet.",
+    },
+    turnOn: 'Turn on notifications',
+    openSettings: 'Open settings',
+    channel: {
+      snapNow: 'Snap now',
+      reminders: 'Reminders',
+      nudges: 'From your partner',
+    },
+    action: {
+      plan_week: 'Plan week',
+      view_week: 'View week',
+      start_session: 'Start session',
+      nudge: 'Nudge',
+      react: 'React',
+      snap_now: 'Snap now',
+      verify: 'Verify',
+      view: 'View',
+      call_out: 'Call out',
+      prove_it: 'Prove it',
+      rescue: 'Rescue',
+      week_recap: 'Week recap',
+      open_chat: 'Open chat',
+    },
+  },
 };

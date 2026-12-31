@@ -1,8 +1,10 @@
 // Screen 22, Settings (`/settings`), as a shell: the language (saved to /v1/me through the session's typed
 // `updateProfile`), a link to the profile for name and timezone, the policy pages, the data section and sign-out.
 // The data section (Download my data and Delete my account, features/account/) came with WP9 in W11 (slice
-// wp9-retract-and-retention-mobile). What it still leaves out: push and quiet-hours settings come with WP7; nothing
-// here reads `me.devices` or calls a push API, and `SettingsScreen.test.tsx` fails if a push control renders.
+// wp9-retract-and-retention-mobile). The Notifications section came with WP7 in W14b (slice wp7-push-client): one
+// state line and at most one row, Turn on (the app's only notification permission ask, lib/push/permission.ts) or
+// Open settings after a refusal; `SettingsScreen.test.tsx` fails if push copy renders anywhere else. Quiet hours and
+// per-kind switches wait for a preferences API; nothing here reads `me.devices`.
 // States per UX-SPEC 5: loading and an error or offline profile read with Retry,
 // "Couldn't save. Retry." on a failed save, and the saved confirmation as inline text in a polite live region,
 // never a Modal or a sheet (the camera-live pill must stay visible: components/modal-guard.test.ts).
@@ -18,6 +20,8 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import type { Me, MePatch } from '../../lib/api/me';
 import { type Outcome, useSession } from '../../lib/auth/session';
 import { LOCALES, type Locale } from '../../lib/i18n';
+import { openSystemSettings } from '../../lib/push/permission';
+import { usePushStore } from '../../lib/push/store';
 import { theme } from '../../lib/theme';
 import { DeleteAccountPanel } from '../account/DeleteAccountPanel';
 import { DownloadDataPanel } from '../account/DownloadDataPanel';
@@ -66,6 +70,60 @@ function PolicyRow({ kind, locale }: { kind: PolicyKind; locale: Locale }): Reac
     >
       <Text style={ui.link}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Screen 22's Notifications section (WP7): the permission in words, and the one thing the user can do about it. */
+function NotificationsSection(): ReactElement {
+  const { t } = useTranslation();
+  const permission = usePushStore((s) => s.permission);
+  const ask = usePushStore((s) => s.ask);
+  const [asking, setAsking] = useState(false);
+  // null until the push lifecycle's first read (lib/push/PushLifecycle.tsx): the header alone, no guess.
+  const state = permission;
+  const turnOn = async () => {
+    setAsking(true);
+    try {
+      await ask();
+    } finally {
+      setAsking(false);
+    }
+  };
+  return (
+    <View style={ui.block} testID="settings-push">
+      <Text style={ui.label} accessibilityRole="header">
+        {t('push.section')}
+      </Text>
+      {state !== null ? (
+        <Text testID="settings-push-state" accessibilityLiveRegion="polite" accessibilityRole="text" style={ui.body}>
+          {t(`push.state.${state}`)}
+        </Text>
+      ) : null}
+      {state === 'undetermined' ? (
+        <Pressable
+          testID="settings-push-turn-on"
+          accessibilityRole="button"
+          accessibilityLabel={t('push.turnOn')}
+          accessibilityState={{ disabled: asking }}
+          disabled={asking}
+          onPress={() => void turnOn()}
+          style={[ui.block, ui.linkTarget]}
+        >
+          <Text style={ui.link}>{t('push.turnOn')}</Text>
+        </Pressable>
+      ) : null}
+      {state === 'denied' || state === 'blocked' ? (
+        <Pressable
+          testID="settings-push-open-settings"
+          accessibilityRole="link"
+          accessibilityLabel={t('push.openSettings')}
+          onPress={() => void openSystemSettings()}
+          style={[ui.block, ui.linkTarget]}
+        >
+          <Text style={ui.link}>{t('push.openSettings')}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -129,6 +187,7 @@ function SettingsBody({ me }: { me: Me }): ReactElement {
         </View>
       ) : null}
       <TextLink href="/profile" label={t('settings.profile')} testID="settings-profile" />
+      <NotificationsSection />
       <View style={ui.block}>
         <Text style={ui.label} accessibilityRole="header">
           {t('settings.policies')}

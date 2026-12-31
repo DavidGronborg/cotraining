@@ -14,6 +14,7 @@ import { useCurrentPact } from '../features/pact/queries';
 import { devSignInEnabled } from '../lib/auth/flags';
 import { type SessionStatus, useSession } from '../lib/auth/session';
 import { usePendingInvite } from '../lib/pact/pending-invite';
+import { PushLifecycle } from '../lib/push/PushLifecycle';
 import { queryClient } from '../lib/query-client';
 import { theme } from '../lib/theme';
 
@@ -95,6 +96,16 @@ function useForgetOnSignOut(status: SessionStatus) {
   }, [status]);
 }
 
+/** The push lifecycle (WP7) with what a tapped notification needs: the session, the pact and a ready navigator. */
+function PushMount() {
+  const status = useSession((s) => s.status);
+  const signedIn = status === 'signed-in';
+  const current = useCurrentPact(signedIn);
+  const navReady = useRootNavigationState()?.key !== undefined;
+  const ready = navReady && status !== 'loading' && status !== 'age-needed' && (!signedIn || !current.isPending);
+  return <PushLifecycle signedIn={signedIn} hasPact={current.pact !== null} ready={ready} />;
+}
+
 // The session decides which routes exist (Stack.Protected): a route whose guard is false cannot be
 // reached by any link or URL. The D8 test sign-in route exists only while extra.devSignIn is on, the same
 // flag the welcome link reads, and only while signed out (routes.test.tsx is the negative control). While the session
@@ -131,6 +142,7 @@ export default function RootLayout() {
       </View>
       <LiveAnnouncer />
       <CameraLivePill />
+      <PushMount />
     </QueryClientProvider>
   );
 }

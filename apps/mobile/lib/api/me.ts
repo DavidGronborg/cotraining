@@ -42,7 +42,7 @@ export async function updateMe(baseUrl: string, bearer: string, patch: MePatch, 
   return asMe(await requestJson(baseUrl, 'PATCH', '/v1/me', patch, { fetchImpl, bearer }));
 }
 
-/** Not called in this slice: it needs a push token, which WP7 supplies (W4 decision 9). */
+/** This device's push registration: an upsert keyed by the Expo push token; lib/push/store.ts calls it (WP7). */
 export async function registerDevice(
   baseUrl: string,
   bearer: string,
