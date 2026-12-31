@@ -300,3 +300,37 @@ def test_a_misconfigured_sender_makes_the_graph_unavailable(
         build_container()
     assert str(caught.value) == "AuthNotConfigured"
     assert engines == []  # refused before any engine exists
+
+
+def test_the_moment_builders_are_off_without_their_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # W15b: no database, no moment pass and no wake; compose's moment service stays idle.
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+    assert composition.build_moment_pass(DEFAULTS, {}) is None
+    assert composition.build_moment_wake(DEFAULTS, {}) is None
+
+
+def test_the_wake_is_off_with_a_database_but_no_identity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "COTRAINING_DATABASE_URL",
+        "postgresql+asyncpg://ct_jobs:dev-only-not-a-secret@127.0.0.1:4711/cotraining",
+    )
+    partial = {"CT_STORAGE_ACCOUNT": "stsynthetic", "AZURE_CLIENT_ID": "client-id-synthetic"}
+    assert composition.build_moment_wake(DEFAULTS, partial) is None
+    full = partial | {
+        "IDENTITY_ENDPOINT": "http://localhost:42356/msi/token",
+        "IDENTITY_HEADER": "identity-header-synthetic",
+    }
+    wake = composition.build_moment_wake(DEFAULTS, full)
+    assert wake is not None  # built without connecting: the engine is lazy
+    moment_pass = composition.build_moment_pass(DEFAULTS, {})
+    assert moment_pass is not None
+    assert moment_pass.wake is None
+    # W15f: the pass's relay ring has the same guard as the tick's doorbell.
+    partial_pass = composition.build_moment_pass(DEFAULTS, partial)
+    assert partial_pass is not None and partial_pass.wake is None
+    full_pass = composition.build_moment_pass(DEFAULTS, full)
+    assert full_pass is not None and full_pass.wake is not None

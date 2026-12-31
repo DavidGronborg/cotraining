@@ -34,7 +34,8 @@
 //     runbook docs/spikes/S-2.md switches it on the running app, never in a committed file);
 //   - MIGRATE-JOB: no manually triggered caj-cotraining-migrate job running alembic;
 //   - TICK-JOB: the tick job without its own database URL secretRef (database-url-jobs, as ct_jobs, through
-//     tickSecretRefs and tickEnv), or the moment or media job with database access
+//     tickSecretRefs and tickEnv); the moment job not on exactly the tick's tickSecretRefs and tickEnv (W15b), or
+//     with any other database access; or the media job with database access
 //     (any job's database references or env, a kvDbUrl*/kvRole* variable, a database-url-/db-password- name).
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument list
@@ -314,7 +315,9 @@ const DB_ACCESS =
 
 /**
  * The tick job's database wiring (W7 wp0-hosted-jobs-db decision 1): its own references and env, carrying
- * COTRAINING_DATABASE_URL by secretRef to database-url-jobs; the moment and media jobs carry no database access.
+ * COTRAINING_DATABASE_URL by secretRef to database-url-jobs. The moment job shares exactly the tick's references
+ * and env (W15b wp4-moment-job: it reads the moments and writes the outbox as ct_jobs) and nothing else that gives
+ * database access; the media job carries no database access.
  */
 export function tickJobProblems(templateText) {
   const tpl = templateText.replace(/\r\n/g, '\n');
@@ -333,7 +336,18 @@ export function tickJobProblems(templateText) {
     if (!/^\s*secrets: tickSecretRefs$/m.test(tick)) problems.push('tick job: secrets is not tickSecretRefs');
     if (!/^\s*env: tickEnv$/m.test(tick)) problems.push('tick job: env is not tickEnv');
   }
-  for (const job of ['momentJob', 'mediaJob']) {
+  const moment = topLevelBlock(tpl, 'resource momentJob ');
+  if (!moment) {
+    problems.push('no resource momentJob');
+  } else {
+    const secrets = /^\s*secrets: tickSecretRefs$/m;
+    const env = /^\s*env: tickEnv$/m;
+    if (!secrets.test(moment)) problems.push('moment job: secrets is not tickSecretRefs');
+    if (!env.test(moment)) problems.push('moment job: env is not tickEnv');
+    const rest = moment.split('\n').filter((l) => !secrets.test(l) && !env.test(l)).join('\n');
+    if (DB_ACCESS.test(rest)) problems.push('momentJob: has other database access');
+  }
+  for (const job of ['mediaJob']) {
     const block = topLevelBlock(tpl, `resource ${job} `);
     if (!block) problems.push(`no resource ${job}`);
     else if (DB_ACCESS.test(block)) problems.push(`${job}: has database access`);
@@ -441,7 +455,8 @@ function selfTest() {
     `param magicLinkBaseUrl = ${Q}https://links.example.test/auth/magic-link${Q}`,
   ].join('\n');
   const job = "name: 'caj-cotraining-migrate'\ntriggerType: 'Manual'\ncommand: ['alembic']\n";
-  // The tick job's wiring in main.bicep's shape, with the moment and media jobs on the shared refs.
+  // The tick job's wiring in main.bicep's shape: the moment job on the tick's refs and env (W15b), the media job
+  // on the shared refs.
   const tickTpl = [
     "var kvDbUrlJobs = 'database-url-jobs'",
     'var tickSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)',
@@ -456,8 +471,8 @@ function selfTest() {
     '          env: tickEnv',
     '}',
     "resource momentJob 'Microsoft.App/jobs@2025-01-01' = {",
-    '      secrets: vaultSecretRefs',
-    '          env: sharedEnv',
+    '      secrets: tickSecretRefs',
+    '          env: tickEnv',
     '}',
     "resource mediaJob 'Microsoft.App/jobs@2025-01-01' = {",
     '      secrets: vaultSecretRefs',
@@ -465,6 +480,13 @@ function selfTest() {
     '}',
     '',
   ].join('\n');
+  // tickTpl with the moment job's secrets and env set, and an optional extra line inside its block.
+  const momentBlock = "resource momentJob 'Microsoft.App/jobs@2025-01-01' = {\n      secrets: tickSecretRefs\n          env: tickEnv\n}";
+  const momentWith = (secrets, envName, extra = '') => {
+    if (!tickTpl.includes(momentBlock)) throw new Error('self-test: the moment block not found');
+    const body = [`      secrets: ${secrets}`, `          env: ${envName}`, ...(extra ? [extra] : [])].join('\n');
+    return tickTpl.replace(momentBlock, `resource momentJob 'Microsoft.App/jobs@2025-01-01' = {\n${body}\n}`);
+  };
   const cases = [
     ['secure param detected', secure.has('pgAdminPassword') && !secure.has('image') ? 0 : -1, 0],
     ['clean parameter text', scanParams(clean, secure).length, 0],
@@ -581,15 +603,19 @@ var x = [
     ['tick env without the database secretRef', tickJobProblems(tickTpl.replace("name: 'COTRAINING_DATABASE_URL'", "name: 'CT_OTHER'")).length, 1],
     ['tick job on the shared refs', tickJobProblems(tickTpl.replace('secrets: tickSecretRefs', 'secrets: vaultSecretRefs')).length, 1],
     ['tickSecretNames without the jobs URL', tickJobProblems(tickTpl.replace('union([kvDbUrlJobs], ', 'union([], ')).length, 1],
-    ['moment job given the tick env', tickJobProblems(tickTpl.replace('env: sharedEnv', 'env: tickEnv')).length, 1],
+    // W15b: the moment job shares exactly the tick's references and env; anything else is refused.
+    ['moment job on the tick refs and env', tickJobProblems(momentWith('tickSecretRefs', 'tickEnv')).length, 0],
+    ['moment job on the shared refs', tickJobProblems(momentWith('vaultSecretRefs', 'tickEnv')).length, 1],
+    ['moment job on the shared env', tickJobProblems(momentWith('tickSecretRefs', 'sharedEnv')).length, 1],
     // Review F-m3: the tick job's env branch, and the media job (the last shared env and shared refs).
     ['tick job on the shared env', tickJobProblems(tickTpl.replace('env: tickEnv', 'env: sharedEnv')).length, 1],
     ['media job given the tick env', tickJobProblems(replaceLast(tickTpl, 'env: sharedEnv', 'env: tickEnv')).length, 1],
-    // Review F-m2: the api's and the migrate job's database access are refused on the moment and media jobs too.
-    ['moment job given the api refs', tickJobProblems(tickTpl.replace('secrets: vaultSecretRefs', 'secrets: apiSecretRefs')).length, 1],
+    // Review F-m2: the api's and the migrate job's database access are refused on the moment and media jobs too
+    // (W15b: beside the moment job's tick refs and env).
+    ['moment job given the api refs', tickJobProblems(momentWith('tickSecretRefs', 'tickEnv', '      secrets: apiSecretRefs')).length, 1],
     ['media job given the api env', tickJobProblems(replaceLast(tickTpl, 'env: sharedEnv', 'env: apiEnv')).length, 1],
     ['media job given the migrate refs', tickJobProblems(replaceLast(tickTpl, 'secrets: vaultSecretRefs', 'secrets: migrateSecretRefs')).length, 1],
-    ['moment job given a role password', tickJobProblems(tickTpl.replace('env: sharedEnv', `env: [\n${env('COTRAINING_DB_PASSWORD_CT_API', 'secretRef: kvRoleApi')}\n]`)).length, 1],
+    ['moment job given a role password', tickJobProblems(momentWith('tickSecretRefs', 'tickEnv', env('COTRAINING_DB_PASSWORD_CT_API', 'secretRef: kvRoleApi'))).length, 1],
     // An empty template: no kv name, no names list, no env entry, and none of the three jobs.
     ['no tick job', tickJobProblems('').length, 6],
   ];

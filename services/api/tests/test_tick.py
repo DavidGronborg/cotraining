@@ -19,6 +19,7 @@ from cotraining.adapters.push.expo import ExpoPushSender
 from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.model import ErasureCounts
 from cotraining.app.erasure.tick import ErasureTick
+from cotraining.app.moment.wake import NONE_DUE, WOKEN, MomentWakeStep
 from cotraining.app.notify.tick import NotifyTick
 from cotraining.app.outbox import DrainReport, OutboxDrainer
 from cotraining.app.pact.commands import PactService
@@ -80,7 +81,13 @@ def test_without_a_drainer_the_tick_is_the_idle_heartbeat(
     lines: list[str] = []
     assert tick.run_tick(DEFAULTS, None, None, log=lines.append) == 0
     assert calls == [("tick", DEFAULTS)]
-    assert lines == [tick.DRAIN_OFF, tick.PLANNING_OFF, tick.RETENTION_OFF, tick.ERASURE_OFF]
+    assert lines == [
+        tick.DRAIN_OFF,
+        tick.PLANNING_OFF,
+        tick.RETENTION_OFF,
+        tick.ERASURE_OFF,
+        tick.WAKE_OFF,
+    ]
 
 
 def test_main_wires_no_drainer_and_no_planner_without_a_database(
@@ -102,13 +109,14 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
         retention: RetentionTick | None = None,
         erasure: ErasureTick | None = None,
         receipts: PushReceiptCheck | None = None,
+        wake: MomentWakeStep | None = None,
     ) -> int:
-        seen.append((drainer, planner, checkin, pacts, notify, retention, erasure, receipts))
+        seen.append((drainer, planner, checkin, pacts, notify, retention, erasure, receipts, wake))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [(None, None, None, None, None, None, None, None)]
+    assert seen == [(None, None, None, None, None, None, None, None, None)]
 
 
 class _RecordingReceipts:
@@ -300,6 +308,7 @@ def test_with_a_drainer_run_tick_runs_the_drain_loop(
         tick.PLANNING_OFF,
         tick.RETENTION_OFF,
         tick.ERASURE_OFF,
+        tick.WAKE_OFF,
         "tick: outbox sent=1 retried=0 given_up=0 held=0",
         "tick: outbox drain failed: RuntimeError",
         "tick stopped",
@@ -385,6 +394,7 @@ def test_with_a_planner_run_tick_runs_the_beat_loop(
         tick.DRAIN_OFF,
         tick.RETENTION_OFF,
         tick.ERASURE_OFF,
+        tick.WAKE_OFF,
         "tick: planning auto_planned=1 locked=2",
         "tick stopped",
     ]
@@ -528,6 +538,7 @@ def test_with_only_a_check_in_run_tick_runs_the_beat_loop(
         tick.PLANNING_OFF,
         tick.RETENTION_OFF,
         tick.ERASURE_OFF,
+        tick.WAKE_OFF,
         CHECKIN_LINE,
         "tick stopped",
     ]
@@ -673,6 +684,7 @@ def test_with_only_completion_run_tick_runs_the_beat_loop(
         tick.PLANNING_OFF,
         tick.RETENTION_OFF,
         tick.ERASURE_OFF,
+        tick.WAKE_OFF,
         "tick: pacts completed=2",
         "tick stopped",
     ]
@@ -866,6 +878,7 @@ def test_with_only_retention_and_erasure_run_tick_runs_the_beat_loop(
     assert lines == [
         tick.DRAIN_OFF,
         tick.PLANNING_OFF,
+        tick.WAKE_OFF,
         RETENTION_LINE,
         ERASURE_LINE,
         "tick stopped",
@@ -1116,3 +1129,64 @@ def test_the_real_reminder_step_names_the_same_steps() -> None:
         uow_factory=FakeUnitOfWork, clock=FixedClock(AT), ids=SequentialIds(), settings=DEFAULTS
     )
     assert tuple(name for name, _ in real.steps()) == _Notify.STEPS
+
+
+class _Wake:
+    """A ``MomentWakeStep`` stand-in: records its beats, rings or raises when told to."""
+
+    def __init__(self, order: list[str], outcomes: list[str | Exception]) -> None:
+        self.order = order
+        self.outcomes = outcomes
+
+    async def beat(self) -> str:
+        self.order.append("wake")
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+async def test_the_moment_wake_runs_first_in_each_beat(tmp_path: Path) -> None:
+    order: list[str] = []
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        planner=_OrderedPlanner(order),  # type: ignore[arg-type]
+        drainer=_OrderedDrainer(order),  # type: ignore[arg-type]
+        wake=_Wake(order, [WOKEN, NONE_DUE]),  # type: ignore[arg-type]
+        stop=_Stop(after=2),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert order[0] == "wake"
+    assert order.count("wake") == 2
+    assert order.index("wake", 1) > order.index("drain")  # the second beat starts with it again
+    assert lines.count("tick: moment wake woken") == 1
+    assert not any("none_due" in line for line in lines)
+
+
+async def test_a_failed_moment_wake_does_not_stop_the_beat(tmp_path: Path) -> None:
+    order: list[str] = []
+    lines: list[str] = []
+    failure = ConnectionError("synthetic put failure: token-synthetic")
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=_OrderedDrainer(order),  # type: ignore[arg-type]
+        wake=_Wake(order, [failure, WOKEN]),  # type: ignore[arg-type]
+        stop=_Stop(after=2),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert beats == 2
+    assert order.count("drain") == 2
+    assert "tick: moment wake failed: ConnectionError" in lines
+    assert all("token-synthetic" not in line for line in lines)
+
+
+def test_without_a_wake_the_tick_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tick, "run_job", lambda name, settings: 0)
+    lines: list[str] = []
+    assert tick.run_tick(DEFAULTS, None, None, log=lines.append) == 0
+    assert tick.WAKE_OFF in lines

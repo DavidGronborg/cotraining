@@ -39,8 +39,16 @@ A reminder candidate
 whose command raised is skipped and named by class in ``failures=``; a failed reminder step is
 logged by its name and class.
 
-Each beat runs auto-plan, lock, the check-in steps, completion, the reminders, retention, erasure,
-drain and the push receipt check (each when present), then writes the heartbeat. With none of
+W15b (``wp4-moment-job``): the moment wake, through ``cotraining.app.moment.wake.MomentWakeStep``,
+first in each beat: when a drawn moment is due within ``moment_horizon_seconds`` it puts one
+doorbell message (no moment id, no time) on ``moment-fires``, at most once per
+``moment_wake_interval_seconds``, and the execution that starts times the moments itself
+(ADR-01 as amended). It runs with a database and the queue variables
+(``composition.build_moment_wake``); a failed put is logged by class and retried next beat.
+
+Each beat runs the moment wake, auto-plan, lock, the check-in steps, completion, the reminders,
+retention, erasure, drain and the push receipt check (each when present), then writes the
+heartbeat. With none of
 them the tick is the W0 idle heartbeat and needs no database secret.
 It logs only counts and an exception's class name, never a name, a token or a body.
 Run: ``python -m cotraining.jobs.tick``.
@@ -55,6 +63,7 @@ from pathlib import Path
 
 from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.tick import ErasureTick
+from cotraining.app.moment.wake import WOKEN, MomentWakeStep
 from cotraining.app.notify.tick import NotifyTick
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import PactService
@@ -64,6 +73,7 @@ from cotraining.app.retention.tick import RetentionTick
 from cotraining.composition import (
     build_checkin_tick,
     build_erasure_tick,
+    build_moment_wake,
     build_notify_tick,
     build_outbox_drainer,
     build_pact_tick,
@@ -78,10 +88,22 @@ DRAIN_OFF = "tick: outbox drain off: no push sender (COTRAINING_PUSH_SENDER is n
 PLANNING_OFF = "tick: planning steps off: no database configured"
 RETENTION_OFF = "tick: retention steps off: no database configured"
 ERASURE_OFF = "tick: erasure step off: no erasure database login configured"
+WAKE_OFF = "tick: moment wake off: no database or queue identity configured"
 
 
 def _log(message: str) -> None:
     print(message, flush=True)
+
+
+async def _wake(wake: MomentWakeStep, log: Callable[[str], None]) -> None:
+    """Ring the moment job when a moment is due (W15b); logged only when it rang or failed."""
+    try:
+        outcome = await wake.beat()
+    except Exception as exc:  # the tick outlives a failed put; the next beat rings again
+        log(f"tick: moment wake failed: {type(exc).__name__}")
+    else:
+        if outcome == WOKEN:
+            log("tick: moment wake woken")
 
 
 async def _plan(planner: PlanningTick, log: Callable[[str], None]) -> None:
@@ -221,6 +243,7 @@ async def beat_loop(
     retention: RetentionTick | None = None,
     erasure: ErasureTick | None = None,
     receipts: PushReceiptCheck | None = None,
+    wake: MomentWakeStep | None = None,
     stop: Callable[[], bool],
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     wall: Callable[[], float] = time.time,
@@ -233,6 +256,8 @@ async def beat_loop(
     """
     beats = 0
     while not stop():
+        if wake is not None:
+            await _wake(wake, log)
         if planner is not None:
             await _plan(planner, log)
         if checkin is not None:
@@ -266,6 +291,7 @@ def run_tick(
     retention: RetentionTick | None = None,
     erasure: ErasureTick | None = None,
     receipts: PushReceiptCheck | None = None,
+    wake: MomentWakeStep | None = None,
     log: Callable[[str], None] = _log,
 ) -> int:
     """The tick body: the beat loop when any step is present, else the W0 idle heartbeat.
@@ -279,7 +305,9 @@ def run_tick(
         log(RETENTION_OFF)
     if erasure is None:
         log(ERASURE_OFF)
-    steps = (drainer, planner, checkin, pacts, notify, retention, erasure)
+    if wake is None:
+        log(WAKE_OFF)
+    steps = (drainer, planner, checkin, pacts, notify, retention, erasure, wake)
     if all(step is None for step in steps):
         return run_job("tick", settings)
     stop = StopOnSignal()
@@ -295,6 +323,7 @@ def run_tick(
             retention=retention,
             erasure=erasure,
             receipts=receipts,
+            wake=wake,
             stop=stop,
             log=log,
         )
@@ -315,6 +344,7 @@ def main() -> int:
         retention=build_retention_tick(DEFAULTS),
         erasure=build_erasure_tick(DEFAULTS),
         receipts=sender,
+        wake=build_moment_wake(DEFAULTS),
     )
 
 

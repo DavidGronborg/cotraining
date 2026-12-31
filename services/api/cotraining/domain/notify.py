@@ -6,13 +6,14 @@ the timing kind, the ``QuietPolicy`` and whether the recipient may switch the ca
 Notifications, as amended by SPEC 6A). ``tests/app/test_notify_policy_table.py`` fails on a
 trigger with no row, or a row with no trigger. A trigger is:
 
-- ``immediate``: enqueued by the command that causes it (a check-in command, a nudge);
+- ``immediate``: enqueued by the command that causes it (a check-in command, a nudge, and since
+  W15b the moment job's trigger command for ``snap_now``, ``cotraining.app.moment.service``);
 - ``scheduled``: enqueued by the tick when its due instant has come (``NotifyTick``, and the
   plan-lock step for ``plan_locked``);
-- ``unwired``: defined here, with no producer yet. ``snap_now`` and ``partner_live_snap`` wait for
-  the moment and media jobs after the WP4 gate (D6); ``chat_message`` and ``reaction`` for the
-  pair chat. Their rules are ready for them: ``snap_now`` is ``exempt`` (never held, the user is
-  mid-session) and guarded by ``may_send_snap_now``; ``partner_live_snap`` is ``silent``.
+- ``unwired``: defined here, with no producer yet. ``partner_live_snap`` waits for the media job
+  after the WP4 gate (D6); ``chat_message`` and ``reaction`` for the pair chat. ``snap_now`` is
+  ``exempt`` (never held, the user is mid-session) and guarded by ``may_send_snap_now``;
+  ``partner_live_snap`` is ``silent``.
 
 The due-instant functions return a ``Window``: the instant the push falls due and the catch-up
 bound after which it is no longer useful (the next phase of its cause has begun), so a tick that
@@ -113,7 +114,7 @@ POLICY: Mapping[Trigger, TriggerRule] = MappingProxyType(
         Trigger.partner_due: _rule(Recipient.partner, Timing.scheduled),
         Trigger.session_started: _rule(Recipient.partner, Timing.immediate),
         # Mid-session: never held and never switched off (AC-7.3); once per moment (AC-7.6).
-        Trigger.snap_now: TriggerRule(Recipient.self_, Timing.unwired, QuietPolicy.exempt, False),
+        Trigger.snap_now: TriggerRule(Recipient.self_, Timing.immediate, QuietPolicy.exempt, False),
         # Into the chat without sound inside quiet hours, never held (AC-7.3).
         Trigger.partner_live_snap: TriggerRule(
             Recipient.partner, Timing.unwired, QuietPolicy.silent, True
@@ -295,6 +296,6 @@ def call_out_refusal(
 
 def may_send_snap_now(*, session_ended_at: datetime | None, already_sent_for_moment: bool) -> bool:
     """Whether a ``snap_now`` push may go for a moment: once per moment (its dedupe key is the
-    moment), never for a moment of a session that has ended. Wired to nothing before the moment
-    job exists (D6)."""
+    moment), never for a moment of a session that has ended. Wired to the moment job's trigger
+    command since W15b (``cotraining.app.moment.service``)."""
     return session_ended_at is None and not already_sent_for_moment

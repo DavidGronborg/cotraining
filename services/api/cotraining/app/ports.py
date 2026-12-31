@@ -8,7 +8,7 @@ and a test will fail if it wires a seeded source (T7).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
 from types import TracebackType
@@ -842,6 +842,70 @@ class SnapMomentStore(Protocol):
     async def insert_moments(self, session_id: UUID, moments: Sequence[NewSnapMoment]) -> None:
         """Insert the session's drawn moments, ``scheduled``, in this transaction."""
         ...
+
+
+# --- Moment job (W15b, wp4-moment-job; ADR-01 as amended) ---------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class DueMoment:
+    """A drawn moment the moment job may fire, as ``ct_jobs`` reads it (W15b).
+
+    ``fire_at`` stays a ``SecretInstant`` and out of ``repr``: it leaves it only at the job's wait
+    and the domain's ``Trigger`` (PATTERNS 47-48). ``session_ended_at`` is the session's end when
+    the read saw one; the trigger command reads the session again before it enqueues."""
+
+    moment_id: UUID
+    session_id: UUID
+    pact_id: UUID
+    owner_id: UUID
+    session_ended_at: datetime | None
+    fire_at: SecretInstant = field(repr=False)
+
+
+class MomentJobStore(Protocol):
+    """The moment job's read of ``snap_moments`` (W15b): ``ct_jobs`` only.
+
+    It is never reachable from ``UnitOfWork``, whose ``snap_moments`` port stays write-only, so no
+    API code path can read a moment's time (ARCHITECTURE 3; THREAT-MODEL T7)."""
+
+    async def due_moments(self, start: datetime, end: datetime) -> Sequence[DueMoment]:
+        """The ``scheduled`` moments with ``fire_at`` in ``[start, end)`` whose ``snap_now`` row
+        does not exist yet, in ``fire_at`` order."""
+        ...
+
+    async def any_due(self, start: datetime, end: datetime) -> bool:
+        """Whether ``due_moments(start, end)`` would return any moment; reveals no time."""
+        ...
+
+
+class MomentWake(Protocol):
+    """Starts a moment-job execution (W15b): one message with no moment id and no time on the
+    ``moment-fires`` queue, a doorbell. The database row is the work item."""
+
+    async def wake(self) -> None: ...
+
+
+class AckWaiter(Protocol):
+    """Waits for the foreground ack of a triggered moment (ARCHITECTURE 3.1; W15b decision 6)."""
+
+    async def wait(self, moment_id: UUID, until: datetime) -> bool:
+        """True when ``moment.ack`` for ``moment_id`` arrives before ``until``; false at
+        ``until``."""
+        ...
+
+
+class CaptureProbe(Protocol):
+    """Whether a triggered moment has a captured snap pair (W15b decision 7)."""
+
+    async def captured(self, moment_id: UUID) -> bool: ...
+
+
+class WarmProcessor(Protocol):
+    """Processes a moment's uploaded pair while the job waits out its window (ADR-03; W15b
+    decision 8). The media job stays the backstop."""
+
+    async def process(self, moment_id: UUID) -> None: ...
 
 
 class LiveSessionProbe(Protocol):

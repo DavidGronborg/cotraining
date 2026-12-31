@@ -1,6 +1,8 @@
 """The settings module: every config key of BRIEF, SPEC 6A and TECH-SPEC 5, typed, defaulted."""
 
 import dataclasses
+import re
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +15,8 @@ from cotraining.settings import (
     Weekday,
     settings_default_values,
 )
+
+BICEP = Path(__file__).resolve().parents[3] / "infra" / "main.bicep"
 
 # key -> (type, default). Sources: BRIEF:288-302, SPEC:345-360, TECH-SPEC:118-130.
 EXPECTED: dict[str, tuple[type, object]] = {
@@ -49,6 +53,17 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "moment_wake_lead_seconds": (int, 90),
     "foreground_ack_seconds": (int, 5),
     "snap_upload_grace_seconds": (int, 60),
+    # The moment job (W15b, wp4-moment-job)
+    "moment_wake_interval_seconds": (int, 300),
+    "moment_start_budget_seconds": (int, 60),
+    "moment_horizon_seconds": (int, 360),
+    "moment_late_catchup_seconds": (int, 90),
+    "moment_wait_step_seconds": (int, 1),
+    "moment_reread_seconds": (int, 5),
+    "moment_pass_margin_seconds": (int, 30),
+    "moment_wake_ttl_seconds": (int, 30),
+    "moment_replica_timeout_seconds": (int, 600),
+    "moment_queue_name": (str, "moment-fires"),
     "upload_sas_minutes": (int, 5),
     "read_sas_minutes": (int, 5),
     "magic_link_minutes": (int, 15),
@@ -162,8 +177,8 @@ def test_exactly_the_expected_keys() -> None:
     # (identity: 13 of W3 + email_send_timeout_seconds of W14d)
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
     # + 10 erasure keys + 2 metrics keys (W12b) + 1 notify schedule key (W12a)
-    # + 5 push keys (W14c), + 1 email sender key (W14d)
-    assert len(names) == 109
+    # + 5 push keys (W14c), + 1 email sender key (W14d), + 10 moment-job keys (W15b, W15f)
+    assert len(names) == 119
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))
@@ -214,3 +229,65 @@ def test_the_notify_schedule_is_flattened_into_the_literal_scan_set() -> None:
     assert list(schedule.verify_reminder_hours) == sorted(schedule.verify_reminder_hours)
     assert schedule.verify_reminder_hours[-1] < DEFAULTS.verify_timeout_hours
     assert schedule.rescue_expiring_lead_hours < DEFAULTS.rescue_window_hours
+
+
+def test_moment_job_run_fits_its_replica_timeout() -> None:
+    # W15b decision 3: one admitted moment's longest run (horizon, ack wait, window, grace) ends
+    # before the template's replicaTimeout kills it, and the horizon is the tick period plus the
+    # start budget. Since W15f the pass's own end is its deadline (replicaTimeout - margin): it
+    # cuts a tail that would outlive it (test_moment_pass_timing_relations).
+    s = DEFAULTS
+    run = (
+        s.moment_horizon_seconds
+        + s.foreground_ack_seconds
+        + s.snap_window_seconds
+        + s.snap_upload_grace_seconds
+    )
+    assert run < s.moment_replica_timeout_seconds
+    horizon = s.moment_wake_interval_seconds + s.moment_start_budget_seconds
+    assert s.moment_horizon_seconds == horizon
+
+
+def _block(template: str, head: str) -> str:
+    lines = template.split("\n")
+    start = next(i for i, line in enumerate(lines) if line.startswith(head))
+    end = start + 1
+    while end < len(lines) and not re.match(r"^(resource|var|param|output|module) ", lines[end]):
+        end += 1
+    return "\n".join(lines[start:end])
+
+
+def test_moment_queue_and_timeout_match_the_template() -> None:
+    # The two settings mirror infra/main.bicep (W15b): the queue the tick wakes and the timeout.
+    template = BICEP.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert f"var momentQueue = '{DEFAULTS.moment_queue_name}'" in template.split("\n")
+    moment = _block(template, "resource momentJob ")
+    assert f"replicaTimeout: {DEFAULTS.moment_replica_timeout_seconds}" in moment
+
+
+def test_moment_pass_timing_relations() -> None:
+    # W15f (F-m4): the margins the rolling pass, the relay and the tick's claim rest on.
+    s = DEFAULTS
+    template = BICEP.read_text(encoding="utf-8").replace("\r\n", "\n")
+    polling = re.search(r"pollingInterval: (\d+)", _block(template, "resource momentJob "))
+    assert polling is not None
+    poll = int(polling.group(1))
+    # A ring answered inside the start budget still catches the moment that caused it.
+    assert s.moment_late_catchup_seconds >= s.moment_start_budget_seconds
+    # The pass's deadline leaves room for the last admitted moment's ack wait.
+    assert s.moment_pass_margin_seconds > s.foreground_ack_seconds
+    # Every moment of the first read is admissible (admission limit = deadline - ack).
+    admit = (
+        s.moment_replica_timeout_seconds - s.moment_pass_margin_seconds - s.foreground_ack_seconds
+    )
+    assert admit > s.moment_horizon_seconds
+    # A moment past the admission limit, handed off by the relay, is still inside the catch-up
+    # of the next execution's first read (W15f r2, F-M2). The relay rings by the deadline, so the
+    # moment is at most one ack wait plus one re-read step late then; the next execution starts
+    # at the scaler's next poll and within the start budget.
+    relayed_lateness = (
+        s.foreground_ack_seconds + s.moment_reread_seconds + poll + s.moment_start_budget_seconds
+    )
+    assert relayed_lateness < s.moment_late_catchup_seconds
+    # A relay message outlives at least one scaler poll.
+    assert s.moment_wake_ttl_seconds > poll

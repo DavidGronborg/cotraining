@@ -101,9 +101,21 @@ class Settings:
     streak_milestones: tuple[int, ...] = (2, 4, 8, 12, 26, 52)  # SPEC:360 weeks
 
     # --- TECH-SPEC section 5 (TECH-SPEC:118-130) ---
+    # Superseded by moment_start_budget_seconds (W15b); kept for S-2's old rows.
     moment_wake_lead_seconds: int = 90  # TECH:120 job start latency budget (ADR-01)
     foreground_ack_seconds: int = 5  # TECH:121
     snap_upload_grace_seconds: int = 60  # TECH:122
+    # The moment job (W15b, wp4-moment-job): see docs/DECISIONS.md W15b; proposals.
+    moment_wake_interval_seconds: int = 300  # W15b decision 3: the tick's cron period (*/5)
+    moment_start_budget_seconds: int = 60  # W15b decision 3: a woken execution starts within it
+    moment_horizon_seconds: int = 360  # W15b decision 3: interval + start budget
+    moment_late_catchup_seconds: int = 90  # W15b decision 3, W15f r2: this late still fires
+    moment_wait_step_seconds: int = 1  # W15b decision 1: the in-process wait's bounded step
+    moment_reread_seconds: int = 5  # W15f: the running pass re-reads the due window this often
+    moment_pass_margin_seconds: int = 30  # W15f: a pass ends this long before replicaTimeout
+    moment_wake_ttl_seconds: int = 30  # W15b decision 12: the doorbell message's time to live
+    moment_replica_timeout_seconds: int = 600  # W15b decision 3: infra/main.bicep momentJob
+    moment_queue_name: str = "moment-fires"  # W15b decision 12: infra/main.bicep var momentQueue
     upload_sas_minutes: int = 5  # TECH:123
     read_sas_minutes: int = 5  # TECH:124
     magic_link_minutes: int = 15  # TECH:125

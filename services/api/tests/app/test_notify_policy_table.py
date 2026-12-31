@@ -84,9 +84,14 @@ PRODUCER_TESTS: dict[Trigger, tuple[str, str]] = {
         "tests.app.test_nudges",
         "test_a_call_out_unlocks_at_60_minutes_and_goes_once",
     ),
+    # The moment job's trigger command (W15b, wp4-moment-job).
+    Trigger.snap_now: (
+        "tests.app.test_moment_service",
+        "test_the_trigger_writes_one_event_and_one_exempt_snap_now_push",
+    ),
 }
 
-UNWIRED = {Trigger.snap_now, Trigger.partner_live_snap, Trigger.chat_message, Trigger.reaction}
+UNWIRED = {Trigger.partner_live_snap, Trigger.chat_message, Trigger.reaction}
 
 
 def test_every_trigger_has_exactly_one_rule() -> None:
@@ -100,7 +105,7 @@ def test_a_trigger_without_a_rule_is_reported() -> None:
     assert set(Trigger) - set(partial) == {Trigger.week_closed}
 
 
-def test_the_unwired_rows_are_exactly_the_snap_and_chat_triggers() -> None:
+def test_the_unwired_rows_are_exactly_the_partner_snap_and_chat_triggers() -> None:
     assert {t for t, rule in POLICY.items() if rule.timing is Timing.unwired} == UNWIRED
 
 

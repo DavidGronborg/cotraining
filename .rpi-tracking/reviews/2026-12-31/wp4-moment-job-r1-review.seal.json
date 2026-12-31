@@ -1,0 +1,285 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-moment-job-r1",
+  "run": "wf-wave-wp4-moment-job-r1",
+  "label": "review:wp4-moment-job-r1",
+  "sealedAt": "2026-12-31T19:49:20.249Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-31/wp4-moment-job-r1-review.md",
+    "sha256": "66f2082c623bb1fce454952fde18e01d570f117473bc766b0fb8c7f4360745e7"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "e316212a355a1cd0230157395972a2a2e240cd0d"
+  },
+  "head": "e316212a355a1cd0230157395972a2a2e240cd0d",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "b905d3ed54551bfbe1d4e89c9321ac4217d34a0279d8e35f2cf415d32ce1f2b3",
+  "files": [
+    {
+      "status": "M",
+      "path": "infra/main.bicep",
+      "sha256": "3c266e83e540cbd90104c5ad1722e8a40d0249f3627a4bceedf1abdbd56df7f2",
+      "delta": "9d1f670014d8bb4d8c5259412f7ae449df78b0fca484a6b498957182b80d502f"
+    },
+    {
+      "status": "M",
+      "path": "infra/verify.mjs",
+      "sha256": "a2c918fe0cdd4531f1c99c723a7bc3b526a68ff52b4a059b3bc46f802b87bec2",
+      "delta": "00a1059538adc32cbcc01408d73f0b70915d4be660a0d47d55d433e97e70a615"
+    },
+    {
+      "status": "M",
+      "path": "scripts/secret-scan.mjs",
+      "sha256": "42cef35a5a375cdfd0deffb149598f7c1bb305f363b6af3b364fd7511cb7812b",
+      "delta": "aaa95e0eb071990c99a5f8f875f4268daa632a58f8482b177c21d227b9db8a2c"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/azure/__init__.py",
+      "sha256": "0412e59ee65af5ab97933730d5ee39a290b7a17ee1217ff947be084b350ffdc6",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/azure/queue.py",
+      "sha256": "c1799e4990db65f68c8d08b4d79d39fa94a6859fb945d85adf789107180275be",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/moment_jobs.py",
+      "sha256": "8abf091c104141f1f808aa750c07a7739717c27726a95327f76ff7b5603cfe7b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/moment/__init__.py",
+      "sha256": "d7da53d723fbc73df327e02cddfc0e490ffe75ca3971a86ef0d3bf1f91089e77",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/moment/service.py",
+      "sha256": "fa034faa22199845b1c409d455505cef97ef1a5cb4f5165d8102533b0d71d9ec",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/moment/wake.py",
+      "sha256": "c9486073f54b909e94eece55d36a72370d33aaf47eabb3d9b8bf2a1d304288a2",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/outbox.py",
+      "sha256": "f9a06eabe0742731902d9974d5d46f90c1cf8b0cab98d1ace50a5a588ba10964",
+      "delta": "918fb6c4849252ee7e4ddb2073951012b58078a9ca44bbf02d62bbb5580b46df"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "5437a7e634824c010b41f1b34b8435266c2a1f1e396f92b8f3fe6585a908d44d",
+      "delta": "154a32db94c10c6c35137571a8fe783ffecf993a1d244e32eb86682f8f24b57e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "bdbe1074b7705084b2f42f76abe881c32b4f84706927ad83f1328cd7905e94b1",
+      "delta": "138467c713068cf663a3a1a1cf1bd926f9f6fdb0e6559be755dfdbcf3b8cacef"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/domain/notify.py",
+      "sha256": "37af793960ffeac376b8541e6dbdb78587c8313d7894ff644f543cc8b170c0b2",
+      "delta": "72fc53ccfca66c13e5d9a18ae0365acb16353bc8a9fab2430a28ae9bfd351199"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/moment.py",
+      "sha256": "117c84dd654e2abdc6a33b36609a232f4198ff3cf47960d0fcf53d943c0d379d",
+      "delta": "0c5065a13c6dd98fe1995fd2f98617976b4b5344d590573fde33316565f1d8a6"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/tick.py",
+      "sha256": "47ea0c8937081bff9cc11b9b43b7fdadac544c022d9578c436d1e255a817a0b6",
+      "delta": "68bcf8e029f003e72c81ddf6cb2e78d5cb2ca1f73eb34248cdd476b75f76c940"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "8e5ad3f933d47ced308f25d6ec042dae6e35b41b8724a8eea9b62e4718333c6d",
+      "delta": "3c68c0a3e34dbd1eabf9fc88c1b3b6a2dcafd13e7109a1a5579aeb5714bb9119"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_moment_service.py",
+      "sha256": "180e7db9d5a0948a5cf74782464ade5727828851b04773851390d304359b2532",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_moment_wake.py",
+      "sha256": "bd7dcebe0a8a50ca56578fbe964d88cfcfcb64449f63141d7f1e98dcb4ffa389",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_notify_policy_table.py",
+      "sha256": "b6f476a12ea78065c6d08d15d69b590612e148634c867ea88ccc9f74641141ee",
+      "delta": "fb2de123f6233484f47aaedd15795d8d774d2cdd8e4b2777e421270ac4307f65"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_outbox_drain.py",
+      "sha256": "2aa4810bbb8daa8a61e217a43e454aa192039d0cfdb0dc5992475cc293a41d3c",
+      "delta": "8d0c5a7499c609eb5851ebf3df2ce28395a0253420743fa500a6dd7e67188d7d"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/azure/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/azure/test_queue_wake.py",
+      "sha256": "acfda9049b0b83e7fbe6fafe58e2c8a17576450a4bd94d79a3b322a89ed4284e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_moment_job_store.py",
+      "sha256": "3a4dcec6ed63d4cb1ec6e89b26614b1f047b6df59a866726f3bf844154228d69",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "cb1efe7fa0431d89f5697d97d90e41a267f8da3d1c2fb3cf0fff6d602c8fcbef",
+      "delta": "f240e39618eaeea370a747cdc9a1795597165466603a4d7bd9f61adaeba9ebca"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_moment_job.py",
+      "sha256": "b1213a99e44842d06b0d40609f7898e7ee4aed5aec54c4e6517960da85109320",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "b03f45666a2cacf9ea4cfbe4a7e9c8986b2df1d228f4a24f819e999905213237",
+      "delta": "d1110ea6052ba768f9bc8325e2babbbfaf0133e3ee51646ee3a3c82ee3a32dbc"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_tick.py",
+      "sha256": "b7e7231227d9406578c358267f97259efe51449bcf3b7701480affac1cdb78d6",
+      "delta": "e78fdee63dae90a14ee4a0e3b884530120a07cc3d20bc499482cf94e7e7e43dd"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-moment-job-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-moment-job-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-moment-job-r1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-moment-job.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-moment-job-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-moment-job-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-moment-job-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-moment-job-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-moment-job-r1-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-moment-job-review-carried.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/spikes/S-2.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "infra/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

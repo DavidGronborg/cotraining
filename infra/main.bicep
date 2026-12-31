@@ -450,9 +450,10 @@ var sharedEnv = [
   }
 ]
 
-// Key Vault references read with id-cotraining; never a secret value. The moment and media jobs receive
-// only keyVaultSecretNames: they have no database code (least privilege). The tick job has its own
-// references below (W7 wp0-hosted-jobs-db decision 1, superseding W4 decision 5 for the tick).
+// Key Vault references read with id-cotraining; never a secret value. The media job receives only
+// keyVaultSecretNames: it has no database code (least privilege). The tick job has its own references below
+// (W7 wp0-hosted-jobs-db decision 1, superseding W4 decision 5 for the tick), and the moment job shares them
+// (W15b wp4-moment-job decision 13).
 var vaultSecretRefs = [
   for secretName in keyVaultSecretNames: {
     name: secretName
@@ -490,7 +491,7 @@ var migrateSecretRefs = [
 
 // The tick job's references: its database URL as ct_jobs (W7 wp0-hosted-jobs-db decision 1), the optional
 // Expo access token when push is on (W14c) and the extra names. Its plan-lock, auto-plan and check-in steps
-// connect with it; moment and media keep vaultSecretRefs.
+// connect with it, and so does the moment job (W15b, the same ct_jobs login); media keeps vaultSecretRefs.
 var tickSecretNames = union([kvDbUrlJobs], pushSender == 'expo' && !empty(expoAccessTokenSecretName) ? [expoAccessTokenSecretName] : [], keyVaultSecretNames)
 var tickSecretRefs = [
   for secretName in tickSecretNames: {
@@ -861,7 +862,7 @@ resource momentJob 'Microsoft.App/jobs@2025-01-01' = {
           ]
         }
       }
-      secrets: vaultSecretRefs
+      secrets: tickSecretRefs
     }
     template: {
       containers: [
@@ -873,7 +874,7 @@ resource momentJob 'Microsoft.App/jobs@2025-01-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          env: sharedEnv
+          env: tickEnv
         }
       ]
     }

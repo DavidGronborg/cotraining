@@ -38,6 +38,7 @@ from cotraining.adapters.crash import NoopCrashReporter
 from cotraining.adapters.db.config import database_configured, erasure_database_url, export_dir
 from cotraining.adapters.db.engine import create_engine, create_engine_from_env
 from cotraining.adapters.db.metrics import SqlMetricsReader
+from cotraining.adapters.db.moment_jobs import SqlMomentJobStore
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
 from cotraining.adapters.db.retention import SqlRetentionUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
@@ -52,6 +53,14 @@ from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.export.service import ExportService
 from cotraining.app.identity.commands import IdentityService
 from cotraining.app.metrics import MetricsService
+from cotraining.app.moment.service import (
+    MomentPass,
+    MomentService,
+    NeverAcks,
+    NoCaptureYet,
+    NoWarmProcessing,
+)
+from cotraining.app.moment.wake import MomentWakeStep
 from cotraining.app.notify.service import NudgeService
 from cotraining.app.notify.tick import NotifyTick
 from cotraining.app.outbox import OutboxDrainer
@@ -72,6 +81,7 @@ from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.settings import DEFAULTS, Settings
 
 if TYPE_CHECKING:
+    from cotraining.adapters.azure.queue import AzureQueueWake
     from cotraining.adapters.push.expo import ExpoPushSender
 
 
@@ -427,6 +437,93 @@ def build_retention_tick(settings: Settings = DEFAULTS) -> RetentionTick | None:
         legal_hold=legal_hold(engine),
         exports=export_sink(),
         assets=None,
+    )
+
+
+# The moment job's doorbell (W15b): the storage account and the shared identity, from sharedEnv
+# (infra/main.bicep), and the identity endpoint Container Apps injects. Names, not secrets; the
+# identity header is a per-replica value that is never logged.
+STORAGE_ACCOUNT_ENV = "CT_STORAGE_ACCOUNT"
+CLIENT_ID_ENV = "AZURE_CLIENT_ID"
+IDENTITY_ENDPOINT_ENV = "IDENTITY_ENDPOINT"
+IDENTITY_HEADER_ENV = "IDENTITY_HEADER"
+WAKE_ENV = (STORAGE_ACCOUNT_ENV, CLIENT_ID_ENV, IDENTITY_ENDPOINT_ENV, IDENTITY_HEADER_ENV)
+
+
+def build_moment_pass(
+    settings: Settings = DEFAULTS, environ: Mapping[str, str] | None = None
+) -> MomentPass | None:
+    """One execution of the moment job (W15b, wp4-moment-job), or ``None`` without a database.
+
+    Without ``COTRAINING_DATABASE_URL`` nothing else is read and no engine is created, so the
+    compose moment service stays the idle heartbeat. With it the job reads and writes as its
+    login, ``ct_jobs`` (``database-url-jobs``, shared with the tick). It drains the outbox with
+    the tick's ``build_outbox_drainer(build_push_sender())``, which is ``None`` while
+    ``COTRAINING_PUSH_SENDER`` is off: the snap-now row is enqueued and nothing is sent. The ack,
+    capture and warm ports are the placeholders of ``cotraining.app.moment.service`` until the
+    live channel and the media pipeline replace them (W15b decisions 6 to 8). Never a seeded
+    random source (T7). With every queue variable (``WAKE_ENV``) the pass also gets the
+    doorbell, for its relay ring at its end (W15f); without them it relays nothing. No socket is
+    opened here.
+    """
+    if not database_configured():
+        return None
+    engine = create_engine_from_env()
+    clock = SystemClock()
+    wake = _queue_wake(settings, environ, clock)
+    service = MomentService(
+        uow_factory=lambda: SqlUnitOfWork(engine, settings),
+        drainer=build_outbox_drainer(build_push_sender(settings, environ), settings),
+        clock=clock,
+        ids=Uuid7Ids(clock),
+        settings=settings,
+        acks=NeverAcks(clock, settings),
+        # PLACEHOLDER until wp4-media-pipeline: every hosted window records moment_missed (W15b
+        # decision 7).
+        probe=NoCaptureYet(),
+        warm=NoWarmProcessing(),
+    )
+    return MomentPass(
+        store=SqlMomentJobStore(engine), service=service, clock=clock, settings=settings, wake=wake
+    )
+
+
+def _queue_wake(
+    settings: Settings, environ: Mapping[str, str] | None, clock: SystemClock
+) -> AzureQueueWake | None:
+    """The ``moment-fires`` doorbell, or ``None`` unless every ``WAKE_ENV`` variable is set."""
+    from cotraining.adapters.azure.queue import AzureQueueWake, UrllibQueueTransport
+
+    env: Mapping[str, str] = os.environ if environ is None else environ
+    if not all(env.get(name) for name in WAKE_ENV):
+        return None
+    return AzureQueueWake(
+        account=env[STORAGE_ACCOUNT_ENV],
+        client_id=env[CLIENT_ID_ENV],
+        identity_endpoint=env[IDENTITY_ENDPOINT_ENV],
+        identity_header=env[IDENTITY_HEADER_ENV],
+        transport=UrllibQueueTransport(),
+        clock=clock,
+        settings=settings,
+    )
+
+
+def build_moment_wake(
+    settings: Settings = DEFAULTS, environ: Mapping[str, str] | None = None
+) -> MomentWakeStep | None:
+    """The tick's doorbell for the moment job (W15b), or ``None`` unless the tick has a database
+    and every queue variable: the storage account and client id (``sharedEnv``) and the identity
+    endpoint and header Container Apps injects. Compose sets none of them, so locally the tick
+    rings nothing. No socket is opened here."""
+    if not database_configured():
+        return None
+    clock = SystemClock()
+    wake = _queue_wake(settings, environ, clock)
+    if wake is None:
+        return None
+    engine = create_engine_from_env()
+    return MomentWakeStep(
+        store=SqlMomentJobStore(engine), wake=wake, clock=clock, settings=settings
     )
 
 

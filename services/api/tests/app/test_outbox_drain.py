@@ -12,12 +12,14 @@ import pytest
 from cotraining.app.outbox import (
     DRAIN_ERROR,
     ERROR_CODES,
+    FOREGROUND_ACKED,
     MALFORMED,
     NO_DEVICE,
     RETRY_LIMIT,
     RETRYABLE,
     SENDER_ERROR,
     UNREGISTERED,
+    WINDOW_CLOSED,
     DrainReport,
     OutboxDrainer,
     retry_delay,
@@ -311,6 +313,8 @@ def test_error_codes_are_the_fixed_set() -> None:
         "retry_limit",
         "malformed",
         "drain_error",
+        "foreground_acked",
+        "window_closed",
     }
 
 
@@ -398,6 +402,24 @@ async def test_an_exempt_retry_is_not_moved() -> None:
             {"body": "synthetic body", "tz": "Not/A_Zone", "quiet": "hold"}, id="bad-zone"
         ),
         pytest.param({"body": "synthetic body", "tz": CPH_NAME, "quiet": "loud"}, id="bad-policy"),
+        pytest.param(
+            {
+                "body": "synthetic body",
+                "tz": CPH_NAME,
+                "quiet": "hold",
+                "expires_at": "not-an-instant",
+            },
+            id="bad-expiry",
+        ),
+        pytest.param(
+            {
+                "body": "synthetic body",
+                "tz": CPH_NAME,
+                "quiet": "hold",
+                "expires_at": "2026-12-31T12:00:00",
+            },
+            id="naive-expiry",
+        ),
     ],
 )
 async def test_an_unreadable_row_is_given_up_and_blocks_nothing(payload: dict[str, str]) -> None:
@@ -511,3 +533,130 @@ async def test_a_hold_row_is_still_held_and_never_silent() -> None:
 def test_a_silent_push_message_repr_still_names_only_the_kind() -> None:
     message = PushMessage(token=_device(9), kind="partner_live_snap", body="synthetic", silent=True)
     assert repr(message) == "PushMessage(kind='partner_live_snap')"
+
+
+async def test_give_up_settles_an_unsent_row_with_its_code() -> None:
+    # W15b: the moment job cancels its own snap-now row on a foreground ack or at window close.
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    message_id = await rig.enqueue()
+    drainer = OutboxDrainer(
+        lambda: InMemoryOutboxDrainUnit(rig.store), RecordingPushSender(), rig.clock, rig.settings
+    )
+
+    assert await drainer.give_up(message_id, FOREGROUND_ACKED) is True
+
+    row = rig.row(message_id)
+    assert (row.given_up_at, row.last_error, row.attempts, row.sent_at) == (
+        AT,
+        FOREGROUND_ACKED,
+        0,
+        None,
+    )
+    # Given up, it is never sent and cannot be given up again.
+    assert await rig.drain(RecordingPushSender()) == DrainReport()
+    assert await drainer.give_up(message_id, WINDOW_CLOSED) is False
+
+
+async def test_give_up_leaves_a_sent_row_and_a_row_held_elsewhere() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    sent = await rig.enqueue()
+    held = await rig.enqueue(send_after=AT + timedelta(minutes=1))
+    assert await rig.drain(RecordingPushSender()) == DrainReport(sent=1)
+    drainer = OutboxDrainer(
+        lambda: InMemoryOutboxDrainUnit(rig.store), RecordingPushSender(), rig.clock, rig.settings
+    )
+
+    assert await drainer.give_up(sent, WINDOW_CLOSED) is False
+    assert rig.row(sent).last_error is None
+    rig.store.claimed.add(held)  # another open unit (a drain) holds it
+    assert await drainer.give_up(held, WINDOW_CLOSED) is False
+    assert rig.row(held).given_up_at is None
+
+
+async def test_give_up_refuses_a_code_outside_the_fixed_set() -> None:
+    rig = Rig()
+    message_id = await rig.enqueue()
+    drainer = OutboxDrainer(
+        lambda: InMemoryOutboxDrainUnit(rig.store), RecordingPushSender(), rig.clock, rig.settings
+    )
+    with pytest.raises(ValueError, match="fixed outbox error code"):
+        await drainer.give_up(message_id, "free text")
+    assert rig.row(message_id).given_up_at is None
+
+
+# --- W15f (wp4-moment-job-r1): a row's own expiry (F-M1, F-m1) ----------------------------------
+
+
+def _expiring(at: datetime) -> dict[str, str]:
+    return {
+        "body": "synthetic body",
+        "tz": CPH_NAME,
+        "quiet": "exempt",
+        "expires_at": at.isoformat(),
+    }
+
+
+async def test_a_row_past_its_expiry_is_given_up_without_a_send() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    message_id = await rig.enqueue(payload=_expiring(AT - timedelta(seconds=1)))
+    sender = RecordingPushSender()
+
+    assert await rig.drain(sender) == DrainReport(given_up=1)
+    assert sender.calls == []
+    row = rig.row(message_id)
+    assert (row.last_error, row.given_up_at, row.sent_at, row.attempts) == (
+        WINDOW_CLOSED,
+        AT,
+        None,
+        0,
+    )
+
+
+async def test_a_row_at_its_expiry_instant_is_given_up() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    message_id = await rig.enqueue(payload=_expiring(AT))
+    sender = RecordingPushSender()
+    assert await rig.drain(sender) == DrainReport(given_up=1)
+    assert sender.calls == []
+    assert rig.row(message_id).last_error == WINDOW_CLOSED
+
+
+async def test_a_row_before_its_expiry_is_sent() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    message_id = await rig.enqueue(payload=_expiring(AT + timedelta(seconds=1)))
+    sender = RecordingPushSender()
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    assert rig.row(message_id).sent_at == AT
+
+
+async def test_a_row_with_no_expiry_drains_as_before() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    message_id = await rig.enqueue(send_after=AT - timedelta(days=30))  # however late
+    sender = RecordingPushSender()
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    assert rig.row(message_id).sent_at == AT
+
+
+async def test_a_retry_claimed_after_its_expiry_is_given_up() -> None:
+    # F-m1: a row the owner could not cancel (another unit held it) ends in a retry; the retry's
+    # claim after the window refuses it.
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    expiry = AT + BASE - timedelta(seconds=1)
+    message_id = await rig.enqueue(payload=_expiring(expiry))
+    sender = RecordingPushSender([PushOutcome.retryable, PushOutcome.delivered])
+
+    assert await rig.drain(sender) == DrainReport(retried=1)
+    rig.clock.at = rig.row(message_id).send_after
+    assert rig.clock.at > expiry
+    assert await rig.drain(sender) == DrainReport(given_up=1)
+
+    assert sender.calls == [1]  # the first, failed attempt only
+    row = rig.row(message_id)
+    assert (row.last_error, row.sent_at, row.attempts) == (WINDOW_CLOSED, None, 1)

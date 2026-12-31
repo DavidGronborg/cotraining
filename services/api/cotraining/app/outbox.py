@@ -35,6 +35,19 @@ inside the recipient's quiet hours it is sent with ``PushMessage.silent`` (AC-7.
 runs the drain only when it is given a ``PushSender``: the Expo adapter
 (``cotraining.adapters.push.expo``) is wired only when ``COTRAINING_PUSH_SENDER`` is ``expo``
 (cotraining-D12 amends D6; W14c), so otherwise a queued message is never sent.
+
+Give up. ``OutboxDrainer.give_up`` settles one unsent row as given up with a fixed code, through
+the same claim the drain uses, so a row another unit is sending is left alone. The moment job
+(W15b, ``wp4-moment-job``: ``cotraining.app.moment.service``) uses it to cancel its own
+``snap_now`` row on a foreground ack (``foreground_acked``) and when the capture window closes
+(``window_closed``), so a retry never invites a capture after the window. The dedupe key stays,
+so the moment is still pushed at most once. It is drain bookkeeping and writes no event (W5
+decision 5). A row may also carry an expiry instant in its payload (``expires_at``; the moment
+job's ``snap_now`` gives its window's end, W15f): the drain itself gives up a row claimed at or
+past it (``window_closed``) with no send, so a row whose owner died or could not cancel it never
+goes out after the window. An expiry that cannot be read fails closed (``malformed``). The
+moment job also runs ``drain_once`` itself after the ack wait, because the tick's drain runs only
+once per beat.
 """
 
 from __future__ import annotations
@@ -70,14 +83,29 @@ SENDER_ERROR = "sender_error"
 RETRY_LIMIT = "retry_limit"
 MALFORMED = "malformed"
 DRAIN_ERROR = "drain_error"
+# The moment job's cancels (W15b): a foreground ack, and the capture window's close.
+FOREGROUND_ACKED = "foreground_acked"
+WINDOW_CLOSED = "window_closed"
 ERROR_CODES = frozenset(
-    {NO_DEVICE, UNREGISTERED, RETRYABLE, SENDER_ERROR, RETRY_LIMIT, MALFORMED, DRAIN_ERROR}
+    {
+        NO_DEVICE,
+        UNREGISTERED,
+        RETRYABLE,
+        SENDER_ERROR,
+        RETRY_LIMIT,
+        MALFORMED,
+        DRAIN_ERROR,
+        FOREGROUND_ACKED,
+        WINDOW_CLOSED,
+    }
 )
 
 # The payload keys (W5 decision 12): the rendered text, the recipient's zone, the quiet policy.
 BODY = "body"
 ZONE = "tz"
 QUIET = "quiet"
+# W15f: an optional instant after which the row must not be sent (ISO 8601, aware).
+EXPIRES = "expires_at"
 
 _SENT = "sent"
 _RETRIED = "retried"
@@ -121,8 +149,11 @@ async def enqueue_push(
     now: datetime,
     settings: Settings,
     occasion: str | None = None,
+    expires_at: datetime | None = None,
 ) -> bool:
-    """Write one push for ``recipient`` in the command's transaction; false when deduplicated."""
+    """Write one push for ``recipient`` in the command's transaction; false when deduplicated.
+
+    With ``expires_at`` the drain gives the row up, unsent, once it is claimed at or after it."""
     require_aware(now, "now")
     body = push_copy.render(trigger, lang, variant_index, partner_first_name)
     send_after = release_at(
@@ -132,11 +163,15 @@ async def enqueue_push(
         end_minute=settings.quiet_hours_end_minute,
         policy=policy,
     )
+    payload = {BODY: body, ZONE: recipient.timezone, QUIET: policy.value}
+    if expires_at is not None:
+        require_aware(expires_at, "expires_at")
+        payload[EXPIRES] = expires_at.isoformat()
     message = OutboxMessage(
         id=message_id,
         user_id=recipient.id,
         kind=trigger.value,
-        payload={BODY: body, ZONE: recipient.timezone, QUIET: policy.value},
+        payload=payload,
         send_after=send_after,
         dedupe_key=dedupe_key(trigger, entity_id, recipient.id, occasion),
         created_at=now,
@@ -162,17 +197,24 @@ class _Quiet:
     policy: QuietPolicy
 
 
-def _read_payload(payload: Mapping[str, str]) -> tuple[str, _Quiet] | None:
-    """The body and the quiet-hours inputs of a row's payload; ``None`` when it cannot be read."""
+def _read_payload(payload: Mapping[str, str]) -> tuple[str, _Quiet, datetime | None] | None:
+    """The body, the quiet-hours inputs and the expiry (``None`` without one) of a row's payload;
+    ``None`` when it cannot be read, including an expiry that is not an aware instant."""
     body = payload.get(BODY)
     zone = payload.get(ZONE)
     quiet = payload.get(QUIET)
     if not body or not zone or not quiet:
         return None
+    expires: datetime | None = None
     try:
-        return body, _Quiet(zone=ZoneInfo(zone), policy=QuietPolicy(quiet))
-    except (ZoneInfoNotFoundError, ValueError):
+        read = _Quiet(zone=ZoneInfo(zone), policy=QuietPolicy(quiet))
+        if EXPIRES in payload:
+            expires = datetime.fromisoformat(payload[EXPIRES])
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
         return None
+    if expires is not None and expires.utcoffset() is None:
+        return None  # a naive expiry cannot be compared: fail closed
+    return body, read, expires
 
 
 class OutboxDrainer:
@@ -216,6 +258,19 @@ class OutboxDrainer:
             given_up=counts[_GIVEN_UP],
             held=counts[_HELD],
         )
+
+    async def give_up(self, record_id: UUID, code: str) -> bool:
+        """Settle the unsent row ``record_id`` as given up with ``code`` (W15b); false when it is
+        already sent or given up, or another unit holds it. ``code`` is one of ``ERROR_CODES``."""
+        if code not in ERROR_CODES:
+            raise ValueError("code is not a fixed outbox error code")
+        async with self._unit_factory() as unit:
+            record = await unit.claim(record_id)
+            if record is None:
+                return False
+            await unit.mark_given_up(record.id, self._clock.now(), record.attempts, code)
+            await unit.commit()
+        return True
 
     def _release(self, at: datetime, quiet: _Quiet) -> datetime:
         """``at``, or the end of the recipient's quiet window when ``at`` falls inside it."""
@@ -269,7 +324,12 @@ class OutboxDrainer:
         if read is None:
             await unit.mark_given_up(record.id, now, record.attempts, MALFORMED)
             return _GIVEN_UP
-        body, quiet = read
+        body, quiet, expires = read
+        # Past its expiry the row is given up unsent, whoever owns it (W15f): a snap-now push
+        # must never invite a capture after the window (F-M1).
+        if expires is not None and now >= expires:
+            await unit.mark_given_up(record.id, now, record.attempts, WINDOW_CLOSED)
+            return _GIVEN_UP
         # Quiet hours again at the claim: a row claimed late (the drain was down, or it was
         # enqueued before a window began) must not go out inside the window (AC-7.3).
         hold_until = self._release(now, quiet)
