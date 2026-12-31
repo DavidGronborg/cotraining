@@ -20,6 +20,7 @@
         "COTRAINING_IOS_BUNDLE_ID": "dk.dsgit.cotraining",
         "COTRAINING_EAS_PROJECT_ID": "427d868c-8c2a-404e-8268-90caca56f70d",
         "COTRAINING_BUILD_PROFILE": "preview",
+        "COTRAINING_APPLE_SIGNIN": "on",
         "EXPO_PUBLIC_API_BASE_URL": "https://ca-cotraining-api.kindhill-9cf8ff8d.swedencentral.azurecontainerapps.io"
       }
     },
@@ -35,6 +36,7 @@
         "COTRAINING_IOS_BUNDLE_ID": "dk.dsgit.cotraining",
         "COTRAINING_EAS_PROJECT_ID": "427d868c-8c2a-404e-8268-90caca56f70d",
         "COTRAINING_BUILD_PROFILE": "production",
+        "COTRAINING_APPLE_SIGNIN": "on",
         "EXPO_PUBLIC_API_BASE_URL": "https://ca-cotraining-api.kindhill-9cf8ff8d.swedencentral.azurecontainerapps.io"
       }
     }

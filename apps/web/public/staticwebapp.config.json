@@ -17,6 +17,20 @@
       }
     },
     {
+      "route": "/en/auth/*",
+      "headers": {
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-store"
+      }
+    },
+    {
+      "route": "/auth/*",
+      "headers": {
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-store"
+      }
+    },
+    {
       "route": "/.well-known/apple-app-site-association",
       "headers": {
         "content-type": "application/json"

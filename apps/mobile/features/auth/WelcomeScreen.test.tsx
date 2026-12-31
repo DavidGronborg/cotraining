@@ -1,6 +1,6 @@
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 
-import { devSignInEnabled } from '../../lib/auth/flags';
+import { devSignInEnabled, magicLinkEnabled } from '../../lib/auth/flags';
 import { appleAvailability, signInWithApple } from '../../lib/auth/providers/apple';
 import { googleAvailability } from '../../lib/auth/providers/google';
 import { useSession } from '../../lib/auth/session';
@@ -20,7 +20,10 @@ jest.mock('expo-router', () => {
       asChild ? cloneElement(children, { href, onPress: () => {} }) : <Text>{children}</Text>,
   };
 });
-jest.mock('../../lib/auth/flags', () => ({ devSignInEnabled: jest.fn(() => false) }));
+jest.mock('../../lib/auth/flags', () => ({
+  devSignInEnabled: jest.fn(() => false),
+  magicLinkEnabled: jest.fn(() => false),
+}));
 jest.mock('../../lib/auth/providers/apple', () => ({ appleAvailability: jest.fn(), signInWithApple: jest.fn() }));
 jest.mock('../../lib/auth/providers/google', () => ({
   googleAvailability: jest.fn(() => 'not-configured'),
@@ -31,6 +34,7 @@ const apple = appleAvailability as jest.Mock;
 const appleSignIn = signInWithApple as jest.Mock;
 const google = googleAvailability as jest.Mock;
 const devFlag = devSignInEnabled as jest.Mock;
+const magicFlag = magicLinkEnabled as jest.Mock;
 const signInWithProvider = jest.fn();
 
 const credential = { provider: 'apple' as const, idToken: opaque('id'), nonce: opaque('nonce') };
@@ -40,6 +44,7 @@ beforeEach(() => {
   apple.mockResolvedValue('not-configured');
   google.mockReturnValue('not-configured');
   devFlag.mockReturnValue(false);
+  magicFlag.mockReturnValue(false);
   useSession.setState({ status: 'signed-out', notice: null, signInWithProvider });
 });
 
@@ -147,6 +152,22 @@ describe('WelcomeScreen (screen 1)', () => {
     await render(<WelcomeScreen />);
     expect(await screen.findByText(da.devSignIn.link)).toBeTruthy();
     expect(screen.getByRole('link', { name: da.devSignIn.link }).props.href).toBe('/welcome/dev');
+    expectAccessibleScreen();
+  });
+
+  it('has no "email me a link" entry by default (W14d)', async () => {
+    await render(<WelcomeScreen />);
+    await screen.findByText(da.auth.apple.notConfigured);
+    expect(screen.queryByText(da.auth.magicLink.entry)).toBeNull();
+  });
+
+  it('has the "email me a link" entry with the flag on, Apple and Google unchanged (W14d)', async () => {
+    magicFlag.mockReturnValue(true);
+    await render(<WelcomeScreen />);
+    expect(await screen.findByText(da.auth.magicLink.entry)).toBeTruthy();
+    expect(screen.getByRole('link', { name: da.auth.magicLink.entry }).props.href).toBe('/welcome/email-link');
+    expect(screen.getByText(da.auth.apple.notConfigured)).toBeTruthy();
+    expect(screen.getByText(da.auth.google.notConfigured)).toBeTruthy();
     expectAccessibleScreen();
   });
 });

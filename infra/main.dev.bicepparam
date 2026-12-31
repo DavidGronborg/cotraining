@@ -35,6 +35,13 @@ param jwtIssuer = ''
 param forwardedAllowIps = ''
 param jwtPreviousKeySecretName = ''
 
+// The magic-link sender (W14d): log, which sends nothing. To turn it on (David only, docs/DEPLOY.md
+// "Email sender"): create the ACS Email resource and the vault secret by hand, then set emailSender to acs,
+// emailSenderAddress to the sender address and emailConnectionSecretName to the vault name, and deploy.
+param emailSender = 'log'
+param emailSenderAddress = ''
+param emailConnectionSecretName = ''
+
 // The D8 dev sign-in: off. To turn it on (David only, docs/DEPLOY.md "The dev sign-in"): run
 // scripts/hosting-secrets.ps1 -DevPassphrase, then set devSignin to on, devSigninEmails to synthetic
 // @example.test addresses, devSigninAllowHosted to yes and devSigninPassphraseSecretName to the vault

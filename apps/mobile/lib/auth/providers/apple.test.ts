@@ -7,6 +7,7 @@ import { appleAvailability, signInWithApple } from './apple';
 jest.mock('expo-apple-authentication', () => ({
   isAvailableAsync: jest.fn(),
   signInAsync: jest.fn(),
+  AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
 }));
 jest.mock('../flags', () => ({ appleSignInConfigured: jest.fn() }));
 jest.mock('../nonce', () => ({
@@ -41,12 +42,31 @@ describe('appleAvailability', () => {
 
 describe('signInWithApple', () => {
   it('gives Apple the hashed nonce and the API the raw nonce', async () => {
-    signIn.mockResolvedValue({ identityToken: opaque('apple-id') });
+    signIn.mockResolvedValue({ identityToken: opaque('apple-id'), fullName: null });
     await expect(signInWithApple()).resolves.toEqual({
       kind: 'credential',
-      credential: { provider: 'apple', idToken: opaque('apple-id'), nonce: 'raw-nonce-1' },
+      credential: { provider: 'apple', idToken: opaque('apple-id'), nonce: 'raw-nonce-1', displayName: null },
     });
-    expect(signIn).toHaveBeenCalledWith({ nonce: 'hashed-nonce-1', requestedScopes: [] });
+  });
+
+  it('asks for the full name only, never the email (W14d)', async () => {
+    signIn.mockResolvedValue({ identityToken: opaque('apple-id'), fullName: null });
+    await signInWithApple();
+    expect(signIn).toHaveBeenCalledWith({
+      nonce: 'hashed-nonce-1',
+      requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME],
+    });
+    const scopes = signIn.mock.calls[0][0].requestedScopes as unknown[];
+    expect(scopes).not.toContain(AppleAuthentication.AppleAuthenticationScope.EMAIL);
+  });
+
+  it('carries the first-sign-in name as the display name', async () => {
+    signIn.mockResolvedValue({
+      identityToken: opaque('apple-id'),
+      fullName: { givenName: 'Test', familyName: 'Person', nickname: null },
+    });
+    const result = await signInWithApple();
+    expect(result.kind === 'credential' && result.credential).toMatchObject({ displayName: 'Test Person' });
   });
 
   it('maps the user cancelling to cancelled', async () => {

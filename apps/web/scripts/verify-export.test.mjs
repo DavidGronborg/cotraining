@@ -20,7 +20,14 @@ import {
   previewUrl,
   readWebConfig,
 } from '../lib/invite.mjs';
-import { placeholderInviteCode, previewFieldAccess, verifyExport, verifySource } from './verify-export.mjs';
+import {
+  MAGIC_LINK_PAGES,
+  MAGIC_LINK_SOURCES,
+  placeholderInviteCode,
+  previewFieldAccess,
+  verifyExport,
+  verifySource,
+} from './verify-export.mjs';
 import { writeAssociation } from './write-association.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -42,9 +49,12 @@ const page = (lang, body = '', head = '') =>
   `<!DOCTYPE html><html lang="${lang}"><head>${head}<script src="/_next/static/chunks/main.js" async=""></script></head><body>${body}</body></html>`;
 const REFERRER = '<meta name="referrer" content="no-referrer"/>';
 const invite = (lang, body = '') => page(lang, body, REFERRER);
+const NO_REFERRER_NO_STORE = { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' };
 const ROUTES = [
   { route: '/en/i/*', rewrite: '/en/i/placeholder/index.html' },
   { route: '/i/*', rewrite: '/i/placeholder/index.html' },
+  { route: '/en/auth/*', headers: NO_REFERRER_NO_STORE },
+  { route: '/auth/*', headers: NO_REFERRER_NO_STORE },
 ];
 
 beforeEach(() => {
@@ -53,6 +63,8 @@ beforeEach(() => {
   put('en/index.html', page('en'));
   put('i/placeholder/index.html', invite('da'));
   put('en/i/placeholder/index.html', invite('en'));
+  put('auth/magic-link/index.html', invite('da', '<main><h1>Log ind</h1></main>'));
+  put('en/auth/magic-link/index.html', invite('en', '<main><h1>Sign in</h1></main>'));
   put('_next/static/chunks/main.js', 'var u="https://react.dev/errors/";var n="https://nextjs.org/docs";var t=new URL("https://a@b").username;');
   put('_next/static/css/app.css', 'body{color:red}');
   put(
@@ -111,7 +123,10 @@ test('a fetch of another host in a bundle fails', () => {
 });
 
 test('a rewrite to another target is named', () => {
-  put('staticwebapp.config.json', JSON.stringify({ routes: [ROUTES[0], { route: '/i/*', rewrite: '/index.html' }] }));
+  put(
+    'staticwebapp.config.json',
+    JSON.stringify({ routes: [ROUTES[0], { route: '/i/*', rewrite: '/index.html' }, ROUTES[2], ROUTES[3]] }),
+  );
   assert.ok(verifyExport(dir).some((p) => p.includes('must rewrite /i/* to /i/placeholder/index.html')));
 });
 
@@ -124,7 +139,7 @@ test('a missing export directory is named', () => {
 for (const appleFile of ['.well-known/apple-app-site-association', 'apple-app-site-association']) {
   for (const [what, components] of [
     ['no components', []],
-    ['another path', [{ '/': '/other/*' }]],
+    ['another path', [{ '/': '/other/*' }, { '/': '/auth/*' }]],
   ]) {
     test(`negative control 1: ${appleFile} with ${what} lacks the /i/* path and fails`, () => {
       put(appleFile, JSON.stringify({ applinks: { details: [{ appIDs: [], components }] } }));
@@ -140,7 +155,9 @@ for (const appleFile of ['.well-known/apple-app-site-association', 'apple-app-si
 test('a second Apple detail without the /i/* path is named by its index', () => {
   put(
     'apple-app-site-association',
-    JSON.stringify({ applinks: { details: [{ appIDs: [], components: [{ '/': '/i/*' }] }, { appIDs: [] }] } }),
+    JSON.stringify({
+      applinks: { details: [{ appIDs: [], components: [{ '/': '/i/*' }, { '/': '/auth/magic-link' }] }, { appIDs: [] }] },
+    }),
   );
   assert.ok(verifyExport(dir).includes('apple-app-site-association lacks the /i/* component in applinks.details[1].components'));
 });
@@ -156,13 +173,108 @@ test('an English invite page with the wrong <html lang> is named', () => {
 });
 
 test('a missing /en/i/* rewrite is named', () => {
-  put('staticwebapp.config.json', JSON.stringify({ routes: [ROUTES[1]] }));
+  put('staticwebapp.config.json', JSON.stringify({ routes: [ROUTES[1], ROUTES[2], ROUTES[3]] }));
   assert.ok(verifyExport(dir).includes('staticwebapp.config.json must rewrite /en/i/* to /en/i/placeholder/index.html'));
 });
 
 test('an invite page without the no-referrer meta is named', () => {
   put('i/placeholder/index.html', page('da'));
   assert.ok(verifyExport(dir).includes('i/placeholder/index.html lacks <meta name="referrer" content="no-referrer">'));
+});
+
+// --- The magic-link fallback pages (W14d, slice wp1-signin-live) ---
+
+test('the magic-link pages are the two the export must hold', () => {
+  assert.deepEqual(MAGIC_LINK_PAGES, ['auth/magic-link/index.html', 'en/auth/magic-link/index.html']);
+});
+
+for (const [rel, lang] of [
+  ['auth/magic-link/index.html', 'da'],
+  ['en/auth/magic-link/index.html', 'en'],
+]) {
+  test(`a missing ${rel} is named`, () => {
+    unlinkSync(join(dir, ...rel.split('/')));
+    assert.ok(verifyExport(dir).includes(`missing ${rel}`));
+  });
+
+  test(`${rel} without the no-referrer meta is named`, () => {
+    put(rel, page(lang));
+    assert.ok(verifyExport(dir).includes(`${rel} lacks <meta name="referrer" content="no-referrer">`));
+  });
+
+  test(`${rel} with the wrong <html lang> is named`, () => {
+    put(rel, invite(lang === 'da' ? 'en' : 'da'));
+    assert.ok(verifyExport(dir).includes(`${rel} lacks <html lang="${lang}">`));
+  });
+
+  for (const read of ['location.search', 'new URLSearchParams(x)', 'props.searchParams']) {
+    test(`${rel} that reads the query string (${read}) fails`, () => {
+      put(rel, invite(lang, `<script>var t=${read};</script>`));
+      assert.ok(verifyExport(dir).includes(`${rel} reads the query string`));
+    });
+  }
+}
+
+for (const route of ['/auth/*', '/en/auth/*']) {
+  test(`staticwebapp.config.json without the ${route} headers is named`, () => {
+    const routes = ROUTES.map((r) => (r.route === route ? { route, headers: { 'Cache-Control': 'no-store' } } : r));
+    put('staticwebapp.config.json', JSON.stringify({ routes }));
+    assert.ok(
+      verifyExport(dir).includes(
+        `staticwebapp.config.json must serve ${route} with Referrer-Policy no-referrer and Cache-Control no-store`,
+      ),
+    );
+  });
+}
+
+test('an Apple file without the /auth/magic-link path is named', () => {
+  put(
+    'apple-app-site-association',
+    JSON.stringify({ applinks: { details: [{ appIDs: [], components: [{ '/': '/i/*' }] }] } }),
+  );
+  assert.ok(verifyExport(dir).includes('apple-app-site-association lacks the /auth/magic-link component in applinks.details[0].components'));
+});
+
+// Review F-m10: the broad /auth/* claim of round 0 no longer passes; only /auth/magic-link opens the app.
+test('an Apple file claiming /auth/* instead of /auth/magic-link is named', () => {
+  put(
+    'apple-app-site-association',
+    JSON.stringify({ applinks: { details: [{ appIDs: [], components: [{ '/': '/i/*' }, { '/': '/auth/*' }] }] } }),
+  );
+  assert.ok(verifyExport(dir).includes('apple-app-site-association lacks the /auth/magic-link component in applinks.details[0].components'));
+});
+
+test('verifySource refuses a magic-link page that becomes a client component or reads the URL', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cotraining-web-source-'));
+  try {
+    for (const file of MAGIC_LINK_SOURCES) {
+      const p = join(root, ...file.split('/'));
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, '// it never reads location or searchParams\nexport function Page() { return null; }\n');
+    }
+    assert.deepEqual(verifySource(root), []);
+    const [component] = MAGIC_LINK_SOURCES;
+    writeFileSync(join(root, ...component.split('/')), "'use client';\nconst t = window.location.search;\n");
+    const problems = verifySource(root);
+    assert.ok(problems.includes(`${component}: the magic-link page uses 'use client'`), problems.join('\n'));
+    assert.ok(problems.includes(`${component}: the magic-link page uses location`), problems.join('\n'));
+    // Review F-m5: a server page that reads its searchParams prop (the likeliest regression) fails too, and so
+    // do useSearchParams and URLSearchParams, each with no 'use client' and no location beside it.
+    const page = MAGIC_LINK_SOURCES[1];
+    for (const body of [
+      'export default async function Page({ searchParams }) { const { token } = await searchParams; return token; }\n',
+      "import { useSearchParams } from 'next/navigation';\nexport default function Page() { return useSearchParams(); }\n",
+      'export default function Page() { return new URLSearchParams().get("token"); }\n',
+    ]) {
+      writeFileSync(join(root, ...page.split('/')), body);
+      const found = verifySource(root);
+      assert.ok(found.includes(`${page}: the magic-link page uses searchParams`), `${body}\n${found.join('\n')}`);
+      assert.ok(!found.includes(`${page}: the magic-link page uses 'use client'`), found.join('\n'));
+      assert.ok(!found.includes(`${page}: the magic-link page uses location`), found.join('\n'));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('a <form> or an <iframe> in an invite page fails', () => {

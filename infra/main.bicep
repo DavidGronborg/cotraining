@@ -54,6 +54,23 @@ param googleAudiences string = ''
 @description('COTRAINING_MAGIC_LINK_BASE_URL. Empty: the code default.')
 param magicLinkBaseUrl string = ''
 
+// The magic-link sender (W14d), off by default: log sends nothing. Turning it on is David's act
+// (docs/DEPLOY.md "Email sender"): the ACS Email resource and the vault secret are made by hand, no
+// resource here. infra/verify.mjs refuses an "acs" without the address and the secret name.
+
+@description('COTRAINING_EMAIL_SENDER: log (default, sends nothing) or acs (Azure Communication Services Email).')
+@allowed([
+  'log'
+  'acs'
+])
+param emailSender string = 'log'
+
+@description('COTRAINING_EMAIL_SENDER_ADDRESS: the ACS sender address, e.g. DoNotReply@<domain>. Used only with acs.')
+param emailSenderAddress string = ''
+
+@description('Name (not value) of the Key Vault secret holding the ACS connection string (COTRAINING_ACS_EMAIL_CONNECTION). Used only with acs.')
+param emailConnectionSecretName string = ''
+
 @description('COTRAINING_JWT_ISSUER. Empty: the code default.')
 param jwtIssuer string = ''
 
@@ -450,6 +467,7 @@ var apiSecretNames = union(
   [kvDbUrlApi, kvJwtSigningKey],
   empty(jwtPreviousKeySecretName) ? [] : [jwtPreviousKeySecretName],
   devSignin == 'on' && !empty(devSigninPassphraseSecretName) ? [devSigninPassphraseSecretName] : [],
+  emailSender == 'acs' && !empty(emailConnectionSecretName) ? [emailConnectionSecretName] : [],
   keyVaultSecretNames
 )
 var apiSecretRefs = [
@@ -599,6 +617,26 @@ var apiEnv = concat(
         {
           name: 'COTRAINING_DEV_SIGNIN_PASSPHRASE'
           secretRef: devSigninPassphraseSecretName
+        }
+      ]
+    : [],
+  emailSender == 'acs'
+    ? [
+        {
+          name: 'COTRAINING_EMAIL_SENDER'
+          value: emailSender
+        }
+        {
+          name: 'COTRAINING_EMAIL_SENDER_ADDRESS'
+          value: emailSenderAddress
+        }
+      ]
+    : [],
+  emailSender == 'acs' && !empty(emailConnectionSecretName)
+    ? [
+        {
+          name: 'COTRAINING_ACS_EMAIL_CONNECTION'
+          secretRef: emailConnectionSecretName
         }
       ]
     : [],

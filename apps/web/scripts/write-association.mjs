@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Writes the two link-association files into the static export, after `next build`:
+// Writes the two link-association files into the static export, after `next build`. The Apple file claims two
+// paths for the app: the invite link `/i/*` (W5) and the mailed sign-in link `/auth/magic-link` (W14d,
+// `/auth/magic-link?token=…`; round 1 narrowed it from `/auth/*`, review F-m10); every other path stays on the web.
 //
 //   out/.well-known/apple-app-site-association   (and a copy at out/apple-app-site-association)
 //   out/.well-known/assetlinks.json
@@ -22,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 export const PLACEHOLDER_PACKAGE = 'invalid.cotraining.placeholder';
 export const INVITE_COMPONENT = '/i/*';
+export const AUTH_COMPONENT = '/auth/magic-link';
 
 const APPLE_APP_ID = /^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$/;
 const ANDROID_PACKAGE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
@@ -67,7 +70,7 @@ export function buildAssociation(env, { strict = false } = {}) {
   if (problems.length > 0) throw new Error(problems.join('; '));
 
   return {
-    apple: { applinks: { details: [{ appIDs: appIds, components: [{ '/': INVITE_COMPONENT }] }] } },
+    apple: { applinks: { details: [{ appIDs: appIds, components: [{ '/': INVITE_COMPONENT }, { '/': AUTH_COMPONENT }] }] } },
     android: [
       {
         relation: ['delegate_permission/common.handle_all_urls'],

@@ -97,6 +97,7 @@ export const da = {
     provider: {
       apple: 'Apple',
       google: 'Google',
+      email: 'e-mail',
     },
     apple: {
       button: 'Log ind med Apple',
@@ -119,6 +120,20 @@ export const da = {
       body: 'CoTraining er for personer på 16 år og derover.',
       confirm: 'Jeg er 16 år eller ældre',
       continue: 'Fortsæt',
+      back: 'Tilbage',
+    },
+    // W14d: the mailed sign-in link, behind EXPO_PUBLIC_MAGIC_LINK.
+    magicLink: {
+      entry: 'Send mig et login-link på mail',
+      requestTitle: 'Log ind med e-mail',
+      lead: 'Skriv din e-mail, så sender vi et link. Åbn det på denne iPhone.',
+      email: 'E-mail',
+      send: 'Send link',
+      sent: 'Tjek din mail. Linket virker én gang og kun i kort tid.',
+      invalidEmail: 'Skriv en gyldig e-mailadresse.',
+      openTitle: 'Logger ind',
+      opening: 'Logger ind med linket …',
+      invalid: 'Linket virker ikke længere. Bed om et nyt.',
       back: 'Tilbage',
     },
   },

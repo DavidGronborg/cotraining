@@ -24,6 +24,11 @@ from cotraining.adapters.analytics.config import build_analytics
 from cotraining.adapters.auth import config
 from cotraining.adapters.auth.config import AuthNotConfigured
 from cotraining.adapters.auth.dev_signin import DevSignInPolicy
+from cotraining.adapters.auth.email_acs import (
+    AcsEmailSender,
+    parse_connection_string,
+    urllib_transport,
+)
 from cotraining.adapters.auth.email_logging import LoggingEmailSender
 from cotraining.adapters.auth.ids import Uuid7Ids
 from cotraining.adapters.auth.jwt_tokens import AccessTokenService
@@ -53,7 +58,14 @@ from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
-from cotraining.app.ports import CrashReporter, ExportSink, LegalHold, PushSender
+from cotraining.app.ports import (
+    Clock,
+    CrashReporter,
+    EmailSender,
+    ExportSink,
+    LegalHold,
+    PushSender,
+)
 from cotraining.app.retention.tick import RetentionTick
 from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
@@ -125,15 +137,30 @@ def crash_reporter() -> CrashReporter:
     return NoopCrashReporter()
 
 
+def email_sender(clock: Clock, settings: Settings) -> EmailSender:
+    """The magic-link sender from ``COTRAINING_EMAIL_SENDER`` (W14d): the logging sender unless
+    it is exactly ``acs``. A misconfigured ``acs`` raises ``AuthNotConfigured`` (W14d decision 7),
+    so the graph answers 503 instead of silently sending nothing. Builds without any I/O."""
+    cfg = config.email_sender_config()
+    if cfg.kind == "log" or cfg.connection is None or cfg.sender_address is None:
+        return LoggingEmailSender()
+    try:
+        connection = parse_connection_string(cfg.connection)
+    except ValueError as err:
+        raise AuthNotConfigured(f"{config.ACS_EMAIL_CONNECTION_ENV}: {err}") from None
+    return AcsEmailSender(connection, cfg.sender_address, clock, settings, urllib_transport)
+
+
 def build_container(settings: Settings = DEFAULTS) -> Container:
     """The production graph from the environment; ``ServiceUnavailable`` when unconfigured."""
+    clock = SystemClock()
     try:
         # The key first: while it is unset, no engine is created (review F-m9).
         keys = config.jwt_signing_keys(settings)
+        sender = email_sender(clock, settings)
         engine = create_engine_from_env()
     except (RuntimeError, AuthNotConfigured) as err:
         raise ServiceUnavailable(type(err).__name__) from None
-    clock = SystemClock()
     access = AccessTokenService(keys, config.jwt_issuer(), settings, clock)
     jwks = https_jwks()
     verifier = JwksProviderVerifier(
@@ -150,7 +177,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         settings=settings,
         access_tokens=access,
         verifier=verifier,
-        email_sender=LoggingEmailSender(),
+        email_sender=sender,
         link_base_url=config.magic_link_base_url(),
         dev_gate=DevSignInPolicy(config.dev_signin(), config.environment(), settings),
         # The admin claim (ARCHITECTURE 6, W10): unset allow-list means admin sign-in is 404.

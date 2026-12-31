@@ -88,6 +88,13 @@ export const ALLOWLIST = [
     reason:
       'A file and line-range citation (services/api/cotraining/adapters/auth/jwt_tokens.py) in the wp9-report-block-admin research log, not a credential; W10',
   },
+  {
+    kind: 'value',
+    match: 'ACCESS_TOKEN_ENV = "COTRAINING_EXPO_ACCESS_TOKEN"',
+    rules: ['generic-assignment'],
+    reason:
+      'An environment variable name assigned to its constant, quoted in the wp7-expo-push-sender plan (services/api/cotraining/adapters/push/config.py), not a credential; W14c, allowlisted in W15e (wp1-signin-live-r1)',
+  },
 ];
 
 const BINARY_PROBE = 8000;

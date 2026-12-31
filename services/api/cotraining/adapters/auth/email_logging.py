@@ -1,8 +1,9 @@
-"""The only ``EmailSender`` of W3: it logs that a magic link was issued, and sends nothing.
+"""The default ``EmailSender``: it logs that a magic link was issued, and sends nothing.
 
 The log line carries the link id only, never the address, the link or its token. No network
-library is imported here. The real sender (a mail provider, a sub-processor entry) is a later
-step for David (W3 decision 13).
+library is imported here. The real sender, ``email_acs.AcsEmailSender`` (Azure Communication
+Services Email), runs only behind ``COTRAINING_EMAIL_SENDER=acs`` (W14d); turning it on, and its
+sub-processor entry, are David's steps (docs/DEPLOY.md "Email sender").
 """
 
 from __future__ import annotations

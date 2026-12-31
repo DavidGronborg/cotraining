@@ -16,6 +16,8 @@ import pytest
 
 from cotraining import composition
 from cotraining.adapters.analytics.noop import NoopAnalytics
+from cotraining.adapters.auth.email_acs import AcsEmailSender
+from cotraining.adapters.auth.email_logging import LoggingEmailSender
 from cotraining.adapters.auth.providers import HttpsJwks
 from cotraining.app.analytics import AnalyticsRecorder, NoConsentYet
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
@@ -211,3 +213,90 @@ def test_default_graph_records_no_analytics(monkeypatch: pytest.MonkeyPatch) -> 
     assert isinstance(recorder, AnalyticsRecorder)
     assert isinstance(recorder.sink, NoopAnalytics)
     assert isinstance(recorder.consent, NoConsentYet)
+
+
+# --- the magic-link sender (W14d) ---------------------------------------------------------------
+
+# A synthetic connection: the key is base64 of a fixed test byte string, no credential.
+SYNTHETIC_ACS = "endpoint=https://acs.example.test/;accesskey=c3ludGhldGljLXRlc3QtYnl0ZXM="
+EMAIL_ENV = (
+    "COTRAINING_EMAIL_SENDER",
+    "COTRAINING_EMAIL_SENDER_ADDRESS",
+    "COTRAINING_ACS_EMAIL_CONNECTION",
+    "COTRAINING_MAGIC_LINK_BASE_URL",
+)
+LINK_BASE = "https://links.example.test/auth/magic-link"
+
+
+@pytest.fixture
+def _no_email_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in EMAIL_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.usefixtures("_no_email_env")
+def test_the_logging_sender_is_the_default() -> None:
+    sender = composition.email_sender(composition.SystemClock(), DEFAULTS)
+    assert isinstance(sender, LoggingEmailSender)
+
+
+@pytest.mark.usefixtures("_no_email_env")
+def test_acs_with_its_companions_gives_the_acs_sender(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: list[object] = []
+
+    def transport(*args: object) -> int:
+        called.append(args)
+        return 202
+
+    monkeypatch.setattr(composition, "urllib_transport", transport)
+    monkeypatch.setenv("COTRAINING_EMAIL_SENDER", "acs")
+    monkeypatch.setenv("COTRAINING_EMAIL_SENDER_ADDRESS", "DoNotReply@mail.example.test")
+    monkeypatch.setenv("COTRAINING_ACS_EMAIL_CONNECTION", SYNTHETIC_ACS)
+    monkeypatch.setenv("COTRAINING_MAGIC_LINK_BASE_URL", LINK_BASE)
+    sender = composition.email_sender(composition.SystemClock(), DEFAULTS)
+    assert isinstance(sender, AcsEmailSender)
+    assert called == []  # building it touches no network
+
+
+@pytest.mark.usefixtures("_no_email_env")
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"COTRAINING_EMAIL_SENDER": "acs", "COTRAINING_ACS_EMAIL_CONNECTION": SYNTHETIC_ACS},
+        {
+            "COTRAINING_EMAIL_SENDER": "acs",
+            "COTRAINING_EMAIL_SENDER_ADDRESS": "DoNotReply@mail.example.test",
+            "COTRAINING_ACS_EMAIL_CONNECTION": "endpoint=http://acs.example.test/;accesskey=x",
+            "COTRAINING_MAGIC_LINK_BASE_URL": LINK_BASE,
+        },
+        # Review F-m1: an access key that is not base64 is refused at build, not at the first send.
+        {
+            "COTRAINING_EMAIL_SENDER": "acs",
+            "COTRAINING_EMAIL_SENDER_ADDRESS": "DoNotReply@mail.example.test",
+            "COTRAINING_ACS_EMAIL_CONNECTION": "endpoint=https://acs.example.test/;accesskey=not*b64",
+            "COTRAINING_MAGIC_LINK_BASE_URL": LINK_BASE,
+        },
+        # Review F-m3: acs with the custom-scheme default link base.
+        {
+            "COTRAINING_EMAIL_SENDER": "acs",
+            "COTRAINING_EMAIL_SENDER_ADDRESS": "DoNotReply@mail.example.test",
+            "COTRAINING_ACS_EMAIL_CONNECTION": SYNTHETIC_ACS,
+        },
+        {"COTRAINING_EMAIL_SENDER": "smtp"},
+    ],
+)
+def test_a_misconfigured_sender_makes_the_graph_unavailable(
+    monkeypatch: pytest.MonkeyPatch, env: dict[str, str]
+) -> None:
+    engines: list[object] = []
+    monkeypatch.setattr(composition, "create_engine_from_env", lambda: engines.append(1))
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://user-synthetic@127.0.0.1/x")
+    monkeypatch.setenv(
+        "COTRAINING_JWT_SIGNING_KEY", secrets.token_urlsafe(DEFAULTS.signing_key_min_bytes)
+    )
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(ServiceUnavailable) as caught:
+        build_container()
+    assert str(caught.value) == "AuthNotConfigured"
+    assert engines == []  # refused before any engine exists

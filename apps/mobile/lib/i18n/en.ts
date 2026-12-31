@@ -98,6 +98,7 @@ export const en: typeof da = {
     provider: {
       apple: 'Apple',
       google: 'Google',
+      email: 'email',
     },
     apple: {
       button: 'Sign in with Apple',
@@ -120,6 +121,20 @@ export const en: typeof da = {
       body: 'CoTraining is for people aged 16 and over.',
       confirm: 'I am 16 or older',
       continue: 'Continue',
+      back: 'Back',
+    },
+    // W14d: the mailed sign-in link, behind EXPO_PUBLIC_MAGIC_LINK.
+    magicLink: {
+      entry: 'Email me a sign-in link',
+      requestTitle: 'Sign in with email',
+      lead: 'Enter your email and we will send a link. Open it on this iPhone.',
+      email: 'Email',
+      send: 'Send link',
+      sent: 'Check your mail. The link works once and only for a short while.',
+      invalidEmail: 'Enter a valid email address.',
+      openTitle: 'Signing in',
+      opening: 'Signing in with the link …',
+      invalid: 'This link no longer works. Ask for a new one.',
       back: 'Back',
     },
   },

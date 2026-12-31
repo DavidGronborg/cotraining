@@ -14,7 +14,7 @@ const SYNTHETIC_CERT = Array(32).fill('AA').join(':');
 test('unset env gives empty id lists and the invalid placeholder package', () => {
   const { apple, android } = buildAssociation({});
   assert.deepEqual(apple.applinks.details[0].appIDs, []);
-  assert.deepEqual(apple.applinks.details[0].components, [{ '/': '/i/*' }]);
+  assert.deepEqual(apple.applinks.details[0].components, [{ '/': '/i/*' }, { '/': '/auth/magic-link' }]);
   assert.equal(android[0].target.package_name, PLACEHOLDER_PACKAGE);
   assert.deepEqual(android[0].target.sha256_cert_fingerprints, []);
   assert.deepEqual(android[0].relation, ['delegate_permission/common.handle_all_urls']);

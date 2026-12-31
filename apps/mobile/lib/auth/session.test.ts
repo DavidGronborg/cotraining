@@ -1,6 +1,7 @@
 import { ApiError } from '../api/http';
 import { BASE, me, opaque, pair } from '../testing/fixtures';
 import { useAdminSession, validAdminToken } from './admin-session';
+import { usePendingMagicLink } from './pending-magic-link';
 import { createSessionStore, type SessionDeps } from './session';
 import type { StoredTokens } from './token-store';
 
@@ -14,6 +15,8 @@ function fakeDeps(initial: StoredTokens | null = null) {
     api: {
       signInWithProviderToken: jest.fn(),
       signInDev: jest.fn(),
+      requestMagicLink: jest.fn().mockResolvedValue(undefined),
+      verifyMagicLink: jest.fn(),
       refreshTokens: jest.fn(),
       signOut: jest.fn().mockResolvedValue(undefined),
       getMe: jest.fn().mockResolvedValue(me()),
@@ -247,6 +250,152 @@ describe('provider sign-in and the 16+ step', () => {
     await expect(s.getState().signInWithProvider(credential())).resolves.toEqual({ ok: false, kind: 'unavailable' });
     expect(s.getState().status).toBe('loading');
     expect(deps.tokens.save).not.toHaveBeenCalled();
+  });
+});
+
+// W14d: Apple's first-sign-in name fills an empty profile name once, and is kept nowhere else.
+describe('the first-sign-in name (W14d)', () => {
+  const named = () => ({ ...credential(), displayName: 'Test Person' });
+
+  it('fills an empty profile name once', async () => {
+    const { deps } = fakeDeps();
+    deps.api.signInWithProviderToken.mockResolvedValue(pair('p'));
+    deps.api.getMe.mockResolvedValue(me({ display_name: null }));
+    deps.api.updateMe.mockResolvedValue(me({ display_name: 'Test Person' }));
+    const s = createSessionStore(deps);
+    await expect(s.getState().signInWithProvider(named())).resolves.toEqual({ ok: true });
+    expect(deps.api.updateMe).toHaveBeenCalledTimes(1);
+    expect(deps.api.updateMe).toHaveBeenCalledWith(BASE, opaque('access-p'), { display_name: 'Test Person' });
+    expect(s.getState().me?.display_name).toBe('Test Person');
+  });
+
+  it('never overwrites a profile that has a name', async () => {
+    const { deps } = fakeDeps();
+    deps.api.signInWithProviderToken.mockResolvedValue(pair('p'));
+    const s = createSessionStore(deps);
+    await s.getState().signInWithProvider(named());
+    expect(deps.api.updateMe).not.toHaveBeenCalled();
+    expect(s.getState().me?.display_name).toBe('user-synthetic-a');
+  });
+
+  it('sends nothing without a name', async () => {
+    const { deps } = fakeDeps();
+    deps.api.signInWithProviderToken.mockResolvedValue(pair('p'));
+    deps.api.getMe.mockResolvedValue(me({ display_name: null }));
+    const s = createSessionStore(deps);
+    await s.getState().signInWithProvider({ ...credential(), displayName: null });
+    expect(deps.api.updateMe).not.toHaveBeenCalled();
+  });
+
+  it('still fills it after the 16+ step', async () => {
+    const { deps } = fakeDeps();
+    deps.api.signInWithProviderToken.mockRejectedValueOnce(ageRequired()).mockResolvedValueOnce(pair('p'));
+    deps.api.getMe.mockResolvedValue(me({ display_name: null }));
+    deps.api.updateMe.mockResolvedValue(me({ display_name: 'Test Person' }));
+    const s = createSessionStore(deps);
+    await s.getState().signInWithProvider(named());
+    expect(s.getState().status).toBe('age-needed');
+    await s.getState().confirmAge();
+    expect(deps.api.updateMe).toHaveBeenCalledWith(BASE, opaque('access-p'), { display_name: 'Test Person' });
+  });
+
+  it('a failed update leaves the user signed in', async () => {
+    const { deps } = fakeDeps();
+    deps.api.signInWithProviderToken.mockResolvedValue(pair('p'));
+    deps.api.getMe.mockResolvedValue(me({ display_name: null }));
+    deps.api.updateMe.mockRejectedValue(unavailable());
+    const s = createSessionStore(deps);
+    await expect(s.getState().signInWithProvider(named())).resolves.toEqual({ ok: true });
+    expect(s.getState().status).toBe('signed-in');
+    expect(s.getState().me?.display_name).toBeNull();
+  });
+
+  it('never writes the name to the token store', async () => {
+    const { deps } = fakeDeps();
+    deps.api.signInWithProviderToken.mockResolvedValue(pair('p'));
+    deps.api.getMe.mockResolvedValue(me({ display_name: null }));
+    deps.api.updateMe.mockResolvedValue(me({ display_name: 'Test Person' }));
+    const s = createSessionStore(deps);
+    await s.getState().signInWithProvider(named());
+    for (const [saved] of deps.tokens.save.mock.calls) expect(JSON.stringify(saved)).not.toContain('Test Person');
+  });
+});
+
+// W14d: a mailed link signs in like a provider credential, with the same 16+ retry.
+describe('the magic link (W14d)', () => {
+  const link = opaque('link');
+
+  afterEach(() => usePendingMagicLink.getState().clear());
+
+  it('asks for a link with the trimmed address', async () => {
+    const { deps } = fakeDeps();
+    const s = createSessionStore(deps);
+    await expect(s.getState().requestMagicLink(' tester-a@example.test ')).resolves.toEqual({ ok: true });
+    expect(deps.api.requestMagicLink).toHaveBeenCalledWith(BASE, { email: 'tester-a@example.test' });
+  });
+
+  it('a 503 on the request is unavailable', async () => {
+    const { deps } = fakeDeps();
+    deps.api.requestMagicLink.mockRejectedValue(unavailable());
+    const s = createSessionStore(deps);
+    await expect(s.getState().requestMagicLink('tester-a@example.test')).resolves.toEqual({
+      ok: false,
+      kind: 'unavailable',
+    });
+  });
+
+  it('signs a known address in, sending the locale and the device timezone', async () => {
+    const { deps, stored } = fakeDeps();
+    deps.api.verifyMagicLink.mockResolvedValue(pair('m'));
+    const s = createSessionStore(deps);
+    await expect(s.getState().signInWithMagicLink(link)).resolves.toEqual({ ok: true });
+    expect(deps.api.verifyMagicLink).toHaveBeenCalledWith(BASE, {
+      token: link,
+      age_confirmed_16_plus: false,
+      locale: 'da',
+      timezone: 'Europe/Oslo',
+    });
+    expect(s.getState().status).toBe('signed-in');
+    expect(stored()?.access).toBe(opaque('access-m'));
+  });
+
+  it('a new address goes to screen 2, and confirming repeats the link with the confirmation', async () => {
+    const { deps } = fakeDeps();
+    deps.api.verifyMagicLink.mockRejectedValueOnce(ageRequired()).mockResolvedValueOnce(pair('m'));
+    const s = createSessionStore(deps);
+    await s.getState().signInWithMagicLink(link);
+    expect(s.getState()).toMatchObject({ status: 'age-needed', pending: { provider: 'email', linkToken: link } });
+    expect(deps.tokens.save).not.toHaveBeenCalled();
+    await expect(s.getState().confirmAge()).resolves.toEqual({ ok: true });
+    expect(deps.api.verifyMagicLink.mock.calls[1][1]).toMatchObject({ token: link, age_confirmed_16_plus: true });
+    expect(deps.api.signInWithProviderToken).not.toHaveBeenCalled();
+    expect(s.getState()).toMatchObject({ status: 'signed-in', pending: null });
+  });
+
+  it.each(['an expired', 'a used'])('%s link goes back to screen 1 with a plain notice', async () => {
+    const { deps } = fakeDeps();
+    deps.api.verifyMagicLink.mockRejectedValue(unauthorized());
+    const s = createSessionStore(deps);
+    await expect(s.getState().signInWithMagicLink(link)).resolves.toEqual({ ok: false, kind: 'unauthorized' });
+    expect(s.getState()).toMatchObject({ status: 'signed-out', pending: null, notice: 'auth.error.expired' });
+    expect(deps.tokens.save).not.toHaveBeenCalled();
+  });
+
+  it('a link that expires on screen 2 goes back to screen 1', async () => {
+    const { deps } = fakeDeps();
+    deps.api.verifyMagicLink.mockRejectedValueOnce(ageRequired()).mockRejectedValueOnce(unauthorized());
+    const s = createSessionStore(deps);
+    await s.getState().signInWithMagicLink(link);
+    await expect(s.getState().confirmAge()).resolves.toEqual({ ok: false, kind: 'unauthorized' });
+    expect(s.getState()).toMatchObject({ status: 'signed-out', pending: null, notice: 'auth.error.expired' });
+  });
+
+  it('sign-out forgets a held link token', async () => {
+    const { deps } = fakeDeps(live('1'));
+    usePendingMagicLink.getState().hold(link);
+    const s = createSessionStore(deps);
+    await s.getState().signOut();
+    expect(usePendingMagicLink.getState().token).toBeNull();
   });
 });
 

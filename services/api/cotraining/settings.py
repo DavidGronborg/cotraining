@@ -143,6 +143,7 @@ class Settings:
     magic_link_requests_per_address: int = 3  # W3 decision 8: per address per window
     magic_link_requests_per_client: int = 10  # W3 decision 8: per client address per window
     magic_link_request_window_minutes: int = 60  # W3 decision 8: rate-limit window
+    email_send_timeout_seconds: int = 10  # W14d: one ACS Email send, then it counts as failed
     display_name_max_chars: int = 50  # W3 decision 15: PATCH /me display name cap
     device_field_max_chars: int = 200  # W3 decision 15: device string field cap
     dev_signin_failures_per_window: int = 5  # W3 decision 9: failed dev sign-ins per window

@@ -1,4 +1,4 @@
-import { appleSignInConfigured, devSignInEnabled, googleIosClientId } from './flags';
+import { appleSignInConfigured, devSignInEnabled, googleIosClientId, magicLinkEnabled } from './flags';
 
 const mockConstants: { expoConfig: { extra?: Record<string, unknown> } | null } = { expoConfig: null };
 
@@ -47,5 +47,21 @@ describe('googleIosClientId', () => {
     expect(googleIosClientId()).toBeUndefined();
     mockConstants.expoConfig = { extra: { googleIosClientId: '000000000000-synthetic.apps.googleusercontent.com' } };
     expect(googleIosClientId()).toBe('000000000000-synthetic.apps.googleusercontent.com');
+  });
+});
+
+describe('magicLinkEnabled (W14d)', () => {
+  it('is false with no extra, and for anything but a boolean true', () => {
+    mockConstants.expoConfig = null;
+    expect(magicLinkEnabled()).toBe(false);
+    for (const v of [false, 'on', 1, null]) {
+      mockConstants.expoConfig = { extra: { magicLink: v } };
+      expect(magicLinkEnabled()).toBe(false);
+    }
+  });
+
+  it('is true only for a boolean true', () => {
+    mockConstants.expoConfig = { extra: { magicLink: true } };
+    expect(magicLinkEnabled()).toBe(true);
   });
 });

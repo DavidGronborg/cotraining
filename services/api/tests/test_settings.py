@@ -85,6 +85,7 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "magic_link_requests_per_address": (int, 3),
     "magic_link_requests_per_client": (int, 10),
     "magic_link_request_window_minutes": (int, 60),
+    "email_send_timeout_seconds": (int, 10),
     "display_name_max_chars": (int, 50),
     "device_field_max_chars": (int, 200),
     "dev_signin_failures_per_window": (int, 5),
@@ -157,11 +158,12 @@ EXPECTED: dict[str, tuple[type, object]] = {
 def test_exactly_the_expected_keys() -> None:
     names = [f.name for f in dataclasses.fields(Settings)]
     assert sorted(names) == sorted(EXPECTED)
-    # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
+    # 39 spec keys + 14 game keys + 14 identity keys + job_heartbeat_seconds + 7 pact keys
+    # (identity: 13 of W3 + email_send_timeout_seconds of W14d)
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
     # + 10 erasure keys + 2 metrics keys (W12b) + 1 notify schedule key (W12a)
-    # + 5 push keys (W14c)
-    assert len(names) == 108
+    # + 5 push keys (W14c), + 1 email sender key (W14d)
+    assert len(names) == 109
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

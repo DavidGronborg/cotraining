@@ -84,6 +84,18 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 
     **The test sign-in must be off before any external release or store submission beyond internal testing (W18).** A build whose sign-in screen shows the strip is a test build.
 
+12. **A real sign-in on the TestFlight build (W14d, slice `wp1-signin-live`).** Since this slice the committed `preview` and `production` profiles set `COTRAINING_APPLE_SIGNIN=on`, so the next build from `eas.json` shows the *Log ind med Apple* button and carries the Sign in with Apple entitlement. Real users still wait for C1 to C4 (cotraining-D12): sign in only with your own Apple ID and the synthetic testers. Items marked VERIFY are unproven until you do them.
+
+    1. **The Apple capability on the bundle id.** EAS enables Sign in with Apple on the App ID `dk.dsgit.cotraining` itself when the entitlement is in the build (Expo, *iOS capabilities*), unless `EXPO_NO_CAPABILITY_SYNC=1` is set on your machine or on expo.dev. After the first signed build with the flag, open <https://developer.apple.com/account/resources/identifiers/list>, the identifier `dk.dsgit.cotraining`, and check that *Sign In with Apple* is ticked (VERIFY). If it is not, tick it there (*Enable as a primary App ID*), save, and build again. Nothing else is needed on the API: its Apple audience defaults to the bundle id (`appleAudiences = ''` in `infra/main.dev.bicepparam`).
+    2. **Google on iOS (optional).** In the Google Cloud console (<https://console.cloud.google.com/apis/credentials>), in a project you own, configure the OAuth consent screen (External, testing, your own Google account as a test user), then *Create credentials*, *OAuth client ID*, type *iOS*, bundle id `dk.dsgit.cotraining`. Copy the client id (`<digits>-<id>.apps.googleusercontent.com`; it is public, not a secret, and Google gives no client secret for iOS). Then:
+       - on expo.dev, the project's *Environment variables*, add `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` with that id to the `production` (and `preview`) environment. Never in `apps/mobile/eas.json`: `app.config.test.ts` fails when a profile commits one;
+       - in `infra/main.dev.bicepparam` set `googleAudiences` to the same id, and deploy (`docs/DEPLOY.md`). Until both are set the app says Google sign-in is not set up and `/v1/auth/google` answers 503;
+       - after the build, the device checks RT20 (Google puts the app's nonce in the code-flow ID token) and RT40 (the `…:/oauthredirect` link returns to the app) from W4 decision 15 (VERIFY).
+    3. **The link domain (needed for the mailed sign-in link; the invite link uses it too).** On expo.dev set `COTRAINING_LINK_DOMAIN` to the bare host of the static web site (for example `<name>.azurestaticapps.net`, no scheme), and deploy the web site with `COTRAINING_APPLE_APP_IDS=<Team ID>.dk.dsgit.cotraining` so its `apple-app-site-association` claims `/i/*` and `/auth/magic-link` for the app (`apps/web/AGENTS.md`). In `infra/main.dev.bicepparam` set `magicLinkBaseUrl` to `https://<that host>/auth/magic-link` (`docs/DEPLOY.md`, "Email sender").
+    4. **The "email me a link" entry.** Only after the API sends mail (`docs/DEPLOY.md`, "Email sender"): add `EXPO_PUBLIC_MAGIC_LINK=on` on expo.dev for the profile you build. Never in `eas.json` (`app.config.test.ts` fails on it). Without it the welcome screen shows no such entry and the app has no link route: a mailed link opens the app on its first screen and is dropped unverified (W14d decision 14).
+    5. **A new native build.** The entitlement, the Google URL scheme and the associated domain are native: build and submit again (steps 6 to 8). An over-the-air update cannot carry them.
+    6. **The device test, with your own Apple ID** (VERIFY, the slice's manual criteria): open the app, *Log ind med Apple*, share your name (Apple asks once), confirm 16+ on screen 2, and see your name prefilled on the profile; sign out from the profile; sign in again (no 16+ screen this time, the same account); then delete the account from *Indstillinger*. A 401 on the first sign-in means the hosted API refused the token's audience: set `appleAudiences` to `dk.dsgit.cotraining` explicitly and deploy.
+
 ## Configuration
 
 | Variable | Used for | Default |
@@ -93,8 +105,10 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 | `EXPO_PUBLIC_API_BASE_URL` | the API the app calls (`extra.apiBaseUrl`); set in `eas.json` for preview and production | `http://localhost:4710` (the local compose api) outside a build and in development; none in preview and production |
 | `COTRAINING_BUILD_PROFILE` | strict mode; set by every `eas.json` profile | unset outside a build |
 | `EXPO_PUBLIC_DEV_SIGNIN` | the D8 test sign-in screen (`extra.devSignIn`); exactly `on` turns it on, set as an expo.dev environment variable, never in `eas.json` (step 11). Must be off before any external release (W18) | off; `development` sets `off` explicitly |
-| `COTRAINING_APPLE_SIGNIN` | Sign in with Apple (`extra.appleSignIn`). With `on` the build carries the `com.apple.developer.applesignin` entitlement, so the App ID needs the Sign in with Apple capability first; without it the entitlement is stripped and the screen says Apple sign-in is not set up | off |
-| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | the public Google iOS client id (`extra.googleIosClientId`) and its reversed redirect scheme; strict mode refuses a malformed one | unset: the screen says Google sign-in is not set up |
+| `COTRAINING_APPLE_SIGNIN` | Sign in with Apple (`extra.appleSignIn`, `ios.usesAppleSignIn`). With `on` the build carries the `com.apple.developer.applesignin` entitlement, which EAS syncs to the App ID (step 12.1); without it the entitlement is stripped and the screen says Apple sign-in is not set up. Set to `on` in `eas.json` for `preview` and `production` since W14d (`app.config.test.ts` pins it) | off; `development` leaves it unset |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | the public Google iOS client id (`extra.googleIosClientId`) and its reversed redirect scheme; strict mode refuses a malformed one. Set on expo.dev, never in `eas.json` (step 12.2) | unset: the screen says Google sign-in is not set up |
+| `COTRAINING_LINK_DOMAIN` | the host of the invite and magic links (`ios.associatedDomains` `applinks:<host>`, `extra.linkDomain`); set on expo.dev (step 12.3) | unset: links use the `cotraining://` scheme only |
+| `EXPO_PUBLIC_MAGIC_LINK` | the "email me a link" entry and route (`extra.magicLink`, W14d); exactly `on` turns it on, set on expo.dev once the API sends mail, never in `eas.json` (step 12.4) | off |
 
 ## Troubleshooting
 
@@ -103,7 +117,8 @@ Scope: TestFlight **internal** testing only (no beta review, no external testers
 - `cotraining app.config: COTRAINING_EAS_PROJECT_ID is not set …` or `… is not an EAS project id (a UUID).` Run step 4 and copy the UUID it prints.
 - `cotraining app.config: EXPO_PUBLIC_API_BASE_URL is not set …`, `… is not https …` or `… is a local address the phone cannot reach …` The preview or production profile in `eas.json` lost its hosted address or holds an unusable one. Use the deploy run's `apiFqdn` with `https://` (step 9).
 - `cotraining app.config: EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "…" is not a Google iOS client id.` The value is not the iOS client id from the Google Cloud console (`<digits>-<id>.apps.googleusercontent.com`). Leave the variable unset until that client exists.
-- A signed build fails on the Sign in with Apple entitlement: `COTRAINING_APPLE_SIGNIN=on` is set while the App ID lacks the capability. Enable it on the App ID first, or leave the variable unset.
+- A signed build fails on the Sign in with Apple entitlement: the App ID lacks the capability and EAS did not sync it (capability sync off). Enable it on the App ID (step 12.1) and build again.
+- The welcome screen still says "Log ind med Apple er ikke sat op i denne version endnu." on a TestFlight build: the build predates W14d or came from a profile without `COTRAINING_APPLE_SIGNIN=on`; build again from `preview` or `production`.
 - App Store Connect rejects the upload for a missing icon or encryption answer: see steps 6 and 3; the placeholder icon is 1024x1024 without alpha, as Apple requires.
 
 ## What never goes into the repository

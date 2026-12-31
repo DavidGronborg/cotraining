@@ -4,9 +4,16 @@
 //   - the Danish landing (index.html, lang="da"), the English landing (en/index.html, lang="en") and the two
 //     invite shells (i/<PLACEHOLDER_INVITE_CODE>/index.html, lang="da"; en/i/<code>/index.html, lang="en") exist;
 //   - both invite shells carry <meta name="referrer" content="no-referrer"> and no <form> or <iframe>;
+//   - the two magic-link fallback pages (auth/magic-link/index.html, lang="da"; en/auth/magic-link/index.html,
+//     lang="en"; W14d) exist with the same meta and no <form> or <iframe>, and their HTML never reads the query
+//     string (location.search, URLSearchParams, searchParams). Only the page HTML is scanned: Next's shared
+//     runtime chunks read location.search for their router, and verifySource below keeps the page's own source
+//     a server component that reads nothing;
 //   - both association files exist, parse as JSON and have the expected shape, and every Apple
-//     applinks.details entry has the /i/* component (INVITE_COMPONENT in write-association.mjs);
-//   - staticwebapp.config.json rewrites /i/* and /en/i/* to the pre-rendered shells;
+//     applinks.details entry has the /i/* and /auth/magic-link components (INVITE_COMPONENT, AUTH_COMPONENT in
+//     write-association.mjs);
+//   - staticwebapp.config.json rewrites /i/* and /en/i/* to the pre-rendered shells, and serves /auth/* and
+//     /en/auth/* with Referrer-Policy no-referrer and Cache-Control no-store;
 //   - no third-party request: no .html, .js or .css file loads a script, stylesheet or other resource from
 //     another host (a <script src>, <link href>, <img>/<iframe> src, CSS @import or url(), or fetch() of an
 //     absolute or protocol-relative URL). Plain strings are not scanned, so the www.w3.org namespace, React's
@@ -25,7 +32,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PREVIEW_FIELDS, TERMS_FIELDS } from '../lib/invite.mjs';
-import { INVITE_COMPONENT } from './write-association.mjs';
+import { AUTH_COMPONENT, INVITE_COMPONENT } from './write-association.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -59,6 +66,10 @@ function originOf(url) {
 }
 
 const REFERRER_META = /<meta\s+name="referrer"\s+content="no-referrer"/;
+// The magic-link pages (W14d): the token is in the query string, and nothing on the page may read it.
+export const MAGIC_LINK_PAGES = ['auth/magic-link/index.html', 'en/auth/magic-link/index.html'];
+const QUERY_READ = /\blocation\s*\.\s*search\b|\bURLSearchParams\b|\bsearchParams\b/;
+const MAGIC_LINK_ROUTES = ['/auth/*', '/en/auth/*'];
 
 function readJson(path, problems, label) {
   if (!existsSync(path)) {
@@ -95,11 +106,14 @@ export function verifyExport(
   const invitePage = `i/${inviteCode}/index.html`;
   const invitePageEn = `en/i/${inviteCode}/index.html`;
   const invitePages = new Set([invitePage, invitePageEn]);
+  const magicPages = new Set(MAGIC_LINK_PAGES);
   for (const [page, lang] of [
     ['index.html', 'da'],
     ['en/index.html', 'en'],
     [invitePage, 'da'],
     [invitePageEn, 'en'],
+    [MAGIC_LINK_PAGES[0], 'da'],
+    [MAGIC_LINK_PAGES[1], 'en'],
   ]) {
     const path = join(outDir, ...page.split('/'));
     if (!existsSync(path)) {
@@ -110,12 +124,13 @@ export function verifyExport(
     if (!new RegExp(`<html[^>]*\\blang="${lang}"`).test(html)) {
       problems.push(`${page} lacks <html lang="${lang}">`);
     }
-    if (invitePages.has(page)) {
+    if (invitePages.has(page) || magicPages.has(page)) {
       if (!REFERRER_META.test(html)) problems.push(`${page} lacks <meta name="referrer" content="no-referrer">`);
       for (const tag of ['form', 'iframe']) {
         if (new RegExp(`<${tag}\\b`, 'i').test(html)) problems.push(`${page} contains a <${tag}>`);
       }
     }
+    if (magicPages.has(page) && QUERY_READ.test(html)) problems.push(`${page} reads the query string`);
   }
 
   const appleShape = (label, data) => {
@@ -127,8 +142,10 @@ export function verifyExport(
     }
     d.forEach((detail, i) => {
       const components = detail?.components;
-      if (!(Array.isArray(components) && components.some((c) => c?.['/'] === INVITE_COMPONENT))) {
-        problems.push(`${label} lacks the ${INVITE_COMPONENT} component in applinks.details[${i}].components`);
+      for (const component of [INVITE_COMPONENT, AUTH_COMPONENT]) {
+        if (!(Array.isArray(components) && components.some((c) => c?.['/'] === component))) {
+          problems.push(`${label} lacks the ${component} component in applinks.details[${i}].components`);
+        }
       }
     });
   };
@@ -151,6 +168,12 @@ export function verifyExport(
       const rule = Array.isArray(swa.routes) ? swa.routes.find((r) => r.route === route) : undefined;
       if (rule?.rewrite !== `/${page}`) {
         problems.push(`staticwebapp.config.json must rewrite ${route} to /${page}`);
+      }
+    }
+    for (const route of MAGIC_LINK_ROUTES) {
+      const rule = Array.isArray(swa.routes) ? swa.routes.find((r) => r.route === route) : undefined;
+      if (rule?.headers?.['Referrer-Policy'] !== 'no-referrer' || rule?.headers?.['Cache-Control'] !== 'no-store') {
+        problems.push(`staticwebapp.config.json must serve ${route} with Referrer-Policy no-referrer and Cache-Control no-store`);
       }
     }
   }
@@ -188,6 +211,18 @@ const FORBIDDEN_SOURCE = [
   ['next/font/google', /['"]next\/font\/google['"]/],
 ];
 const SOURCE_DIRS = ['app', 'components', 'lib'];
+// The magic-link page's own source (W14d): a server component that never reads the URL, so the token in the
+// query string cannot reach any script.
+export const MAGIC_LINK_SOURCES = [
+  'components/MagicLinkPage.tsx',
+  'app/(da)/auth/magic-link/page.tsx',
+  'app/(en)/en/auth/magic-link/page.tsx',
+];
+const MAGIC_LINK_FORBIDDEN = [
+  ["'use client'", /['"]use client['"]/],
+  ['location', /\blocation\b/],
+  ['searchParams', /\bsearchParams\b|\buseSearchParams\b|\bURLSearchParams\b/],
+];
 
 export function verifySource(webRoot = join(HERE, '..')) {
   const problems = [];
@@ -200,6 +235,18 @@ export function verifySource(webRoot = join(HERE, '..')) {
       for (const [name, re] of FORBIDDEN_SOURCE) {
         if (re.test(text)) problems.push(`${rel(webRoot, file)}: uses ${name}`);
       }
+    }
+  }
+  for (const file of MAGIC_LINK_SOURCES) {
+    const path = join(webRoot, ...file.split('/'));
+    // A missing page is verifyExport's finding (the export lacks it); here only what exists is read.
+    if (!existsSync(path)) continue;
+    // Comments may name what the page does not do; only the code is checked.
+    const code = readFileSync(path, 'utf8')
+      .replace(/\r\n/g, '\n')
+      .replace(/^\s*\/\/.*$/gm, '');
+    for (const [name, re] of MAGIC_LINK_FORBIDDEN) {
+      if (re.test(code)) problems.push(`${file}: the magic-link page uses ${name}`);
     }
   }
   return problems;

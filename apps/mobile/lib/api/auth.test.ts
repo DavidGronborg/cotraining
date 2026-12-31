@@ -1,5 +1,12 @@
 import { BASE, opaque, pair, response } from '../testing/fixtures';
-import { refreshTokens, signInDev, signInWithProviderToken, signOut } from './auth';
+import {
+  refreshTokens,
+  requestMagicLink,
+  signInDev,
+  signInWithProviderToken,
+  signOut,
+  verifyMagicLink,
+} from './auth';
 import { ApiError } from './http';
 
 function sent(fetchImpl: jest.Mock): { url: string; method: string; body: unknown } {
@@ -65,5 +72,42 @@ describe('refresh and sign-out', () => {
       method: 'POST',
       body: { refresh_token: opaque('refresh-r1') },
     });
+  });
+});
+
+describe('the magic link (W14d)', () => {
+  it('POST /v1/auth/magic-link sends the address and accepts a 202 with no body', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(response(202));
+    await expect(requestMagicLink(BASE, { email: 'tester-a@example.test' }, fetchImpl)).resolves.toBeUndefined();
+    expect(sent(fetchImpl)).toEqual({
+      url: `${BASE}/v1/auth/magic-link`,
+      method: 'POST',
+      body: { email: 'tester-a@example.test' },
+    });
+  });
+
+  it('a 503 on the request is unavailable', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(response(503, { detail: 'not ready' }));
+    await expect(requestMagicLink(BASE, { email: 'tester-a@example.test' }, fetchImpl)).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
+  });
+
+  it('POST /v1/auth/magic-link/verify sends the token and returns the pair', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(response(200, pair('m1')));
+    const body = { token: opaque('link'), age_confirmed_16_plus: false, locale: 'da' as const, timezone: 'Europe/Oslo' };
+    await expect(verifyMagicLink(BASE, body, fetchImpl)).resolves.toEqual(pair('m1'));
+    expect(sent(fetchImpl)).toEqual({ url: `${BASE}/v1/auth/magic-link/verify`, method: 'POST', body });
+  });
+
+  it.each([
+    [401, { detail: 'invalid credentials' }, 'unauthorized'],
+    [422, { detail: 'age_confirmation_required' }, 'age-required'],
+    [503, { detail: 'not ready' }, 'unavailable'],
+  ])('a %i on verify is %s', async (status, answer, kind) => {
+    const fetchImpl = jest.fn().mockResolvedValue(response(status, answer));
+    await expect(
+      verifyMagicLink(BASE, { token: opaque('link'), age_confirmed_16_plus: false }, fetchImpl),
+    ).rejects.toMatchObject({ kind });
   });
 });

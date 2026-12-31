@@ -214,6 +214,65 @@ describe('Sign in with Apple (COTRAINING_APPLE_SIGNIN)', () => {
     };
     expect(withoutAppleSignIn(entitlements)).toEqual({ 'keychain-access-groups': ['synthetic'] });
   });
+
+  it('declares the usesAppleSignIn capability only with the flag', () => {
+    expect(buildConfig({}, base).ios?.usesAppleSignIn).toBeUndefined();
+    expect(buildConfig({ COTRAINING_APPLE_SIGNIN: 'on' }, base).ios?.usesAppleSignIn).toBe(true);
+  });
+
+  // W14d: the committed hosted profiles build with the button and the entitlement, so a TestFlight build
+  // from eas.json can sign in with Apple; the development profile keeps it off.
+  it.each(['preview', 'production'])('is on in the hosted %s profile as eas.json sets it', (profile) => {
+    const eas = require('./eas.json') as { build: Record<string, { env?: Record<string, string> }> };
+    const env = eas.build[profile].env ?? {};
+    expect(env.COTRAINING_APPLE_SIGNIN).toBe('on');
+    const cfg = buildConfig(env, base);
+    expect(cfg.extra?.appleSignIn).toBe(true);
+    expect(cfg.ios?.usesAppleSignIn).toBe(true);
+    expect(pluginNames(cfg)).toContain('expo-apple-authentication');
+    expect((cfg as WithMods).mods?.ios?.entitlements).toBeUndefined();
+  });
+
+  it('is set by the hosted profiles only', () => {
+    const eas = require('./eas.json') as { build: Record<string, { env?: Record<string, string> }> };
+    const set = Object.entries(eas.build)
+      .filter(([, p]) => p.env?.COTRAINING_APPLE_SIGNIN !== undefined)
+      .map(([name, p]) => [name, p.env?.COTRAINING_APPLE_SIGNIN]);
+    expect(set).toEqual([
+      ['preview', 'on'],
+      ['production', 'on'],
+    ]);
+  });
+});
+
+describe('the magic-link entry flag (EXPO_PUBLIC_MAGIC_LINK, W14d)', () => {
+  it('is off when the variable is unset', () => {
+    expect(buildConfig({}, base).extra?.magicLink).toBe(false);
+  });
+
+  it.each(['off', 'On', 'ON', 'true', ''])('is off for %j', (raw) => {
+    expect(buildConfig({ EXPO_PUBLIC_MAGIC_LINK: raw }, base).extra?.magicLink).toBe(false);
+  });
+
+  it('is on for exactly "on"', () => {
+    expect(buildConfig({ EXPO_PUBLIC_MAGIC_LINK: 'on' }, base).extra?.magicLink).toBe(true);
+  });
+
+  it('is set by no eas.json profile (expo.dev only, once the API sends mail)', () => {
+    const eas = require('./eas.json') as { build: Record<string, { env?: Record<string, string> }> };
+    const set = Object.entries(eas.build).filter(([, p]) => p.env?.EXPO_PUBLIC_MAGIC_LINK !== undefined);
+    expect(set).toEqual([]);
+  });
+});
+
+describe('no eas.json profile commits a Google client id (W14d)', () => {
+  it('leaves EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID to expo.dev', () => {
+    const eas = require('./eas.json') as { build: Record<string, { env?: Record<string, string> }> };
+    const set = Object.entries(eas.build).filter(
+      ([, p]) => p.env?.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID !== undefined,
+    );
+    expect(set).toEqual([]);
+  });
 });
 
 describe('Google sign-in (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID)', () => {

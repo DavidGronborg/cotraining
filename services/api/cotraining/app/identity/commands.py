@@ -11,6 +11,7 @@ a name, a token or a link (W3 decision 6).
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -51,6 +52,8 @@ from cotraining.settings import Settings
 DEV_PROVIDER_LABEL = "dev"
 ADMIN_SIGNED_IN = "admin_signed_in"
 DEV_FAILURES_KEY = "dev"
+
+_log = logging.getLogger(__name__)
 
 
 class _NoChange(Exception):
@@ -319,9 +322,18 @@ class IdentityService:
             return None, event
 
         await run_command(self._uow_factory, self._clock, handler)
-        self._email.send_magic_link(
-            to=address, link=_with_token(self._link_base_url, plain), link_id=link_id
-        )
+        # The send may block on the network: off the loop. A failed send never fails the 202
+        # (W14d decision 4, closing W3 decision 19): the link expires unused and the user asks
+        # again. Logged by class name and link id only, never the address or the link.
+        try:
+            await asyncio.to_thread(
+                self._email.send_magic_link,
+                to=address,
+                link=_with_token(self._link_base_url, plain),
+                link_id=link_id,
+            )
+        except Exception as err:  # noqa: BLE001 - a failed send never fails the 202
+            _log.warning("magic link send failed link_id=%s error=%s", link_id, type(err).__name__)
 
     async def verify_magic_link(
         self, link_token: str, *, age_confirmed_16_plus: bool, timezone: str, locale: str

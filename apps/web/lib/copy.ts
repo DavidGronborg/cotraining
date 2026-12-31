@@ -29,6 +29,10 @@ export type Copy = {
   inviteBusy: string;
   inviteUnreachable: string;
   inviteSwitchLabel: string;
+  // The magic-link fallback page (W14d): shown only when the link opens in a browser, never with the token.
+  magicLinkHeading: string;
+  magicLinkBody: string;
+  magicLinkNotHere: string;
 };
 
 export const COPY: Record<Locale, Copy> = {
@@ -59,6 +63,9 @@ export const COPY: Record<Locale, Copy> = {
     inviteBusy: 'Der er travlt lige nu. Prøv igen om lidt.',
     inviteUnreachable: 'Invitationen kan ikke hentes lige nu. Du kan stadig åbne den i appen.',
     inviteSwitchLabel: 'English',
+    magicLinkHeading: 'Log ind på CoTraining',
+    magicLinkBody: 'Åbn linket fra mailen på den iPhone, hvor du har CoTraining. Så logger appen dig ind.',
+    magicLinkNotHere: 'Denne side logger ingen ind. Har du ikke appen endnu, er CoTraining i lukket beta.',
   },
   en: {
     metaTitle: 'CoTraining',
@@ -87,5 +94,8 @@ export const COPY: Record<Locale, Copy> = {
     inviteBusy: 'It is busy right now. Try again in a moment.',
     inviteUnreachable: 'The invitation cannot be loaded right now. You can still open it in the app.',
     inviteSwitchLabel: 'Dansk',
+    magicLinkHeading: 'Sign in to CoTraining',
+    magicLinkBody: 'Open the link from the email on the iPhone that has CoTraining. The app then signs you in.',
+    magicLinkNotHere: 'This page signs no one in. If you do not have the app yet, CoTraining is in closed beta.',
   },
 };

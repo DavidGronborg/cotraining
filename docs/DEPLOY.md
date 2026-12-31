@@ -40,11 +40,14 @@ Five facts are from knowledge and unproven until these steps run (W4 hosting dec
 | --- | --- | --- |
 | `appleAudiences` | `''` (the bundle id) | `COTRAINING_APPLE_AUDIENCES` |
 | `googleAudiences` | `''` (Google sign-in answers 503) | `COTRAINING_GOOGLE_AUDIENCES` |
-| `magicLinkBaseUrl` | `''` (code default) | `COTRAINING_MAGIC_LINK_BASE_URL` |
+| `magicLinkBaseUrl` | `''` (code default `cotraining://auth/magic-link`) | `COTRAINING_MAGIC_LINK_BASE_URL`; with a real sender set it to `https://<link domain>/auth/magic-link` (below) |
 | `jwtIssuer` | `''` (code default) | `COTRAINING_JWT_ISSUER` |
 | `forwardedAllowIps` | `''` (loopback only: every caller shares one magic-link client budget, W3 decision 8) | `COTRAINING_FORWARDED_ALLOW_IPS`; set it to the ingress hop's addresses once known, never `*` |
 | `jwtPreviousKeySecretName` | `''` | `COTRAINING_JWT_SIGNING_KEY_PREVIOUS` by `secretRef` to that vault name, during a key rotation |
 | `devSignin`, `devSigninEmails`, `devSigninAllowHosted`, `devSigninPassphraseSecretName` | `off`, `''`, `no`, `''` | the dev sign-in, below |
+| `emailSender` | `log` (sends nothing; the link id is logged) | `COTRAINING_EMAIL_SENDER`, only when `acs` (W14d, "Email sender" below) |
+| `emailSenderAddress` | `''` | `COTRAINING_EMAIL_SENDER_ADDRESS`, only with `acs` |
+| `emailConnectionSecretName` | `''` | `COTRAINING_ACS_EMAIL_CONNECTION` by `secretRef` to that vault name, only with `acs`; the name, never the connection string |
 
 `COTRAINING_ENVIRONMENT` is always `hosted` on the api. The tick job gets `COTRAINING_DATABASE_URL` from `database-url-jobs` (as `ct_jobs`); the moment and media jobs get no database secret, having no database code (W7 wp0-hosted-jobs-db decision 1, superseding W4 hosting decision 5 for the tick).
 
@@ -54,7 +57,20 @@ Five facts are from knowledge and unproven until these steps run (W4 hosting dec
 2. In `infra/main.dev.bicepparam` set `devSignin` to `'on'`, `devSigninEmails` to the synthetic addresses the tester may use (comma-separated, each ending `@example.test`), `devSigninAllowHosted` to `'yes'` and `devSigninPassphraseSecretName` to the vault name `'dev-signin-passphrase'`. `node infra/verify.mjs` refuses an `on` that misses any of the four or lists another domain.
 3. Deploy (what-if, then deploy), then check `POST /v1/auth/dev` as in step 5 above before handing it over.
 
-To turn it off, set `devSignin` back to `'off'` and deploy; delete the vault secret when the testing ends. The mobile app has no dev sign-in screen yet, so until a later app slice adds one the route is reachable only by a direct API call.
+To turn it off, set `devSignin` back to `'off'` and deploy; delete the vault secret when the testing ends. The mobile app's *Test-login* screen (slice `wp1-mobile-signin-profile`, `docs/RELEASE-IOS.md` step 11) calls this route; it needs `EXPO_PUBLIC_DEV_SIGNIN=on` on the build as well. (The earlier sentence here, "the mobile app has no dev sign-in screen yet", was superseded by that slice, W14d decision 10.)
+
+**Email sender (magic link, W14d).** The API mails a sign-in link only once you turn the real sender on; until then `emailSender = 'log'` logs the link id and sends nothing, and `POST /v1/auth/magic-link` still answers 202. The sender is Azure Communication Services (ACS) Email over its REST API, pay as you go; the template creates no ACS resource, so every step is yours. Real users still wait for C1 to C4: test with an address you control.
+
+1. **Check that it can be created** (VERIFY). Microsoft's ACS pages carry a banner (from 2026-10-23 new customers cannot sign up for services that are being retired). In the portal, *Create a resource*, search *Email Communication Services*: if it can be created for the AgentFabrikken-Central subscription, go on; if not, stop and ask for another provider (the API's `EmailSender` port takes one in a follow-up slice).
+2. **Check the price** (VERIFY): ACS Email is billed per email and per MB sent, with no tier to choose. Read the current Sweden Central / Europe price on <https://azure.microsoft.com/pricing/details/communication-services/>. A handful of test mails is well inside the 200 DKK budget alert; anything beyond the spec's budget is your decision.
+3. **Create the resources** in `rg-cotraining`, both with the data location *Europe*: an *Email Communication Services* resource with an *Azure managed domain* (it gives `DoNotReply@<guid>.azurecomm.net`), and a *Communication Services* resource; in the latter, *Email*, *Domains*, connect the managed domain. Tag both like the group (`af-project=cotraining`, `af-env=demo`, `af-billed-to=dsg-it`, `af-decommission`).
+4. **Store the connection string in Key Vault by name.** In the Communication Services resource, *Keys*, copy the primary connection string (`endpoint=https://…;accesskey=…`) and store it in the vault as a secret named, for example, `acs-email-connection` (`az keyvault secret set --vault-name <keyVaultName> --name acs-email-connection --value <paste>` from your own shell; never into a file, a commit or a tracking log). The api's identity reads it through `secretRef` only.
+5. **Turn the sender on.** In `infra/main.dev.bicepparam` set `emailSender = 'acs'`, `emailSenderAddress` to the managed domain's sender address (`DoNotReply@<guid>.azurecomm.net`), `emailConnectionSecretName` to the vault name `acs-email-connection`, and `magicLinkBaseUrl = 'https://<link domain>/auth/magic-link'` (the static web site's host, `docs/RELEASE-IOS.md` step 12.3). All four go together: `node infra/verify.mjs` refuses an `acs` without the address, the secret name or a `magicLinkBaseUrl` of the form `https://<host>/auth/magic-link`, and a value in the name parameter that is not a vault name. A misconfigured `acs` on the api (a missing variable, an unusable connection string or an access key that is not base64, a link base that is not `https://<host>/auth/magic-link`) makes every identity route answer 503, on purpose, rather than silently sending nothing (W14d decision 7).
+6. **Deploy** (what-if, then deploy): expect the api's new env entries `COTRAINING_EMAIL_SENDER`, `COTRAINING_EMAIL_SENDER_ADDRESS` and the `secretRef` `COTRAINING_ACS_EMAIL_CONNECTION`, and nothing else.
+7. **Test with an address you control.** `POST https://<apiFqdn>/v1/auth/magic-link` with `{"email": "<your address>"}` answers 202; the mail arrives in Danish and English (VERIFY: the endpoint `/emails:send?api-version=2023-03-31`, the body shape and the 202 are from knowledge until this first send). The api logs `magic link sent link_id=…`, or `magic link send failed link_id=… error=<class>` (the request still answers 202). Before you tap the link, turn the app's magic link on with `EXPO_PUBLIC_MAGIC_LINK=on` and make a new build (`docs/RELEASE-IOS.md` step 12.4): without it the app has no link route and drops a mailed link on its first screen (W14d decision 14). Then, signed out, on the iPhone with that build and the link domain, tap the link: the app opens on *Logger ind* and signs you in. Signed in, the app ignores a link and keeps your session.
+8. **Register the sub-processor.** Add Microsoft (ACS Email) to the sub-processor register in the platform (`SUB-PROCESSORS.md`, open item O-P2 in `docs/legal/QUESTIONS-FOR-COUNSEL.md`) before any real user's address is sent.
+
+To turn it off, set `emailSender` back to `'log'` and deploy; delete the vault secret and the two ACS resources when the testing ends.
 
 ## Push delivery (D12)
 

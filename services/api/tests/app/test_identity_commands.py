@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import threading
 import uuid
 from datetime import datetime, timedelta
@@ -22,7 +23,7 @@ from cotraining.app.identity.model import (
 from cotraining.app.ports import UserRecord, VerifiedIdentity
 from cotraining.app.trust.model import AdminNotFound
 from tests.app.identity_support import DEV_ADDRESS, World
-from tests.fakes import InMemoryIdentityStore
+from tests.fakes import InMemoryIdentityStore, RecordingEmailSender
 
 ADDRESS = "user-synthetic-a@example.test"
 TZ = "Europe/Copenhagen"
@@ -150,6 +151,40 @@ async def test_magic_link_requests_are_rate_limited_silently() -> None:
         await world.service.request_magic_link(ADDRESS, "127.0.0.1")
     assert len(world.mail.sent) == world.settings.magic_link_requests_per_address
     assert len(world.events) == world.settings.magic_link_requests_per_address
+
+
+class _RaisingSender(RecordingEmailSender):
+    """Records the call and its thread, then fails like a provider outage (W14d)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.thread_ids: list[int] = []
+
+    def send_magic_link(self, *, to: str, link: str, link_id: uuid.UUID) -> None:
+        self.thread_ids.append(threading.get_ident())
+        super().send_magic_link(to=to, link=link, link_id=link_id)
+        raise RuntimeError("synthetic provider outage")
+
+
+async def test_a_failing_send_never_fails_the_request(caplog: pytest.LogCaptureFixture) -> None:
+    # W14d decision 4: the 202 stands, the link row is committed, one warning by class and id.
+    world = World(mail=_RaisingSender())
+    with caplog.at_level(logging.WARNING, logger="cotraining.app.identity.commands"):
+        await world.service.request_magic_link(ADDRESS, "127.0.0.1")
+    assert world.event_types() == ["magic_link_issued"]
+    [link] = world.store.tables.links.values()
+    assert "RuntimeError" in caplog.text
+    assert str(link.id) in caplog.text
+    for forbidden in (ADDRESS, "synthetic-a", world.mail.sent[-1].link, "outage"):
+        assert forbidden not in caplog.text
+
+
+async def test_the_send_runs_off_the_event_loop() -> None:
+    sender = _RaisingSender()
+    world = World(mail=sender)
+    loop_thread = threading.get_ident()
+    await world.service.request_magic_link(ADDRESS, "127.0.0.1")
+    assert sender.thread_ids and sender.thread_ids[0] != loop_thread
 
 
 async def test_refresh_rotates() -> None:

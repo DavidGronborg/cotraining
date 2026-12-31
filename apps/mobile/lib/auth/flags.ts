@@ -20,6 +20,14 @@ export function appleSignInConfigured(): boolean {
   return extra().appleSignIn === true;
 }
 
+/**
+ * The "email me a link" entry (EXPO_PUBLIC_MAGIC_LINK=on, W14d). Off by default; David turns it on on
+ * expo.dev once the API sends mail (docs/RELEASE-IOS.md). Only a boolean `true` counts.
+ */
+export function magicLinkEnabled(): boolean {
+  return extra().magicLink === true;
+}
+
 /** The public Google iOS client id, or undefined while Google sign-in is not set up. */
 export function googleIosClientId(): string | undefined {
   const value = extra().googleIosClientId;

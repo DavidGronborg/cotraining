@@ -1,7 +1,8 @@
 """Authentication configuration read from the environment, like ``adapters.db.config``.
 
-Signing keys and the dev sign-in passphrase are secrets: hosted, Container Apps maps them from Key
-Vault (``secretRef``); locally a shell variable. Never a file, never a literal (W3 decision 13).
+Signing keys, the dev sign-in passphrase and the ACS Email connection string are secrets: hosted,
+Container Apps maps them from Key Vault (``secretRef``); locally a shell variable. Never a file,
+never a literal (W3 decision 13, W14d).
 """
 
 from __future__ import annotations
@@ -9,6 +10,8 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
+from typing import Literal
+from urllib.parse import urlsplit
 
 from cotraining.settings import Settings
 
@@ -18,12 +21,18 @@ JWT_ISSUER_ENV = "COTRAINING_JWT_ISSUER"
 APPLE_AUDIENCES_ENV = "COTRAINING_APPLE_AUDIENCES"
 GOOGLE_AUDIENCES_ENV = "COTRAINING_GOOGLE_AUDIENCES"
 MAGIC_LINK_BASE_URL_ENV = "COTRAINING_MAGIC_LINK_BASE_URL"
+MAGIC_LINK_PATH = "/auth/magic-link"
 ENVIRONMENT_ENV = "COTRAINING_ENVIRONMENT"
 DEV_SIGNIN_ENV = "COTRAINING_DEV_SIGNIN"
 DEV_SIGNIN_PASSPHRASE_ENV = "COTRAINING_DEV_SIGNIN_PASSPHRASE"  # noqa: S105 - a variable name
 DEV_SIGNIN_EMAILS_ENV = "COTRAINING_DEV_SIGNIN_EMAILS"
 DEV_SIGNIN_ALLOW_HOSTED_ENV = "COTRAINING_DEV_SIGNIN_ALLOW_HOSTED"
 ADMIN_SUBJECTS_ENV = "COTRAINING_ADMIN_SUBJECTS"
+EMAIL_SENDER_ENV = "COTRAINING_EMAIL_SENDER"
+EMAIL_SENDER_ADDRESS_ENV = "COTRAINING_EMAIL_SENDER_ADDRESS"
+ACS_EMAIL_CONNECTION_ENV = "COTRAINING_ACS_EMAIL_CONNECTION"  # noqa: S105 - a variable name
+EMAIL_SENDER_LOG = "log"
+EMAIL_SENDER_ACS = "acs"
 ADMIN_PROVIDERS = ("apple", "google")
 
 DEFAULT_ISSUER = "cotraining-api"
@@ -56,6 +65,15 @@ class DevSignInConfig:
     passphrase: str | None
     allowed_emails: tuple[str, ...]
     allow_hosted: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class EmailSenderConfig:
+    """Which magic-link sender runs (W14d): ``log`` (the default, sends nothing) or ``acs``."""
+
+    kind: Literal["log", "acs"]
+    sender_address: str | None
+    connection: str | None
 
 
 def _key(name: str, settings: Settings) -> bytes | None:
@@ -130,3 +148,47 @@ def admin_subjects() -> frozenset[tuple[str, str]]:
     if skipped:
         _log.warning("admin allow-list: %d malformed entries skipped", skipped)
     return frozenset(pairs)
+
+
+def _is_mailed_link_base(base: str) -> bool:
+    """True only for ``https://<host>/auth/magic-link``: no other path, query or fragment."""
+    if any(ch.isspace() for ch in base):
+        return False
+    parts = urlsplit(base)
+    return (
+        parts.scheme == "https"
+        and bool(parts.netloc)
+        and parts.path == MAGIC_LINK_PATH
+        and not parts.query
+        and not parts.fragment
+    )
+
+
+def email_sender_config() -> EmailSenderConfig:
+    """The magic-link sender from ``COTRAINING_EMAIL_SENDER`` (W14d), off by default.
+
+    Unset, empty or ``log`` is the logging sender. Exactly ``acs`` needs the sender address and
+    the connection string (Key Vault, by name), and a ``COTRAINING_MAGIC_LINK_BASE_URL`` of
+    exactly ``https://<host>/auth/magic-link``, because most mail clients do not make the
+    ``cotraining://`` default tappable (review F-m3) and the app and the association open only
+    that path (review F-m7); a missing one, or any other value, raises ``AuthNotConfigured``
+    naming the variable, never a value, so a bad hosted setting answers 503 rather than silently
+    sending nothing (W14d decision 7).
+    """
+    kind = os.environ.get(EMAIL_SENDER_ENV, "").strip()
+    if kind in ("", EMAIL_SENDER_LOG):
+        return EmailSenderConfig(kind="log", sender_address=None, connection=None)
+    if kind != EMAIL_SENDER_ACS:
+        raise AuthNotConfigured(f"{EMAIL_SENDER_ENV} must be log or acs")
+    address = os.environ.get(EMAIL_SENDER_ADDRESS_ENV, "").strip()
+    if not address:
+        raise AuthNotConfigured(f"{EMAIL_SENDER_ADDRESS_ENV} is not set")
+    connection = os.environ.get(ACS_EMAIL_CONNECTION_ENV, "").strip()
+    if not connection:
+        raise AuthNotConfigured(f"{ACS_EMAIL_CONNECTION_ENV} is not set")
+    if not _is_mailed_link_base(magic_link_base_url()):
+        raise AuthNotConfigured(
+            f"{MAGIC_LINK_BASE_URL_ENV} must be https://<host>/auth/magic-link"
+            f" with {EMAIL_SENDER_ENV}=acs"
+        )
+    return EmailSenderConfig(kind="acs", sender_address=address, connection=connection)

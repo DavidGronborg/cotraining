@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import type { Provider } from '../../lib/api/auth';
-import { devSignInEnabled } from '../../lib/auth/flags';
+import { devSignInEnabled, magicLinkEnabled } from '../../lib/auth/flags';
 import { appleAvailability, type ProviderAvailability, type ProviderResult, signInWithApple } from '../../lib/auth/providers/apple';
 import { googleAvailability, useGoogleSignIn } from '../../lib/auth/providers/google';
 import { type Outcome, useSession } from '../../lib/auth/session';
@@ -117,6 +117,9 @@ export default function WelcomeScreen() {
       </View>
 
       {failure !== null ? <FailureText failure={failure} /> : null}
+
+      {/* W14d: the mailed link, only while extra.magicLink is on (David turns it on once the API sends mail). */}
+      {magicLinkEnabled() ? <TextLink href="/welcome/email-link" label={t('auth.magicLink.entry')} /> : null}
 
       {devSignInEnabled() ? (
         <TextLink href="/welcome/dev" label={t('devSignIn.link')} />

@@ -11,7 +11,8 @@ import { CameraLivePill } from '../components/CameraLivePill';
 import { LiveAnnouncer } from '../components/LiveAnnouncer';
 import TopChrome from '../features/auth/TopChrome';
 import { useCurrentPact } from '../features/pact/queries';
-import { devSignInEnabled } from '../lib/auth/flags';
+import { devSignInEnabled, magicLinkEnabled } from '../lib/auth/flags';
+import { usePendingMagicLink } from '../lib/auth/pending-magic-link';
 import { type SessionStatus, useSession } from '../lib/auth/session';
 import { usePendingInvite } from '../lib/pact/pending-invite';
 import { PushLifecycle } from '../lib/push/PushLifecycle';
@@ -34,6 +35,7 @@ function Routes({ status }: { status: SessionStatus }) {
   const signedOut = status === 'signed-out' || status === 'loading';
   const hasPact = useCurrentPact(signedIn).pact !== null;
   usePendingInviteRedirect(signedIn);
+  useDropMagicLinkWhenSignedIn(signedIn);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -66,6 +68,15 @@ function Routes({ status }: { status: SessionStatus }) {
       <Stack.Protected guard={devSignInEnabled() && signedOut}>
         <Stack.Screen name="welcome/dev" />
       </Stack.Protected>
+      {/* W14d: "email me a link", only while extra.magicLink is on and signed out (routes.test.tsx). */}
+      <Stack.Protected guard={magicLinkEnabled() && signedOut}>
+        <Stack.Screen name="welcome/email-link" />
+      </Stack.Protected>
+      {/* W14d: the route a mailed magic link opens, only while extra.magicLink is on and signed out (review F-m2); its
+          token is held in memory (+native-intent). It exists while the session loads, and waits for bootstrap (F-M1). */}
+      <Stack.Protected guard={magicLinkEnabled() && signedOut}>
+        <Stack.Screen name="welcome/magic-link" />
+      </Stack.Protected>
     </Stack>
   );
 }
@@ -82,6 +93,18 @@ function usePendingInviteRedirect(signedIn: boolean) {
   useEffect(() => {
     if (signedIn && ready && code !== null) router.replace(`/invite/${encodeURIComponent(code)}`);
   }, [signedIn, ready, code, router]);
+}
+
+/**
+ * W14d (review F-M1): a magic link held while the session is signed in, or that opened the app at a cold start
+ * that settled signed in, is dropped unverified. Its route is gone then, so nothing else would take it, and a
+ * link must never replace a session that exists. A link's own sign-in took its token before verifying.
+ */
+function useDropMagicLinkWhenSignedIn(signedIn: boolean) {
+  const held = usePendingMagicLink((s) => s.token !== null);
+  useEffect(() => {
+    if (signedIn && held) usePendingMagicLink.getState().clear();
+  }, [signedIn, held]);
 }
 
 /** Sign-out forgets everything the account read: the query cache and a held invite (W5 decision 13). */

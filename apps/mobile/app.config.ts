@@ -8,6 +8,7 @@
 //                              in the development profile; it must be off before any external release (W18).
 //   COTRAINING_APPLE_SIGNIN    exactly `on` adds Sign in with Apple and its entitlement (extra.appleSignIn).
 //                              Otherwise the entitlement is stripped, so the build works without the capability.
+//                              On in eas.json's preview and production profiles (W14d; app.config.test.ts pins it).
 //   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID  the public Google iOS client id (extra.googleIosClientId). No default.
 //   COTRAINING_LINK_DOMAIN     the bare host name that serves the invite universal link `https://<host>/i/{code}`
 //                              (ios.associatedDomains `applinks:<host>` and extra.linkDomain). No default: unset,
@@ -18,6 +19,8 @@
 //                              other, and extra.push, which the app reads before it asks. Otherwise the plugin is
 //                              marked as already run, so the copy Expo's prebuild applies for an installed package
 //                              writes nothing and the build needs no push capability on its App ID.
+//   EXPO_PUBLIC_MAGIC_LINK     exactly `on` shows the "email me a link" entry (extra.magicLink, W14d). Off by
+//                              default and set by no eas.json profile: expo.dev only, once the API sends mail.
 //
 // When either profile variable is set this is an EAS build and the config is strict: a missing or
 // malformed id throws, so no build is ever signed with a placeholder. Outside a build (tests,
@@ -104,6 +107,7 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
   const devSignIn = value(env, 'EXPO_PUBLIC_DEV_SIGNIN') === 'on';
   const appleSignIn = value(env, 'COTRAINING_APPLE_SIGNIN') === 'on';
   const push = value(env, 'COTRAINING_PUSH') === 'on';
+  const magicLink = value(env, 'EXPO_PUBLIC_MAGIC_LINK') === 'on';
   const googleIosClientId = value(env, 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
   const linkDomainSet = value(env, 'COTRAINING_LINK_DOMAIN');
   const linkDomain = linkDomainSet !== undefined && LINK_DOMAIN_PATTERN.test(linkDomainSet) ? linkDomainSet : undefined;
@@ -153,6 +157,8 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       supportsTablet: false,
       config: { usesNonExemptEncryption: false },
       ...(linkDomain !== undefined ? { associatedDomains: [`applinks:${linkDomain}`] } : {}),
+      // The Sign in with Apple capability, explicit beside the plugin's entitlement (W14d).
+      ...(appleSignIn ? { usesAppleSignIn: true } : {}),
     },
     plugins: [
       'expo-router',
@@ -167,6 +173,7 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       devSignIn,
       appleSignIn,
       ...(push ? { push: true } : {}),
+      magicLink,
       ...(googleIosClientId !== undefined ? { googleIosClientId } : {}),
       ...(linkDomain !== undefined ? { linkDomain } : {}),
       ...(projectId !== undefined ? { eas: { projectId } } : {}),

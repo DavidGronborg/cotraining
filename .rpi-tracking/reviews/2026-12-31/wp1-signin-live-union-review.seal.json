@@ -1,0 +1,432 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp1-signin-live",
+  "run": "wf-wave-wp1-signin-live",
+  "label": "union-review:wp1-signin-live",
+  "sealedAt": "2026-12-31T17:09:43.207Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2026-12-31/wf-wave-wp1-signin-live-union-review.md",
+    "sha256": "647e72eb87172fdc11024f4865a129666f49f35031d92290d1fb9fd09f91ec63"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "232603f3368fca68afb053b27c68a49cb9ff1ea5"
+  },
+  "head": "232603f3368fca68afb053b27c68a49cb9ff1ea5",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "f44f9f8b947a415d00c42d8dfe32b6c2eecb4f3d879c0f8ab23dac8b32c9a688",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.test.ts",
+      "sha256": "578e67c68ff3c094ae31d016cea9a556f675c6351cf3800fdd1ec27f49cc2e45",
+      "delta": "e6a480a3e620eec5a8fd1996ddee9794f5c4126d2ebda9fa06dcf9701bcea889"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.ts",
+      "sha256": "121072b83c995407733e7c3f3d5093d61e41d0e5b880a3ca15c05d864ed8a79c",
+      "delta": "5459fe27291fb198edefc9e720ebfb6b6205e995e43478163e786729d98a15a1"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app/+native-intent.ts",
+      "sha256": "093a95abaa6080d078628b78ac84ce106c45c1b9836115e481f3d8edd196844f",
+      "delta": "cb01cbe7825d04b1961cd5e58462a0b3c2506141232540cddcbb532eda39e055"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "9a1c7dd4c6167e35ff3b32a4630e2b353f898ab15a73db6d7b8c2e8a90c62439",
+      "delta": "141519f385e0050a318fa6788728156f095a3958d746af5f706c1c20e2aadc62"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/welcome/email-link.tsx",
+      "sha256": "5d9fb17fd6d3b709bd3943c0aaedfdbed24f8a5300f0e444f4684cd31dfe92ae",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/welcome/magic-link.tsx",
+      "sha256": "03f82622e1adaad14d3f613bcb02d8fb52cb18573ffd77e3fe333c6c72f5564a",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/components/CameraLivePill.routes.test.tsx",
+      "sha256": "4489d0a407909bf8baf9107c1ee50b470da9daea8c48167ae4626fb239c0cbfd",
+      "delta": "cdfb0eb034edd0437496b97654f0b4aed4cc9ae43770497177ead36ea5b3d234"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/eas.json",
+      "sha256": "321b03933ec6f081c00426f344fc5a08f7f584ce20d7b097ea9da45afd9925b5",
+      "delta": "45d234c71d2ff45661de8862e8ecc7cae29c3215248a30b9723ae7cab8c4253c"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/MagicLinkOpenScreen.test.tsx",
+      "sha256": "b0a3d7c28656a38f21665e4e6e00a5447e098c6013f0665d899108fb0885bfd5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/MagicLinkOpenScreen.tsx",
+      "sha256": "7e059e83ef44e31449e500da4bb303842ef313203ed74c948a24cba6e3aabc55",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/MagicLinkRequestScreen.test.tsx",
+      "sha256": "42584182fc411576d1c20663b73f72644acfe29e67e8ecb34d85c438061feb5f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/auth/MagicLinkRequestScreen.tsx",
+      "sha256": "6972a4fbf6c541baa3529a3e1789e8123b64f1cf0bf3f8a8e6ab2ae9c19cc45d",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/WelcomeScreen.test.tsx",
+      "sha256": "f7d2b5e1603b1196d626307f71101f8e3e93b6b731bbb42a1a087308a5a2d0b6",
+      "delta": "bdf25f125c9b22e26d5f68f88c8a7e87376290d833071463cb661946cefc7cd6"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/WelcomeScreen.tsx",
+      "sha256": "474890b9a86f11895723cdb60e46a821b242d3398b40b164fa7fad6f1b91c1a6",
+      "delta": "a189066b38c1a6771f02c2b359251ec9b63d592a92f7853d076524f67c5af071"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/auth/routes.test.tsx",
+      "sha256": "c15508a9c79b1ff2fabfa22fe24dfef34600288016d187ed13522add10c2da02",
+      "delta": "b8dd6048ddaa213bf4f03902063e38dd27a148f610be15642e172be443e57553"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/native-intent.test.ts",
+      "sha256": "7f2a5c902f32b492dcb8bf52a266f2f408bbb2db8d0d37a13fb41abf975dba86",
+      "delta": "fb6217572199a84691ae93b9239a17ae40119f1e2ad051409f45379a87663d64"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/auth.test.ts",
+      "sha256": "bdd4085d007312343a1f68d2aab8689cf833f5d2d3398c400056d767ebcafc5c",
+      "delta": "72792ff288be7f02b1f5b40585d4bf2a9387486bbfaa2cfb9544e489ade0e626"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/api/auth.ts",
+      "sha256": "960f8f3c24d0cf2d278a7b4ab8ed86b1b2bd081bc7ce85b3c9f02a4871ecfad9",
+      "delta": "8517923ef97159cddcddcd788ec1f24f81c6ae5eb534563f210b2bbc869381d2"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/apple-name.test.ts",
+      "sha256": "4cf76ee1eafbf811c70186ad67d1cedd3c600bd14c40ff3478e9fbbe022dd62e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/apple-name.ts",
+      "sha256": "8bcb3f606103856d655cb1f87e1b2271af7f53e140355933d6dac25496f808e6",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/flags.test.ts",
+      "sha256": "4016b1c82bc11d1dab97c34b0aaf6677323e112f105a4c6e8ff8fa17ee12bef4",
+      "delta": "cfdc50ce2e0cc6e72e2c18b11fc55b0efdc774e5824f36bff928805b1d26002e"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/flags.ts",
+      "sha256": "a0647c9886cbcf68d0f57686ded94910a9472fcec6802500c803d52753543cea",
+      "delta": "996243feae14af377c39a44c562e20824a066bdcbd3012be6a6d1aa6bb108c49"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/magic-link.test.ts",
+      "sha256": "952a403e7938ddacea5456baa3a176baac1ec46ad6ea65e65bf760af9ada8ad3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/magic-link.ts",
+      "sha256": "9a0d6ab98fdf70c04383199ae9d1dd13dd161e85ade37064f79115207a53148c",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/lib/auth/pending-magic-link.ts",
+      "sha256": "6d6e681cc58213a544f63e10a9a3b9b41492fa8810e8ac3e0da6598af4c185e4",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/providers/apple.test.ts",
+      "sha256": "9e7d7a3e4028b7713f69fb6f71fbb413ab40b10e3369fd20962d4361611f3e84",
+      "delta": "ae70bab36bfde163e6e64528022b7701f72ec49ba573b643d6f07de03f712edf"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/providers/apple.ts",
+      "sha256": "4e69ab1be73deac353101dcd62089674bf65d7ee39621e97fff7285bd6c21eb6",
+      "delta": "9a04e99156855273a1ea8e2774192e7195522fbae42374cdf5486b5e37c42dca"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/session.test.ts",
+      "sha256": "e305175bdaac31d99725d453943e5985a0f09e79ec80f8ba78ac96fdbdd7d821",
+      "delta": "70c1e884d9b2549c876cf73ead5388eb602a204d0b310fbfffb75330ac37b4f6"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/auth/session.ts",
+      "sha256": "ec5f7413c7a773f3b21ddf04771a66c3082352ee9b65be4cdb9d6dc1e20f0b99",
+      "delta": "54d6ff4e1690f38434a80ed41f28c27c65f8d8bb7266fd6445f507dd948b526e"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "f6bc77abfdebbf4beef9297e9bb38c937274e60cd2567a3dcb6016428a058d8e",
+      "delta": "86418016025e1146b024c867c6f1882ea15d8a2c54eef3b2429a775b2bf7268d"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "6bf88ec52e5082400e60768f7f9270905bd8717bfbae1a7f3334af8f748370ff",
+      "delta": "52c781f4396c5a9f3b4c976543e3afe190e139d0261013b221f10d6db51e15a8"
+    },
+    {
+      "status": "A",
+      "path": "apps/web/app/(da)/auth/magic-link/page.tsx",
+      "sha256": "b35f0303aa01b16a8670970fa82f9af698704ac121bca5c6ab517e90974e253d",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/web/app/(en)/en/auth/magic-link/page.tsx",
+      "sha256": "9aa4e053c5b471c4a9d0fb89652ca52218ae0999c7ebe35b202bd57db0314c47",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/web/components/MagicLinkPage.tsx",
+      "sha256": "8fbb398db4252408bd79acbeee5ac8a14606901f1ab7c8b1cba6d9795eb64cba",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/web/lib/copy.ts",
+      "sha256": "dbf04f1f142405db74e31a207fc01b7a6161d540fb5e033977d02d439905bd92",
+      "delta": "b7bd634901c7ff6a83832cf5c029768a60c4e0fc8da3612a48177bf02f73842e"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/public/staticwebapp.config.json",
+      "sha256": "73187dacaef74fcad0e758316dc3961c85d2ff5bd07c91724238eee0bed5c8ec",
+      "delta": "82f96cc98dcaa064215076b146d2383a3617e6cb4ad499f458f7e61b6a0b647c"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/scripts/verify-export.mjs",
+      "sha256": "4b5b6fb19b25563a5e77cdc6f1f5bd663b611e244231ea810a07dc6898cb8a2b",
+      "delta": "857a04f406be952e6087f1a4d8e1f01674406ee1228af0ad98d5f32acdb1d768"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/scripts/verify-export.test.mjs",
+      "sha256": "6344d513b8661c482c8349ec8220ae331fd1165e9e5b78cabf181320d4597eff",
+      "delta": "1e9dc375f992becbb5fcb8bd9572d1a453013365d822dd86fa24f6a2c9ae0928"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/scripts/write-association.mjs",
+      "sha256": "7f1866d955c12c7fdf1f2e727f849604b26b9727845b1338697d9ad4e521cf90",
+      "delta": "50b2a81f25cbea4782731db3438ca155e160e914524bd7e701181b873f4badc3"
+    },
+    {
+      "status": "M",
+      "path": "apps/web/scripts/write-association.test.mjs",
+      "sha256": "6a7f0fe0b1f903b520b6b64e808ef6bc01cc9f48f7b3d86f300b4ce353d70fa0",
+      "delta": "7e7e854828b9c7647a3d0e3393a8424f01497a5619a11a6152266ee5f84b6faf"
+    },
+    {
+      "status": "M",
+      "path": "infra/main.bicep",
+      "sha256": "0991b1d6873e565418854dc6450ef3724ef838e48587fe53aba4808e649b7a7d",
+      "delta": "b8ed6efd4f5e3ec28278f711d0ee4deb0464ffa451a3bc30b54ddbab0ffae482"
+    },
+    {
+      "status": "M",
+      "path": "infra/main.dev.bicepparam",
+      "sha256": "a8789ad063096c94c8423146e1c015b30278deb171dd1bc333d257c36e5cb38f",
+      "delta": "28a61bda1e716a33cb48d00c987810d769860099339928c367c3be0ee111b59a"
+    },
+    {
+      "status": "M",
+      "path": "infra/verify.mjs",
+      "sha256": "1733dc78b96440f7f2d31222dde74d639d54996ad322129c556384e0fe2cf0bc",
+      "delta": "660070093228d94273ee73a9c48a86fcbd4aabd567f23adf48843ed7e2cf9e39"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/auth/config.py",
+      "sha256": "d839563f705b86c681211d31c6beb06f6f07e621b003cc0d9f7cf3a47bcc0b07",
+      "delta": "452f4e40eda4555b405c81795f65a2d462e9aad816a7cee9ea661ad0a2c335ee"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/auth/email_acs.py",
+      "sha256": "44e5e0fefa8028350b020c19bf499d850d57b6578cc5beb58d2bc2be42b58eca",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/auth/email_logging.py",
+      "sha256": "ca413ead66c9eac2a74c0736381c0dabf4e3f1f3ffea6f7fdeaf23c1d41fd624",
+      "delta": "0264f16d2bb2980b574c8dd5aaf6035130e5857e3d3f7b880dcaaa684ceb894b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/identity/commands.py",
+      "sha256": "87d96c090e4ce8986e57c0178ed03e52aa5cb697b1e78d3b5eef7dd2bdbdbb7f",
+      "delta": "90367c9c692bf12e66d5e0d826998e929f82cb29098c722d71191ee6a73d86ee"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "9e3d74e69a059137d62da133042b8147dc100312b199b5e2fe173d145d7536bf",
+      "delta": "7bd1f88eda46a2115fbff7fb63de3749adba3255832d96cafb020c1c9c298bd8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "7c14cb09d5490295ba58f825414bc02f68cbe2a24a7ca1d0887b40e057333625",
+      "delta": "5988f2f34659e25dd1b7ceca11b95fb7a1c83245f9420af3226978b986351e3e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_identity_commands.py",
+      "sha256": "f10219724f6e28653fdcd576bd686fd064cf867f16ec32cdd15ffea14ed57182",
+      "delta": "5be0448edfec5ba13025d9bef981f85c0de9f8bb37fc776d80887007a6062c6b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/auth/test_config.py",
+      "sha256": "14cbd88d5e2507099ae839fa6f5b7cbe162fa3a64a78928aeab51e5a9de380e0",
+      "delta": "93a48c2f5c3fc080f085aa7b2d110040d42d6dcd52633b6f9d598bddefc24f05"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/auth/test_email_acs.py",
+      "sha256": "17afdb54f4b421650fadb8ce1fdb40eadff51a8147673aaf89c0e4888f1b55cc",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "1c98c44996fc6eec9cf31e19fbcb2d5d8e65d57cf419666eace0da05f057342c",
+      "delta": "70c6efaed12724be4c6d8fb1ce11940ebb79973e6ae7826391de5befc2672e88"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "9f0f10785f154b16a625ee985119b04117b9bc51b37aa85d35e8119c56a24272",
+      "delta": "0bbfc44852f44165defb05e65d147df987074d473cdd770ee71b7adbcc734811"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp1-signin-live-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp1-signin-live.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp1-signin-live-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp1-signin-live-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp1-signin-live-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp1-signin-live-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "apps/web/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/RELEASE-IOS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

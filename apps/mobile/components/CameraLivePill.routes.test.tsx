@@ -16,7 +16,7 @@ import { PACTS_KEY } from '../features/pact/queries';
 import { getHealth } from '../lib/api/health';
 import { getMe } from '../lib/api/me';
 import { listPacts, previewInvite } from '../lib/api/pact';
-import { devSignInEnabled } from '../lib/auth/flags';
+import { devSignInEnabled, magicLinkEnabled } from '../lib/auth/flags';
 import { type SessionState, useSession } from '../lib/auth/session';
 import { da } from '../lib/i18n/da';
 import { en } from '../lib/i18n/en';
@@ -111,6 +111,7 @@ jest.mock('../lib/auth/token-store', () => ({
 jest.mock('../lib/auth/flags', () => ({
   ...jest.requireActual('../lib/auth/flags'),
   devSignInEnabled: jest.fn(() => false),
+  magicLinkEnabled: jest.fn(() => false),
 }));
 
 const realBootstrap = useSession.getState().bootstrap;
@@ -118,6 +119,9 @@ const realAuthed = useSession.getState().authed;
 const mockedListPacts = listPacts as jest.MockedFunction<typeof listPacts>;
 const mockedPreviewInvite = previewInvite as jest.MockedFunction<typeof previewInvite>;
 const mockedDevSignIn = devSignInEnabled as jest.MockedFunction<typeof devSignInEnabled>;
+const mockedMagicLink = magicLinkEnabled as jest.MockedFunction<typeof magicLinkEnabled>;
+// The signed-out welcome routes; the magic-link ones are W14d's (`welcome/email-link` behind its flag).
+const SIGNED_OUT = new Set(['/welcome', '/welcome/dev', '/welcome/email-link', '/welcome/magic-link']);
 const mockedGetMe = getMe as jest.MockedFunction<typeof getMe>;
 
 /**
@@ -134,11 +138,13 @@ function seed(route: string) {
   const base = { notice: null, bootstrap: async () => {}, authed };
   const pacts = [pact({ status: route === '/plan' ? 'active' : 'pending', members: twoMembers() })];
   mockedDevSignIn.mockReturnValue(route === '/welcome/dev');
+  // Both W14d routes exist only with the magic-link flag on (review F-m2 gates the link route too).
+  mockedMagicLink.mockReturnValue(route === '/welcome/email-link' || route === '/welcome/magic-link');
   mockedGetMe.mockResolvedValue(me());
   mockedListPacts.mockResolvedValue(pacts);
   mockedPreviewInvite.mockResolvedValue(invitePreview());
   queryClient.setQueryData(PACTS_KEY, pacts);
-  if (route === '/welcome' || route === '/welcome/dev') {
+  if (SIGNED_OUT.has(route)) {
     useSession.setState({ ...base, status: 'signed-out', me: null, pending: null });
   } else if (route === '/welcome/age') {
     useSession.setState({
@@ -197,6 +203,7 @@ afterEach(async () => {
   });
   jest.restoreAllMocks();
   mockedDevSignIn.mockReturnValue(false);
+  mockedMagicLink.mockReturnValue(false);
   useSession.setState({
     status: 'loading',
     me: null,

@@ -54,7 +54,7 @@ const SECRET_NAME = /pass(word)?|secret|key|token|connection/i;
 const NOT_SECRET_NAMES = new Set(['keyVaultSecretNames']);
 // Parameters that hold the name of a Key Vault secret, never a value: checked against the Key Vault name
 // shape (lower case here) instead of the secret rule, so a passphrase pasted there is still refused.
-const NAME_ONLY_PARAMS = new Set(['devSigninPassphraseSecretName', 'jwtPreviousKeySecretName', 'expoAccessTokenSecretName']);
+const NAME_ONLY_PARAMS = new Set(['devSigninPassphraseSecretName', 'jwtPreviousKeySecretName', 'expoAccessTokenSecretName', 'emailConnectionSecretName']);
 const KEY_VAULT_NAME_VALUE = /^'([a-z][a-z0-9-]{0,62})?'$/;
 // Template env entries: a secret-looking name must be a secretRef. CT_KEY_VAULT_URI is the vault's address.
 const SECRET_ENV = /PASS|SECRET|KEY|TOKEN|CONNECTION|DATABASE_URL/i;
@@ -210,6 +210,30 @@ export function devSigninProblems(templateText, paramText) {
     }
     if (paramLiteral(paramText, 'devSigninAllowHosted') !== 'yes') problems.push("devSignin is on but devSigninAllowHosted is not 'yes'");
     if (!paramLiteral(paramText, 'devSigninPassphraseSecretName')) problems.push('devSignin is on but devSigninPassphraseSecretName is empty');
+  }
+  return problems;
+}
+
+/**
+ * The magic-link sender (W14d) stays the logging one unless the parameter file says acs with its
+ * companions: the sender address, the Key Vault name of the connection string (never its value, which
+ * NAME_ONLY_PARAMS checks against the vault name shape) and a magicLinkBaseUrl of exactly
+ * https://<host>/auth/magic-link, because the API's cotraining:// default is not a link most mail clients make
+ * tappable (review F-m3) and the app and the association open only that path (review F-m7); the API refuses
+ * both too.
+ */
+export function emailSenderProblems(templateText, paramText) {
+  const problems = [];
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  if (!/^\s*param\s+emailSender\s+string\s*=\s*'log'\s*$/m.test(tpl)) problems.push("main.bicep: param emailSender must default to 'log'");
+  if (paramLiteral(paramText, 'emailSender') === 'acs') {
+    const address = (paramLiteral(paramText, 'emailSenderAddress') ?? '').trim();
+    if (!address) problems.push('emailSender is acs but emailSenderAddress is empty');
+    else if (!/^[^@\s]+@[^@\s]+$/.test(address)) problems.push('emailSender is acs but emailSenderAddress is not an address');
+    if (!paramLiteral(paramText, 'emailConnectionSecretName')) problems.push('emailSender is acs but emailConnectionSecretName is empty');
+    if (!/^https:\/\/[^\s/?#]+\/auth\/magic-link$/.test((paramLiteral(paramText, 'magicLinkBaseUrl') ?? '').trim())) {
+      problems.push('emailSender is acs but magicLinkBaseUrl is not https://<host>/auth/magic-link');
+    }
   }
   return problems;
 }
@@ -409,6 +433,13 @@ function selfTest() {
     `param devSigninAllowHosted = ${Q}yes${Q}`,
     `param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`,
   ].join('\n');
+  const emailTemplate = "@allowed([\n  'log'\n  'acs'\n])\nparam emailSender string = 'log'\n";
+  const emailOn = [
+    `param emailSender = ${Q}acs${Q}`,
+    `param emailSenderAddress = ${Q}DoNotReply@mail.example.test${Q}`,
+    `param emailConnectionSecretName = ${Q}acs-email-connection${Q}`,
+    `param magicLinkBaseUrl = ${Q}https://links.example.test/auth/magic-link${Q}`,
+  ].join('\n');
   const job = "name: 'caj-cotraining-migrate'\ntriggerType: 'Manual'\ncommand: ['alembic']\n";
   // The tick job's wiring in main.bicep's shape, with the moment and media jobs on the shared refs.
   const tickTpl = [
@@ -469,6 +500,20 @@ function selfTest() {
     ['dev sign-in on with a non-synthetic address', devSigninProblems(devTemplate, devOn.replace('tester-b@example.test', 'tester-b@example.com')).length, 1],
     ['dev sign-in on, every input consistent', devSigninProblems(devTemplate, devOn).length, 0],
     ['dev sign-in on without allow-hosted', devSigninProblems(devTemplate, devOn.replace(`${Q}yes${Q}`, `${Q}no${Q}`)).length, 1],
+    ['email sender default log, parameter file silent', emailSenderProblems(emailTemplate, '').length, 0],
+    ['email sender template default acs', emailSenderProblems(emailTemplate.replace("string = 'log'", "string = 'acs'"), '').length, 1],
+    ['email sender acs, both companions set', emailSenderProblems(emailTemplate, emailOn).length, 0],
+    ['email sender acs without the secret name', emailSenderProblems(emailTemplate, emailOn.replace(`${Q}acs-email-connection${Q}`, `${Q}${Q}`)).length, 1],
+    ['email sender acs without the address', emailSenderProblems(emailTemplate, emailOn.replace(`${Q}DoNotReply@mail.example.test${Q}`, `${Q}${Q}`)).length, 1],
+    ['email sender acs with a non-address', emailSenderProblems(emailTemplate, emailOn.replace('DoNotReply@mail.example.test', 'DoNotReply')).length, 1],
+    // Review F-m3: acs needs an https link base; a missing, empty or custom-scheme one is refused.
+    ['email sender acs without magicLinkBaseUrl', emailSenderProblems(emailTemplate, emailOn.replace(/\nparam magicLinkBaseUrl.*$/m, '')).length, 1],
+    ['email sender acs with an empty magicLinkBaseUrl', emailSenderProblems(emailTemplate, emailOn.replace('https://links.example.test/auth/magic-link', '')).length, 1],
+    ['email sender acs with the cotraining:// link base', emailSenderProblems(emailTemplate, emailOn.replace('https://links.example.test/auth/magic-link', 'cotraining://auth/magic-link')).length, 1],
+    // Review F-m7: the path must be /auth/magic-link.
+    ['email sender acs with a host-only link base', emailSenderProblems(emailTemplate, emailOn.replace('https://links.example.test/auth/magic-link', 'https://links.example.test/')).length, 1],
+    ['email sender acs with another link path', emailSenderProblems(emailTemplate, emailOn.replace('https://links.example.test/auth/magic-link', 'https://links.example.test/i/magic-link')).length, 1],
+    ['email sender log ignores empty companions', emailSenderProblems(emailTemplate, `param emailSender = ${Q}log${Q}`).length, 0],
     ['spike S-2 default off, parameter off', spikeS2Problems(spikeTemplate, `param spikeS2 = ${Q}off${Q}`).length, 0],
     ['spike S-2 default off, parameter file silent', spikeS2Problems(spikeTemplate, '').length, 0],
     ['spike S-2 template default on', spikeS2Problems(spikeTemplate.replace("spikeS2 string = 'off'", "spikeS2 string = 'on'"), '').length, 1],
@@ -527,6 +572,8 @@ var x = [
     ['push token name holds a secret-shaped value', scanParams(`param expoAccessTokenSecretName = ${Q}Planted-not-a-real-1${Q}`, secure).length, 1],
     ['name-only parameter holds a vault name', scanParams(`param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`, secure).length, 0],
     ['name-only parameter holds a secret-shaped value', scanParams(`param devSigninPassphraseSecretName = ${Q}Planted-not-a-real-1${Q}`, secure).length, 1],
+    ['email connection name holds a vault name', scanParams(`param emailConnectionSecretName = ${Q}acs-email-connection${Q}`, secure).length, 0],
+    ['email connection name holds a secret-shaped value', scanParams(`param emailConnectionSecretName = ${Q}endpoint=https://acs.example.test/;accesskey=Planted-not-a-real-1${Q}`, secure).length, 1],
     ['migrate job present', migrateJobProblems(job).length, 0],
     ['migrate job schedule-triggered', migrateJobProblems(job.replace("'Manual'", "'Schedule'")).length, 1],
     ['no migrate job', migrateJobProblems('').length, 3],
@@ -662,6 +709,10 @@ const pushProblems = pushSenderProblems(templateText, paramText);
 for (const p of pushProblems) console.log(`verify: PUSH-SENDER ${p}`);
 console.log(`verify: push sender switch ${pushProblems.length ? 'FAIL' : 'ok'} (${pushProblems.length} problem(s))`);
 if (pushProblems.length) failed += 1;
+const emailProblems = emailSenderProblems(templateText, paramText);
+for (const p of emailProblems) console.log(`verify: EMAIL-SENDER ${p}`);
+console.log(`verify: email sender ${emailProblems.length ? 'FAIL' : 'ok'} (${emailProblems.length} problem(s))`);
+if (emailProblems.length) failed += 1;
 
 const spikeProblems = spikeS2Problems(templateText, paramText);
 for (const p of spikeProblems) console.log(`verify: SPIKE-S2 ${p}`);

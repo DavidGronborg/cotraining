@@ -8,6 +8,8 @@ type Schemas = components['schemas'];
 export type TokenPair = Schemas['TokenPairResponse'];
 export type ProviderSignIn = Schemas['ProviderSignIn'];
 export type DevSignIn = Schemas['DevSignIn'];
+export type MagicLinkRequest = Schemas['MagicLinkRequest'];
+export type MagicLinkVerify = Schemas['MagicLinkVerify'];
 export type Provider = 'apple' | 'google';
 
 type Fetch = typeof fetch;
@@ -58,4 +60,18 @@ export async function refreshTokens(baseUrl: string, refresh: string, fetchImpl?
 export async function signOut(baseUrl: string, refresh: string, fetchImpl?: Fetch): Promise<void> {
   const body: Schemas['LogoutRequest'] = { refresh_token: refresh };
   await requestJson(baseUrl, 'POST', '/v1/auth/logout', body, { fetchImpl });
+}
+
+/** Ask the API to mail a sign-in link (W14d). Always 202, known address or not (no enumeration). */
+export async function requestMagicLink(baseUrl: string, body: MagicLinkRequest, fetchImpl?: Fetch): Promise<void> {
+  await requestJson(baseUrl, 'POST', '/v1/auth/magic-link', body, { fetchImpl });
+}
+
+/**
+ * Trade a mailed link's token for a pair (W14d). 401: used or expired; 422 age-required: a new address
+ * without the 16+ confirmation, and the link stays usable for the retry.
+ */
+export async function verifyMagicLink(baseUrl: string, body: MagicLinkVerify, fetchImpl?: Fetch): Promise<TokenPair> {
+  const path = '/v1/auth/magic-link/verify';
+  return asTokenPair(await requestJson(baseUrl, 'POST', path, body, { fetchImpl }), path);
 }
