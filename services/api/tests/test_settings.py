@@ -104,6 +104,11 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "outbox_backoff_base_seconds": (int, 60),
     "outbox_backoff_cap_seconds": (int, 3600),
     "outbox_drain_batch": (int, 50),
+    "push_batch_max": (int, 100),
+    "push_receipt_ids_max": (int, 1000),
+    "push_request_timeout_seconds": (int, 10),
+    "push_receipt_min_age_seconds": (int, 900),
+    "push_receipt_max_age_seconds": (int, 86400),
     # Planning (W6, wp3-planning-api)
     "plan_label_max_chars": (int, 80),
     "plan_tags_max": (int, 5),
@@ -155,7 +160,8 @@ def test_exactly_the_expected_keys() -> None:
     # 39 spec keys + 14 game keys + 13 identity keys + job_heartbeat_seconds + 7 pact keys
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
     # + 10 erasure keys + 2 metrics keys (W12b) + 1 notify schedule key (W12a)
-    assert len(names) == 103
+    # + 5 push keys (W14c)
+    assert len(names) == 108
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

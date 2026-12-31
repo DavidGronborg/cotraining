@@ -76,7 +76,7 @@ Change a port in `infra/compose.yaml`, this table, `infra/AGENTS.md` and `script
 
 - **No secrets.** Never in code, config, fixtures, tests or a commit message. The local Postgres password `dev-only-not-a-secret` in `infra/compose.yaml` is a development placeholder and not a secret; it is the only credential in the repository. Azurite's account key is written nowhere.
 - **Synthetic data only.** Fixtures, logs and demos use synthetic names (`user-synthetic-a`, `pact-demo-1`); no real person and no real snap (AC-X10).
-- **D6 bounds.** WP4 I/O (camera, upload, queue consumption, push, realtime transport) and real users stay locked until conditions C1 to C4 close and spikes S-1 to S-3 pass. Before that, WP4 work is pure and synthetic only.
+- **D6 bounds.** WP4 I/O (camera, upload, queue consumption, push, realtime transport) and real users stay locked until conditions C1 to C4 close and spikes S-1 to S-3 pass. Before that, WP4 work is pure and synthetic only. cotraining-D12 (2026-12-31) amends it for building: push delivery (the Expo sender, behind `COTRAINING_PUSH_SENDER`, off by default) is built and runs with David's own devices and the synthetic testers only; real users still wait for C1 to C4.
 - **Stop for David (AC-X12)** on money, a new category of personal data, a change to the four pact rules, or a change to when or how the camera is used.
 - **Domain logic is pure and written test first.** Time and randomness are injected; numbers live in `cotraining.settings`. `tools/scan.py` enforces it.
 - **No git remote, no deployment.** Pushing, merging, tagging and deploying are David's actions.

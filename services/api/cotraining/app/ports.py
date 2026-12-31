@@ -495,13 +495,38 @@ class PushOutcome(StrEnum):
     delivered = "delivered"  # the provider accepted it
     retryable = "retryable"  # a transient failure: try again later
     unregistered = "unregistered"  # the device is no longer registered for pushes
+    # the provider refused this message for a reason other than an unregistered device or a
+    # transient failure (W14c): the drain counts it a ``sender_error``
+    rejected = "rejected"
 
 
 class PushSender(Protocol):
-    """Sends one push. No adapter exists before the WP4 gate (D6, W5 decision 7): tests use the
-    recording fake in ``tests/fakes.py``; production wires none."""
+    """Sends one outbox row's pushes, one ``PushMessage`` per device, in one call (W14c).
 
-    async def send(self, message: PushMessage) -> PushOutcome: ...
+    It returns one ``PushOutcome`` per message, in the messages' order; raising fails all of them,
+    and the drain keeps no text of the exception. The production adapter is
+    ``cotraining.adapters.push.expo.ExpoPushSender``, wired only when ``COTRAINING_PUSH_SENDER`` is
+    ``expo`` (cotraining-D12 amends D6); tests use the recording fake in ``tests/fakes.py``."""
+
+    async def send_many(self, messages: Sequence[PushMessage]) -> Sequence[PushOutcome]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PushReceiptReport:
+    """Counts of one receipt check (W14c): receipts ``ok``, ``unregistered`` devices, other
+    ``failed`` receipts, and ticket ids still ``pending`` (remembered, not yet answered)."""
+
+    ok: int = 0
+    unregistered: int = 0
+    failed: int = 0
+    pending: int = 0
+
+
+class PushReceiptCheck(Protocol):
+    """Asks the provider what became of pushes it accepted earlier (W14c). The tick runs it after
+    the drain; it keeps ids, never a token or a body."""
+
+    async def check_receipts(self) -> PushReceiptReport: ...
 
 
 class PushRecipient(Protocol):

@@ -54,7 +54,7 @@ const SECRET_NAME = /pass(word)?|secret|key|token|connection/i;
 const NOT_SECRET_NAMES = new Set(['keyVaultSecretNames']);
 // Parameters that hold the name of a Key Vault secret, never a value: checked against the Key Vault name
 // shape (lower case here) instead of the secret rule, so a passphrase pasted there is still refused.
-const NAME_ONLY_PARAMS = new Set(['devSigninPassphraseSecretName', 'jwtPreviousKeySecretName']);
+const NAME_ONLY_PARAMS = new Set(['devSigninPassphraseSecretName', 'jwtPreviousKeySecretName', 'expoAccessTokenSecretName']);
 const KEY_VAULT_NAME_VALUE = /^'([a-z][a-z0-9-]{0,62})?'$/;
 // Template env entries: a secret-looking name must be a secretRef. CT_KEY_VAULT_URI is the vault's address.
 const SECRET_ENV = /PASS|SECRET|KEY|TOKEN|CONNECTION|DATABASE_URL/i;
@@ -230,6 +230,23 @@ export function spikeS2Problems(templateText, paramText) {
 }
 
 /**
+ * Push delivery (W14c, cotraining-D12): the template defaults pushSender to 'off', the parameter file sets it
+ * to 'off' or 'expo' only, and names an Expo access token secret only while it is 'expo' (an unused reference
+ * would wire a secret into nothing). It reads names and flags only, never a token.
+ */
+export function pushSenderProblems(templateText, paramText) {
+  const problems = [];
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  if (!/^\s*param\s+pushSender\s+string\s*=\s*'off'\s*$/m.test(tpl)) problems.push("main.bicep: param pushSender must default to 'off'");
+  const value = paramLiteral(paramText, 'pushSender');
+  if (value !== null && value !== 'off' && value !== 'expo') problems.push(`pushSender is neither 'off' nor 'expo': ${value}`);
+  if (paramLiteral(paramText, 'expoAccessTokenSecretName') && value !== 'expo') {
+    problems.push("expoAccessTokenSecretName is set but pushSender is not 'expo'");
+  }
+  return problems;
+}
+
+/**
  * Whether the condition guards the entry, not merely appears somewhere (review RT33), on the template's tokens
  * rather than its line layout (review RT15), so a harmless reformat still passes: with `//` comments removed
  * and every run of whitespace folded to one space, the entry must sit inside `spikeS2 == 'on' ? [ { name:
@@ -385,6 +402,7 @@ function selfTest() {
   // The spike flag in main.bicep's shape: the parameter, then its one conditional env entry.
   const spikeTemplate = `@allowed(['off', 'on'])\nparam spikeS2 string = 'off'\nvar x = spikeS2 == 'on'\n  ? [\n${env('COTRAINING_SPIKE_S2', 'value: spikeS2')}\n  ]\n  : []\n`;
   const devTemplate = "@allowed(['off', 'on'])\nparam devSignin string = 'off'\n@allowed(['no', 'yes'])\nparam devSigninAllowHosted string = 'no'\n";
+  const pushTemplate = "@allowed(['off', 'expo'])\nparam pushSender string = 'off'\nparam expoAccessTokenSecretName string = ''\n";
   const devOn = [
     `param devSignin = ${Q}on${Q}`,
     `param devSigninEmails = ${Q}tester-a@example.test, tester-b@example.test${Q}`,
@@ -499,6 +517,14 @@ var x = [
       spikeS2Problems(spikeTemplate.replace("var x = spikeS2 == 'on'", "var x = true || spikeS2 == 'on'"), '').length,
       1,
     ],
+    // W14c: push delivery off by default; a token name only beside an 'expo'.
+    ['push sender default off, parameter file silent', pushSenderProblems(pushTemplate, '').length, 0],
+    ['push sender default off, parameter off', pushSenderProblems(pushTemplate, `param pushSender = ${Q}off${Q}`).length, 0],
+    ['push sender template default expo', pushSenderProblems(pushTemplate.replace("pushSender string = 'off'", "pushSender string = 'expo'"), '').length, 1],
+    ['push sender expo with a token name', pushSenderProblems(pushTemplate, `param pushSender = ${Q}expo${Q}\nparam expoAccessTokenSecretName = ${Q}expo-access-token${Q}`).length, 0],
+    ['push sender off with a token name', pushSenderProblems(pushTemplate, `param pushSender = ${Q}off${Q}\nparam expoAccessTokenSecretName = ${Q}expo-access-token${Q}`).length, 1],
+    ['push sender an unknown value', pushSenderProblems(pushTemplate, `param pushSender = ${Q}fcm${Q}`).length, 1],
+    ['push token name holds a secret-shaped value', scanParams(`param expoAccessTokenSecretName = ${Q}Planted-not-a-real-1${Q}`, secure).length, 1],
     ['name-only parameter holds a vault name', scanParams(`param devSigninPassphraseSecretName = ${Q}dev-signin-passphrase${Q}`, secure).length, 0],
     ['name-only parameter holds a secret-shaped value', scanParams(`param devSigninPassphraseSecretName = ${Q}Planted-not-a-real-1${Q}`, secure).length, 1],
     ['migrate job present', migrateJobProblems(job).length, 0],
@@ -631,6 +657,11 @@ const devProblems = devSigninProblems(templateText, paramText);
 for (const p of devProblems) console.log(`verify: DEV-SIGNIN ${p}`);
 console.log(`verify: dev sign-in ${devProblems.length ? 'FAIL' : 'ok'} (${devProblems.length} problem(s))`);
 if (devProblems.length) failed += 1;
+
+const pushProblems = pushSenderProblems(templateText, paramText);
+for (const p of pushProblems) console.log(`verify: PUSH-SENDER ${p}`);
+console.log(`verify: push sender switch ${pushProblems.length ? 'FAIL' : 'ok'} (${pushProblems.length} problem(s))`);
+if (pushProblems.length) failed += 1;
 
 const spikeProblems = spikeS2Problems(templateText, paramText);
 for (const p of spikeProblems) console.log(`verify: SPIKE-S2 ${p}`);

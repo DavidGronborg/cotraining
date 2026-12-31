@@ -44,6 +44,13 @@ param devSigninEmails = 'tester-synthetic-a@example.test,tester-synthetic-b@exam
 param devSigninAllowHosted = 'yes'
 param devSigninPassphraseSecretName = 'dev-signin-passphrase'
 
+// Push delivery (W14c, cotraining-D12): off. To turn it on (David only, docs/DEPLOY.md "Push delivery (D12)"):
+// optionally create the vault secret expo-access-token and set expoAccessTokenSecretName to that name, then
+// set pushSender to expo and deploy. Only David's own devices and the synthetic testers until C1 to C4 close.
+// infra/verify.mjs refuses a token name while pushSender is off.
+param pushSender = 'off'
+param expoAccessTokenSecretName = ''
+
 // Spike S-2 (docs/spikes/S-2.md): stays off here; the runbook switches it on the running app, never in this
 // file (infra/verify.mjs).
 param spikeS2 = 'off'

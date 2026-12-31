@@ -23,4 +23,7 @@ ALLOWED_SITES: dict[tuple[str, int | float], str] = {
     ("cotraining/domain/chat.py", 4): "base64 block width for the cursor's padding, not a rule",
     ("cotraining/app/chat/model.py", 50): "the chat list's default page size, a transport bound",
     ("cotraining/app/chat/model.py", 100): "the chat list's maximum page size, a transport bound",
+    # 1000 became a settings default with push_receipt_ids_max (W14c, wp7-expo-push-sender).
+    ("cotraining/adapters/auth/ids.py", 1000): "milliseconds per second for UUIDv7, not a rule",
+    ("cotraining/adapters/db/stats.py", 1000): "the replay read's page size, a query bound",
 }

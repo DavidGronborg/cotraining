@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from cotraining import composition
+from cotraining.adapters.push.expo import ExpoPushSender
 from cotraining.app.checkin.tick import CheckInTick
 from cotraining.app.erasure.model import ErasureCounts
 from cotraining.app.erasure.tick import ErasureTick
@@ -23,7 +24,7 @@ from cotraining.app.outbox import DrainReport, OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.pact.model import DueReport
 from cotraining.app.planning.tick import PlanningTick
-from cotraining.app.ports import OutboxMessage
+from cotraining.app.ports import OutboxMessage, PushReceiptCheck, PushReceiptReport
 from cotraining.app.retention.tick import RetentionCounts, RetentionTick
 from cotraining.jobs import tick
 from cotraining.settings import DEFAULTS, Settings
@@ -87,6 +88,7 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
 ) -> None:
     monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
     monkeypatch.delenv("COTRAINING_DATABASE_URL_ERASURE", raising=False)
+    monkeypatch.delenv("COTRAINING_PUSH_SENDER", raising=False)
     seen: list[object] = []
 
     def fake_run_tick(
@@ -99,13 +101,113 @@ def test_main_wires_no_drainer_and_no_planner_without_a_database(
         notify: NotifyTick | None = None,
         retention: RetentionTick | None = None,
         erasure: ErasureTick | None = None,
+        receipts: PushReceiptCheck | None = None,
     ) -> int:
-        seen.append((drainer, planner, checkin, pacts, notify, retention, erasure))
+        seen.append((drainer, planner, checkin, pacts, notify, retention, erasure, receipts))
         return 0
 
     monkeypatch.setattr(tick, "run_tick", fake_run_tick)
     assert tick.main() == 0
-    assert seen == [(None, None, None, None, None, None, None)]
+    assert seen == [(None, None, None, None, None, None, None, None)]
+
+
+class _RecordingReceipts:
+    """A ``PushReceiptCheck`` that counts checks; one of them raises when told to."""
+
+    def __init__(self, fail_on: int = 0) -> None:
+        self.checks = 0
+        self.fail_on = fail_on
+
+    async def check_receipts(self) -> PushReceiptReport:
+        self.checks += 1
+        if self.checks == self.fail_on:
+            raise RuntimeError("synthetic receipt failure: ExponentPushToken[synthetic-device-1]")
+        return PushReceiptReport(ok=1, pending=2)
+
+
+async def test_each_beat_checks_receipts_after_the_drain(tmp_path: Path) -> None:
+    drainer = _FlakyDrainer()
+    receipts = _RecordingReceipts()
+    lines: list[str] = []
+    await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=drainer,  # type: ignore[arg-type]
+        receipts=receipts,
+        stop=_Stop(after=1),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert receipts.checks == 1
+    assert lines == [
+        "tick: outbox sent=1 retried=0 given_up=0 held=0",
+        "tick: push receipts ok=1 unregistered=0 failed=0 pending=2",
+    ]
+
+
+async def test_a_failed_receipt_check_is_logged_by_class_only(tmp_path: Path) -> None:
+    receipts = _RecordingReceipts(fail_on=1)
+    lines: list[str] = []
+    beats = await tick.beat_loop(
+        DEFAULTS,
+        tmp_path / "hb",
+        drainer=_FlakyDrainer(),  # type: ignore[arg-type]
+        receipts=receipts,
+        stop=_Stop(after=2),
+        sleep=_no_sleep,
+        log=lines.append,
+    )
+    assert beats == 2
+    assert receipts.checks == 2
+    assert "tick: push receipt check failed: RuntimeError" in lines
+    assert all("synthetic-device" not in line for line in lines)
+
+
+def _capture_main(monkeypatch: pytest.MonkeyPatch) -> list[tuple[object, object]]:
+    """Run ``tick.main`` with ``run_tick`` stubbed; the (drainer, receipts) it was given."""
+    seen: list[tuple[object, object]] = []
+
+    def fake_run_tick(
+        settings: Settings,
+        drainer: OutboxDrainer | None,
+        planner: PlanningTick | None,
+        **steps: object,
+    ) -> int:
+        seen.append((drainer, steps.get("receipts")))
+        return 0
+
+    monkeypatch.setattr(tick, "run_tick", fake_run_tick)
+    assert tick.main() == 0
+    return seen
+
+
+def test_main_wires_no_sender_without_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+    monkeypatch.delenv("COTRAINING_DATABASE_URL_ERASURE", raising=False)
+    monkeypatch.delenv("COTRAINING_PUSH_SENDER", raising=False)
+    given: list[object] = []
+    real = composition.build_outbox_drainer
+
+    def spy(sender: object, settings: Settings = DEFAULTS) -> OutboxDrainer | None:
+        given.append(sender)
+        return real(None, settings)
+
+    monkeypatch.setattr(tick, "build_outbox_drainer", spy)
+    assert _capture_main(monkeypatch) == [(None, None)]
+    assert given == [None]
+
+
+def test_main_wires_the_expo_sender_with_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("COTRAINING_DATABASE_URL", raising=False)
+    monkeypatch.delenv("COTRAINING_DATABASE_URL_ERASURE", raising=False)
+    monkeypatch.setenv("COTRAINING_PUSH_SENDER", "expo")
+    monkeypatch.setattr(composition, "create_engine_from_env", lambda: object())
+    seen = _capture_main(monkeypatch)
+    assert len(seen) == 1
+    drainer, receipts = seen[0]
+    assert isinstance(drainer, OutboxDrainer)
+    assert isinstance(receipts, ExpoPushSender)
+    assert drainer._sender is receipts  # the one sender serves the drain and the receipts
 
 
 async def test_the_loop_drains_and_beats_and_outlives_a_failed_drain(tmp_path: Path) -> None:

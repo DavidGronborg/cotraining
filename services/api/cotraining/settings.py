@@ -167,6 +167,13 @@ class Settings:
     outbox_backoff_cap_seconds: int = 3600  # W5 decision 4: the longest retry delay
     outbox_drain_batch: int = 50  # W5 decision 4: messages one drain pass sends at most
 
+    # --- Push delivery (W14c, wp7-expo-push-sender): see docs/DECISIONS.md W14c; Expo's limits ---
+    push_batch_max: int = 100  # W14c decision 2: Expo's messages per send request
+    push_receipt_ids_max: int = 1000  # W14c decision 9: Expo's ids per getReceipts request
+    push_request_timeout_seconds: int = 10  # W14c decision 1: one HTTPS request's timeout
+    push_receipt_min_age_seconds: int = 900  # W14c decision 9: Expo: check receipts after ~15 min
+    push_receipt_max_age_seconds: int = 86400  # W14c decision 9: Expo clears receipts after 24 h
+
     # --- Planning (W6, wp3-planning-api): see docs/DECISIONS.md W6 (wp3); proposals ---
     plan_label_max_chars: int = 80  # W6 decision 9: a planned session's label cap (proposal)
     plan_tags_max: int = 5  # W6 decision 9: preset tags per planned session (proposal)

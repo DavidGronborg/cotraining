@@ -1265,24 +1265,26 @@ class InMemoryOutboxDrainUnit:
 
 
 class RecordingPushSender:
-    """A ``PushSender`` that records every message; no network (D6). Tests only.
+    """A ``PushSender`` that records every message; no network. Tests only.
 
-    ``script`` is consumed one entry per send: an outcome is returned, an exception raised. Once
-    it is empty every send is ``delivered``.
+    ``script`` is consumed one entry per message: an outcome is that message's, an exception
+    fails the whole ``send_many`` call once the call's entries are consumed (W14c). Once it is
+    empty every message is ``delivered``. ``calls`` records each call's batch size.
     """
 
     def __init__(self, script: Sequence[PushOutcome | Exception] = ()) -> None:
         self.sent: list[PushMessage] = []
+        self.calls: list[int] = []
         self.script: list[PushOutcome | Exception] = list(script)
 
-    async def send(self, message: PushMessage) -> PushOutcome:
-        self.sent.append(message)
-        if not self.script:
-            return PushOutcome.delivered
-        step = self.script.pop(0)
-        if isinstance(step, Exception):
-            raise step
-        return step
+    async def send_many(self, messages: Sequence[PushMessage]) -> Sequence[PushOutcome]:
+        self.sent.extend(messages)
+        self.calls.append(len(messages))
+        steps = [self.script.pop(0) if self.script else PushOutcome.delivered for _ in messages]
+        for step in steps:
+            if isinstance(step, Exception):
+                raise step
+        return [step for step in steps if isinstance(step, PushOutcome)]
 
 
 class FakeLiveSessions:

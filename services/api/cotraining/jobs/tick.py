@@ -3,7 +3,9 @@
 W0: an idle heartbeat loop; no queue is consumed and no media is touched (D6).
 W5 (``wp7-outbox-pushsender``): the outbox drain step, through
 ``cotraining.app.outbox.OutboxDrainer`` (retries with backoff, gives up at the limit). It runs
-only when a ``PushSender`` is injected; none exists before the WP4 gate (D6, W5 decision 7).
+only when a ``PushSender`` is injected: since W14c (``wp7-expo-push-sender``, cotraining-D12)
+``main`` injects ``composition.build_push_sender()``, the Expo sender, which is ``None`` unless
+``COTRAINING_PUSH_SENDER`` is ``expo``; with it each beat ends with the receipt check.
 W6 (``wp3-planning-api``): the planning steps, through
 ``cotraining.app.planning.tick.PlanningTick``: each beat auto-plans the members who did not plan
 a due week, then locks the due weeks, and enqueues ``plan_locked`` in the lock's transaction.
@@ -32,13 +34,14 @@ W12a (``wp7-triggers-nudges``): the reminder step, through
 ``cotraining.app.notify.tick.NotifyTick``: each beat, after completion, enqueues the scheduled
 reminders whose due instant has come (plan not set, slot starting, partner due, slot overdue, day
 ending, verification pending, rescue expiring, week closed) into the outbox, with a database
-(``composition.build_notify_tick``, as ``ct_jobs``). Nothing is sent (D6). A reminder candidate
+(``composition.build_notify_tick``, as ``ct_jobs``); the drain sends them when it has a sender.
+A reminder candidate
 whose command raised is skipped and named by class in ``failures=``; a failed reminder step is
 logged by its name and class.
 
-Each beat runs auto-plan, lock, the check-in steps, completion, the reminders, retention, erasure
-and drain (each when present), then writes the heartbeat. With none of them the tick is the W0
-idle heartbeat and needs no database secret.
+Each beat runs auto-plan, lock, the check-in steps, completion, the reminders, retention, erasure,
+drain and the push receipt check (each when present), then writes the heartbeat. With none of
+them the tick is the W0 idle heartbeat and needs no database secret.
 It logs only counts and an exception's class name, never a name, a token or a body.
 Run: ``python -m cotraining.jobs.tick``.
 """
@@ -56,6 +59,7 @@ from cotraining.app.notify.tick import NotifyTick
 from cotraining.app.outbox import OutboxDrainer
 from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.tick import PlanningTick
+from cotraining.app.ports import PushReceiptCheck
 from cotraining.app.retention.tick import RetentionTick
 from cotraining.composition import (
     build_checkin_tick,
@@ -64,12 +68,13 @@ from cotraining.composition import (
     build_outbox_drainer,
     build_pact_tick,
     build_planning_tick,
+    build_push_sender,
     build_retention_tick,
 )
 from cotraining.jobs.heartbeat import StopOnSignal, heartbeat_path, run_job, write_heartbeat
 from cotraining.settings import DEFAULTS, Settings
 
-DRAIN_OFF = "tick: outbox drain off: no push sender before the WP4 gate (D6)"
+DRAIN_OFF = "tick: outbox drain off: no push sender (COTRAINING_PUSH_SENDER is not expo)"
 PLANNING_OFF = "tick: planning steps off: no database configured"
 RETENTION_OFF = "tick: retention steps off: no database configured"
 ERASURE_OFF = "tick: erasure step off: no erasure database login configured"
@@ -192,6 +197,18 @@ async def _drain(drainer: OutboxDrainer, log: Callable[[str], None]) -> None:
         )
 
 
+async def _check_receipts(receipts: PushReceiptCheck, log: Callable[[str], None]) -> None:
+    try:
+        report = await receipts.check_receipts()
+    except Exception as exc:  # the tick outlives a failed check; the ids stay for the next one
+        log(f"tick: push receipt check failed: {type(exc).__name__}")
+    else:
+        log(
+            f"tick: push receipts ok={report.ok} unregistered={report.unregistered} "
+            f"failed={report.failed} pending={report.pending}"
+        )
+
+
 async def beat_loop(
     settings: Settings,
     path: Path,
@@ -203,6 +220,7 @@ async def beat_loop(
     notify: NotifyTick | None = None,
     retention: RetentionTick | None = None,
     erasure: ErasureTick | None = None,
+    receipts: PushReceiptCheck | None = None,
     stop: Callable[[], bool],
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     wall: Callable[[], float] = time.time,
@@ -229,6 +247,8 @@ async def beat_loop(
             await _erase(erasure, log)
         if drainer is not None:
             await _drain(drainer, log)
+        if receipts is not None:
+            await _check_receipts(receipts, log)
         write_heartbeat(path, wall())
         beats += 1
         await sleep(settings.job_heartbeat_seconds)
@@ -245,9 +265,12 @@ def run_tick(
     notify: NotifyTick | None = None,
     retention: RetentionTick | None = None,
     erasure: ErasureTick | None = None,
+    receipts: PushReceiptCheck | None = None,
     log: Callable[[str], None] = _log,
 ) -> int:
-    """The tick body: the beat loop when any step is present, else the W0 idle heartbeat."""
+    """The tick body: the beat loop when any step is present, else the W0 idle heartbeat.
+
+    ``receipts`` is not a step on its own: with no drainer there is nothing to check."""
     if drainer is None:
         log(DRAIN_OFF)
     if planner is None:
@@ -271,6 +294,7 @@ def run_tick(
             notify=notify,
             retention=retention,
             erasure=erasure,
+            receipts=receipts,
             stop=stop,
             log=log,
         )
@@ -280,15 +304,17 @@ def run_tick(
 
 
 def main() -> int:
+    sender = build_push_sender(DEFAULTS)  # None unless COTRAINING_PUSH_SENDER is expo (W14c)
     return run_tick(
         DEFAULTS,
-        build_outbox_drainer(None),
+        build_outbox_drainer(sender),
         build_planning_tick(DEFAULTS),
         checkin=build_checkin_tick(DEFAULTS),
         pacts=build_pact_tick(DEFAULTS),
         notify=build_notify_tick(DEFAULTS),
         retention=build_retention_tick(DEFAULTS),
         erasure=build_erasure_tick(DEFAULTS),
+        receipts=sender,
     )
 
 

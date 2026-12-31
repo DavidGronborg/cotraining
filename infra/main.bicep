@@ -87,6 +87,20 @@ param devSigninAllowHosted string = 'no'
 @description('Name (not value) of the Key Vault secret holding the dev sign-in passphrase (COTRAINING_DEV_SIGNIN_PASSPHRASE); scripts/hosting-secrets.ps1 -DevPassphrase creates dev-signin-passphrase.')
 param devSigninPassphraseSecretName string = ''
 
+// Push delivery (W14c, cotraining-D12): off by default. Turning it on is David's act: optionally the vault
+// secret expo-access-token, then pushSender expo in main.dev.bicepparam and a deploy (docs/DEPLOY.md
+// "Push delivery (D12)"). infra/verify.mjs refuses another default here and an unused token name there.
+
+@description('COTRAINING_PUSH_SENDER on the tick job. off: the tick sends no push (the drain stays off). expo: the tick sends through the Expo push service (D12).')
+@allowed([
+  'off'
+  'expo'
+])
+param pushSender string = 'off'
+
+@description('Name (not value) of the Key Vault secret holding the optional Expo access token (COTRAINING_EXPO_ACCESS_TOKEN). Empty: no token is sent.')
+param expoAccessTokenSecretName string = ''
+
 // Spike S-2 (docs/spikes/S-2.md): the api's synthetic WebSocket echo /spike/s2/ws. Off here and in the
 // committed parameter file, always (infra/verify.mjs refuses it on); the runbook switches it on the running
 // app with az containerapp update for the measurement window and a deploy.yml run restores this template.
@@ -456,9 +470,10 @@ var migrateSecretRefs = [
   }
 ]
 
-// The tick job's references: its database URL as ct_jobs (W7 wp0-hosted-jobs-db decision 1) and the extra
-// names. Its plan-lock, auto-plan and check-in steps connect with it; moment and media keep vaultSecretRefs.
-var tickSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)
+// The tick job's references: its database URL as ct_jobs (W7 wp0-hosted-jobs-db decision 1), the optional
+// Expo access token when push is on (W14c) and the extra names. Its plan-lock, auto-plan and check-in steps
+// connect with it; moment and media keep vaultSecretRefs.
+var tickSecretNames = union([kvDbUrlJobs], pushSender == 'expo' && !empty(expoAccessTokenSecretName) ? [expoAccessTokenSecretName] : [], keyVaultSecretNames)
 var tickSecretRefs = [
   for secretName in tickSecretNames: {
     name: secretName
@@ -467,7 +482,8 @@ var tickSecretRefs = [
   }
 ]
 
-// The tick job's env: shared names and hosts, then its database URL by secretRef only.
+// The tick job's env: shared names and hosts, then its database URL by secretRef only. With pushSender
+// expo the push switch, and the optional Expo access token by secretRef only (W14c); off, neither is set.
 var tickEnv = concat(
   sharedEnv,
   [
@@ -475,7 +491,23 @@ var tickEnv = concat(
       name: 'COTRAINING_DATABASE_URL'
       secretRef: kvDbUrlJobs
     }
-  ]
+  ],
+  pushSender == 'expo'
+    ? [
+        {
+          name: 'COTRAINING_PUSH_SENDER'
+          value: pushSender
+        }
+      ]
+    : [],
+  pushSender == 'expo' && !empty(expoAccessTokenSecretName)
+    ? [
+        {
+          name: 'COTRAINING_EXPO_ACCESS_TOKEN'
+          secretRef: expoAccessTokenSecretName
+        }
+      ]
+    : []
 )
 
 // The api's env: shared names and hosts, then secrets by secretRef only (infra/verify.mjs refuses a

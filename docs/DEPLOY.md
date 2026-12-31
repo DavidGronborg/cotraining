@@ -56,6 +56,26 @@ Five facts are from knowledge and unproven until these steps run (W4 hosting dec
 
 To turn it off, set `devSignin` back to `'off'` and deploy; delete the vault secret when the testing ends. The mobile app has no dev sign-in screen yet, so until a later app slice adds one the route is reachable only by a direct API call.
 
+## Push delivery (D12)
+
+The tick job sends the outbox's pushes through the Expo push service only when you switch it on (W14c, `wp7-expo-push-sender`; cotraining-D12 amends D6). It is off in `infra/main.bicep` and in `infra/main.dev.bicepparam`, and the compose tick never sets the switch, so the local environment stays idle. Until C1 to C4 close, only your own devices and the synthetic tester accounts may hold an enrolled device: no real user.
+
+| Parameter | Default | Sets on the tick job |
+| --- | --- | --- |
+| `pushSender` | `off` (`@allowed` `off`, `expo`) | `COTRAINING_PUSH_SENDER=expo` when `expo`; nothing when `off` |
+| `expoAccessTokenSecretName` | `''` | `COTRAINING_EXPO_ACCESS_TOKEN` by `secretRef` to that vault name, only while `pushSender` is `expo` |
+
+To switch it on:
+
+1. **Optional: the Expo access token.** Needed only if you turn on "enhanced push security" for the project in the Expo dashboard; without it the sender sends no `Authorization` header. Create the token in the Expo dashboard (Account settings, Access tokens) and store it in the vault yourself, typed at your own prompt and never in a file or a commit: `az keyvault secret set --vault-name <keyVaultName output> --name expo-access-token --value <token>`. Then, in `infra/main.dev.bicepparam`, set `expoAccessTokenSecretName` to that vault name, `expo-access-token`.
+2. **The switch.** Set `pushSender = 'expo'` in `infra/main.dev.bicepparam`. `node infra/verify.mjs` refuses a template default other than `off`, a value other than `off` or `expo`, and a token name while the switch is `off`.
+3. **What-if, then deploy.** Run **deploy** with `mode: what-if` and the tag: expect only the tick job's new env entry `COTRAINING_PUSH_SENDER` and, with step 1, the secret reference `expo-access-token` and the env entry `COTRAINING_EXPO_ACCESS_TOKEN`; no new resource and no SKU, replica, schedule or retention change. Then `mode: deploy`.
+4. **Check.** Enrol your device with a synthetic tester account, cause a push (a nudge from the partner account), and read the tick execution's log: `tick: outbox sent=1 ...` means Expo accepted it. `tick: outbox drain off: no push sender (COTRAINING_PUSH_SENDER is not expo)` means the switch did not arrive.
+
+What the sender does: one request per outbox row, carrying all of the recipient's devices (up to 100 per request); `DeviceNotRegistered` gives that device up as `unregistered`, a rate limit or a 5xx from Expo retries the row later as `retryable`, and any other refusal retries it as `sender_error` (`services/api/AGENTS.md` "Outbox"). The log holds counts and exception class names only, never the token, a device address or a push's text. A dead device's row is not yet deleted, and the receipt check (`tick: push receipts ...`) keeps its ticket ids in the tick's memory: a hosted tick run ends within its 240 s timeout, before Expo's receipts are due (about 15 minutes), so hosted receipts are mostly unchecked until the follow-up slice adds a store (docs/DECISIONS.md "W14c decisions" 9).
+
+To switch it off, set `pushSender` back to `'off'` and `expoAccessTokenSecretName` back to `''`, and deploy; delete the vault secret if you no longer need it. While it is off the tick claims no outbox row, so messages queued meanwhile wait and go out when it is switched on again, however old they are (quiet hours still apply); with synthetic testers only that is harmless, and it is worth knowing before the first switch-on.
+
 ## Before you deploy, know that
 
 - **Key Vault purge protection is on.** It cannot be switched off once deployed, and a deleted vault keeps its name reserved for the 7-day retention. Tearing the group down at `af-decommission` therefore leaves the name unusable for a week.

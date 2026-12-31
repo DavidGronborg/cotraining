@@ -10,11 +10,13 @@ seeded random source (T7).
 
 from __future__ import annotations
 
+import os
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -56,6 +58,9 @@ from cotraining.app.retention.tick import RetentionTick
 from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.settings import DEFAULTS, Settings
+
+if TYPE_CHECKING:
+    from cotraining.adapters.push.expo import ExpoPushSender
 
 
 class ServiceUnavailable(RuntimeError):
@@ -237,10 +242,11 @@ def build_outbox_drainer(
 ) -> OutboxDrainer | None:
     """The tick job's outbox drainer, or ``None`` when there is no ``PushSender`` to send with.
 
-    No production ``PushSender`` exists until the WP4 gate (D6, W5 decision 7), so production
-    passes ``None``: then no environment variable is read and no engine is created, and the tick
-    job stays an idle heartbeat. With a sender it connects with ``COTRAINING_DATABASE_URL``, whose
-    login for the tick is ``ct_jobs``. Never a seeded random source (T7).
+    The tick passes ``build_push_sender()``, which is ``None`` unless ``COTRAINING_PUSH_SENDER`` is
+    ``expo`` (W14c; cotraining-D12 amends D6). With ``None`` no environment variable is read and
+    no engine is created, so the drain stays off. With a sender it connects with
+    ``COTRAINING_DATABASE_URL``, whose login for the tick is ``ct_jobs``. Never a seeded random
+    source (T7).
     """
     if sender is None:
         return None
@@ -250,6 +256,33 @@ def build_outbox_drainer(
         sender=sender,
         clock=SystemClock(),
         settings=settings,
+    )
+
+
+def build_push_sender(
+    settings: Settings = DEFAULTS, environ: Mapping[str, str] | None = None
+) -> ExpoPushSender | None:
+    """The tick's Expo ``PushSender`` (W14c), or ``None`` while the switch is off.
+
+    Off unless ``COTRAINING_PUSH_SENDER`` is ``expo``: then only that variable is read, no HTTP
+    client is imported and no socket is opened, so compose and an unswitched hosted tick stay
+    idle. On, the sender posts over ``UrllibTransport`` with the optional
+    ``COTRAINING_EXPO_ACCESS_TOKEN`` (a Key Vault ``secretRef`` hosted), which is never logged. It
+    serves as the receipt check too.
+    """
+    from cotraining.adapters.push.config import access_token_from, push_sender_enabled
+
+    env: Mapping[str, str] = os.environ if environ is None else environ
+    if not push_sender_enabled(env):
+        return None
+    from cotraining.adapters.push.expo import ExpoPushSender
+    from cotraining.adapters.push.transport import UrllibTransport
+
+    return ExpoPushSender(
+        transport=UrllibTransport(),
+        clock=SystemClock(),
+        settings=settings,
+        access_token=access_token_from(env),
     )
 
 

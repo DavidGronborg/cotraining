@@ -12,7 +12,8 @@ drain applies quiet hours again to a row it claims late and to every retry (W5 d
 
 Drain. ``OutboxDrainer.drain_once`` claims due rows one at a time, each in its own
 ``OutboxDrainUnit`` transaction, sends one ``PushMessage`` per device token through the
-``PushSender`` port, and records the outcome: held, with no send, when the row is claimed inside
+``PushSender`` port, all of a row's devices in one ``send_many`` call (W14c), and records the
+outcome: held, with no send, when the row is claimed inside
 the recipient's quiet hours; sent; retried after ``retry_delay`` (exponential, capped, then moved
 out of the quiet window); or given up, at ``outbox_max_attempts``, when nothing can be delivered,
 or when the payload cannot be read (W5 decisions 4 and 12). A pass that raises after its claim is
@@ -30,14 +31,15 @@ The first trigger that enqueues is ``plan_locked``, from the tick's plan-lock st
 ``wp7-triggers-nudges``). Each trigger's recipient, timing and quiet policy is a row of
 ``cotraining.domain.notify.POLICY``. A trigger with two reminders for one cause (``plan_not_set``,
 ``verification_pending``) adds an ``occasion`` to its key. A ``silent`` row is never held: claimed
-inside the recipient's quiet hours it is sent with ``PushMessage.silent`` (AC-7.3). No
-``PushSender`` adapter exists before the WP4 gate (D6, W5 decision 7): the tick job runs the drain
-only when one is injected, so a queued message is never sent.
+inside the recipient's quiet hours it is sent with ``PushMessage.silent`` (AC-7.3). The tick job
+runs the drain only when it is given a ``PushSender``: the Expo adapter
+(``cotraining.adapters.push.expo``) is wired only when ``COTRAINING_PUSH_SENDER`` is ``expo``
+(cotraining-D12 amends D6; W14c), so otherwise a queued message is never sent.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -225,12 +227,16 @@ class OutboxDrainer:
             policy=quiet.policy,
         )
 
-    async def _send(self, message: PushMessage) -> PushOutcome | None:
-        """The sender's outcome; ``None`` when the sender raised (its text is dropped)."""
+    async def _send_all(self, messages: Sequence[PushMessage]) -> list[PushOutcome | None]:
+        """One outcome per message from one ``send_many`` call; all ``None`` when the sender
+        raised or answered with the wrong count (its text is dropped)."""
         try:
-            return await self._sender.send(message)
+            outcomes = list(await self._sender.send_many(messages))
         except Exception:  # any sender failure is a retry, never a crash of the drain
-            return None
+            return [None] * len(messages)
+        if len(outcomes) != len(messages):
+            return [None] * len(messages)
+        return list(outcomes)
 
     async def _record_failure(self, record_id: UUID) -> str:
         """Count a pass that raised as a failed attempt of its row, in a fresh unit (decision 13).
@@ -281,10 +287,12 @@ class OutboxDrainer:
             start_minute=self._settings.quiet_hours_start_minute,
             end_minute=self._settings.quiet_hours_end_minute,
         )
-        outcomes = [
-            await self._send(PushMessage(token=token, kind=record.kind, body=body, silent=silent))
-            for token in tokens
-        ]
+        outcomes = await self._send_all(
+            [
+                PushMessage(token=token, kind=record.kind, body=body, silent=silent)
+                for token in tokens
+            ]
+        )
         attempts = record.attempts + 1
         if PushOutcome.delivered in outcomes:
             await unit.mark_sent(record.id, now, attempts)
@@ -295,7 +303,9 @@ class OutboxDrainer:
         if attempts >= self._settings.outbox_max_attempts:
             await unit.mark_given_up(record.id, now, attempts, RETRY_LIMIT)
             return _GIVEN_UP
-        error = SENDER_ERROR if None in outcomes else RETRYABLE
+        # A sender that raised (``None``) or a message the provider refused (``rejected``) is a
+        # sender error; otherwise every failure was transient (W14c).
+        error = SENDER_ERROR if None in outcomes or PushOutcome.rejected in outcomes else RETRYABLE
         # The retry moves out of the quiet window too: a backoff ending inside it waits for its
         # end, so a retry never goes out inside the window (AC-7.3, W5 decision 12).
         send_after = self._release(now + retry_delay(record.attempts, self._settings), quiet)

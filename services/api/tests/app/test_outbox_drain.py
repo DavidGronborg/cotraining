@@ -235,6 +235,47 @@ async def test_one_delivered_device_is_enough() -> None:
     assert rig.row(message_id).sent_at == AT
 
 
+async def test_one_row_is_one_send_call_for_all_its_devices() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1), _device(2)]
+    await rig.enqueue()
+    sender = RecordingPushSender()
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    assert sender.calls == [2]
+
+
+async def test_a_rejected_device_is_a_sender_error_retry() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1)]
+    message_id = await rig.enqueue()
+    sender = RecordingPushSender([PushOutcome.rejected])
+    assert await rig.drain(sender) == DrainReport(retried=1)
+    row = rig.row(message_id)
+    assert row.last_error == SENDER_ERROR
+    assert row.sent_at is None
+    assert row.given_up_at is None
+
+
+async def test_rejected_and_unregistered_is_a_sender_error_not_a_give_up() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1), _device(2)]
+    message_id = await rig.enqueue()
+    sender = RecordingPushSender([PushOutcome.unregistered, PushOutcome.rejected])
+    assert await rig.drain(sender) == DrainReport(retried=1)
+    row = rig.row(message_id)
+    assert row.last_error == SENDER_ERROR
+    assert row.given_up_at is None
+
+
+async def test_rejected_and_delivered_is_sent() -> None:
+    rig = Rig()
+    rig.store.devices[USER] = [_device(1), _device(2)]
+    message_id = await rig.enqueue()
+    sender = RecordingPushSender([PushOutcome.rejected, PushOutcome.delivered])
+    assert await rig.drain(sender) == DrainReport(sent=1)
+    assert rig.row(message_id).sent_at == AT
+
+
 async def test_one_drain_sends_at_most_a_batch() -> None:
     rig = Rig()
     rig.store.devices[USER] = [_device(1)]
