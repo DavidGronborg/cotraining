@@ -15,12 +15,15 @@ import { useSession } from '../../lib/auth/session';
 import { da } from '../../lib/i18n/da';
 import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
+import { useLiveStore } from '../../lib/live/live-store';
 import { opaque, PACT_ID, session, USER_A, USER_B } from '../../lib/testing/fixtures';
 import { SessionRow } from '../plan/SessionRow';
+import { type CameraPermission, CameraPermissionProvider } from '../session/permission';
 import { CheckInPanel } from './CheckInPanel';
 import { SESSION_MIN_MINUTES } from './rules';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }) }));
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/checkin', () => ({
   ...jest.requireActual('../../lib/api/checkin'),
@@ -39,9 +42,13 @@ const bearer = opaque('access');
 const mocked = api as jest.Mocked<typeof api>;
 const realAuthed = useSession.getState().authed;
 let client: QueryClient;
+/** A mounted camera adapter (the capture slice's); null is the app as it ships today, with none. */
+let cameraAdapter: CameraPermission | null = null;
+const anAdapter: CameraPermission = { available: true, status: async () => 'undetermined', request: async () => 'granted', openSettings: async () => {} };
 
 function wrapper({ children }: { children: ReactNode }) {
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const inner = <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return cameraAdapter === null ? inner : <CameraPermissionProvider permission={cameraAdapter}>{inner}</CameraPermissionProvider>;
 }
 
 function element(s: PlannedSession, now: number, weekStatus = 'locked') {
@@ -61,6 +68,7 @@ const live = (startedAt: string) => session({ slot_start_at: SLOT, status: 'live
 
 beforeEach(() => {
   jest.clearAllMocks();
+  cameraAdapter = null;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useSession.setState({ authed: async (call) => call(bearer) });
 });
@@ -75,6 +83,57 @@ afterEach(async () => {
 
 describe('the check-in panel: Start', () => {
   checkEachTest({ header: false });
+  it('offers Start with camera below the manual Start, into the camera session, once an adapter is mounted (W15a)', async () => {
+    cameraAdapter = anAdapter;
+    await panel(planned, Date.parse(SLOT));
+    expect(screen.getByTestId(`checkin-start-${planned.id}`)).toBeTruthy();
+    expect(screen.getByText(da.session.startCamera)).toBeTruthy();
+    await press(`checkin-start-camera-${planned.id}`);
+    expect(mockPush).toHaveBeenCalledWith(`/session/${planned.id}`);
+    expect(mocked.startSession).not.toHaveBeenCalled();
+  });
+
+  it('offers no camera Start while no camera adapter is mounted: the manual Start alone (round-1 review, F-M3)', async () => {
+    await panel(planned, Date.parse(SLOT));
+    expect(screen.getByTestId(`checkin-start-${planned.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`checkin-start-camera-${planned.id}`)).toBeNull();
+    expect(screen.queryByText(da.session.startCamera)).toBeNull();
+  });
+
+  it('ending a camera session here ends the live store, so the pill goes with it (F-m1)', async () => {
+    const cameraLive = session({ slot_start_at: SLOT, status: 'live', check_in_mode: 'camera', started_at: SLOT });
+    mocked.endSession.mockResolvedValue(session({ ...cameraLive, status: 'submitted', ended_at: '2027-03-23T07:40:00Z' }));
+    await act(async () => {
+      useLiveStore.getState().startLive();
+    });
+    await panel(cameraLive, Date.parse(SLOT) + 40 * MINUTE);
+    await press(`checkin-end-${cameraLive.id}`);
+    await waitFor(() => expect(useLiveStore.getState().status).toBe('idle'));
+  });
+
+  it('ending a manual session here leaves the live store alone', async () => {
+    mocked.endSession.mockResolvedValue(session({ ...live(SLOT), status: 'submitted', ended_at: '2027-03-23T07:40:00Z' }));
+    await act(async () => {
+      useLiveStore.getState().startLive();
+    });
+    await panel(live(SLOT), Date.parse(SLOT) + 40 * MINUTE);
+    await press(`checkin-end-${live(SLOT).id}`);
+    await waitFor(() => expect(mocked.endSession).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId(`checkin-done-${live(SLOT).id}`)).toBeTruthy());
+    expect(useLiveStore.getState().status).toBe('live');
+    await act(async () => {
+      useLiveStore.getState().endLive();
+    });
+  });
+
+  it('offers no camera Start for a re-proof, which is always manual (W12a decision 6)', async () => {
+    cameraAdapter = anAdapter;
+    const disputed = session({ slot_start_at: SLOT, status: 'disputed', check_in_mode: 'manual', started_at: SLOT, ended_at: SLOT });
+    await panel(disputed, Date.parse(SLOT));
+    expect(screen.getByTestId(`checkin-start-${disputed.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`checkin-start-camera-${disputed.id}`)).toBeNull();
+  });
+
   it('offers Start from the slot start, with no photo, and starts the session by id', async () => {
     mocked.startSession.mockResolvedValue(live(SLOT));
     await panel(planned, Date.parse(SLOT));

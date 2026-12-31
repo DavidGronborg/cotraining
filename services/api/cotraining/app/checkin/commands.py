@@ -41,6 +41,13 @@ session row is written: a refusal writes nothing. Nothing is scheduled, pushed o
 no event, response or log line carries a moment's time or the number drawn, and ``snap_count``
 stays 0 (it counts captures). A Start without ``planned_minutes``, and every re-proof, is the
 manual Start above, unchanged (cotraining-D8).
+
+The consent at Start (W15a, wp4-mobile-start-live; SPEC AC-4.5, AC-9.5; THREAT-MODEL T8): a camera
+Start carries the per-session consent sheet's text version and locale. Without a version the
+planned-session machine gets ``Start(consent=False)`` and refuses ``consent_required`` before the
+draw, so nothing is drawn, written or pushed. With one, the ``session_started`` payload stores
+``consent_version`` and ``consent_locale`` beside ``started_at``. The manual Start and every
+re-proof have no camera, so no consent to withhold, and their payload carries no consent key.
 """
 
 from __future__ import annotations
@@ -381,7 +388,13 @@ class CheckInService:
         )
 
     async def start(
-        self, user_id: UUID, session_id: UUID, planned_minutes: int | None = None
+        self,
+        user_id: UUID,
+        session_id: UUID,
+        planned_minutes: int | None = None,
+        *,
+        consent_version: str | None = None,
+        consent_locale: str | None = None,
     ) -> SessionView:
         """Start the caller's session (or re-proof a disputed one): ``live``, from its slot start
         until its day ends (AC-5.5, AC-4.15).
@@ -391,7 +404,11 @@ class CheckInService:
         are drawn and stored server-side, and it is marked ``camera`` (W12a, AC-4.6); the response
         and the event are the manual Start's, so nothing tells the client when or how many.
         The product event carries the mode the Start wrote (W12a round 1, union review RT2):
-        ``camera`` for a drawn Start, and never a moment, its time or its count."""
+        ``camera`` for a drawn Start, and never a moment, its time or its count.
+
+        A camera Start needs ``consent_version`` (W15a, AC-4.5, AC-9.5): without one it is
+        ``consent_required`` before the draw; with one the event stores the version and
+        ``consent_locale`` with ``started_at``. The version is recorded, not judged."""
 
         async def handler(uow: UnitOfWork) -> tuple[tuple[bool, CheckInMode], NewEvent]:
             store = uow.planning
@@ -400,15 +417,18 @@ class CheckInService:
             if session.user_id != user_id:
                 raise PlanningConflict(PlanningCode.NOT_SESSION_OWNER.value)
             reproof = session.status == SessionStatus.DISPUTED.value
-            # No camera in the manual mode (cotraining-D8): there is no consent to withhold.
+            camera = planned_minutes is not None and not reproof
+            # No camera in the manual mode (cotraining-D8): there is no consent to withhold. The
+            # camera Start's consent is the sheet's text version (W15a decision 2).
+            consent = (consent_version is not None) if camera else True
             decision = decide_now(
                 session_state(session, pact),
-                Start(consent=True, at=now),
+                Start(consent=consent, at=now),
                 self._settings,
                 reproof_limit=self._settings.reproof_limit,
             )
             self._refuse_if(decision)
-            if planned_minutes is None or reproof:
+            if planned_minutes is None or not camera:
                 mode = CheckInMode.MANUAL
                 updated = replace(
                     apply_state(session, decision.state, check_in_mode=mode.value),
@@ -423,6 +443,11 @@ class CheckInService:
                     planned_minutes=planned_minutes,
                 )
                 await uow.snap_moments.insert_moments(session.id, moments)
+            recorded: dict[str, JsonValue] = (
+                {"consent_version": consent_version, "consent_locale": consent_locale}
+                if camera
+                else {}
+            )
             await store.update_session_progress(updated)
             await push(
                 uow,
@@ -442,6 +467,7 @@ class CheckInService:
                 updated,
                 reproof=reproof,
                 started_at=now.isoformat(),
+                **recorded,
             )
             return (reproof, mode), event
 

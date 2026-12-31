@@ -22,6 +22,12 @@ no route, field or log line exposes a moment's time or the number drawn
 (``tests/http/test_start_draw_routes.py`` enumerates the response schemas). Without a body the
 Start is the manual one above, unchanged. The range of ``planned_minutes`` is the settings' and a
 domain refusal (409 ``planned_minutes_out_of_range``, or ``session_too_short``), not a bound here.
+
+The consent at Start (W15a, wp4-mobile-start-live; SPEC AC-4.5, AC-9.5; THREAT-MODEL T8): the camera
+Start's body also carries ``consent_version`` and ``consent_locale``, the per-session consent
+sheet's text version and language, which the ``session_started`` event stores with the time. A
+camera Start without a version is 409 ``consent_required`` before the draw; one of the pair without
+the other is 422. The bodyless manual Start is unchanged and records no consent.
 """
 
 from __future__ import annotations
@@ -30,7 +36,7 @@ from collections.abc import Awaitable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from cotraining.app.planning.model import PlanningConflict, PlanningNotFound, SessionView
 from cotraining.http.deps import (
@@ -40,7 +46,7 @@ from cotraining.http.deps import (
     current_user,
     require_session_member,
 )
-from cotraining.http.fields import DisputeReason
+from cotraining.http.fields import ConsentVersion, DisputeReason, LocaleCode
 from cotraining.http.planning import SessionResponse, session_response
 
 router = APIRouter(
@@ -60,11 +66,22 @@ _COMMAND_RESPONSES: dict[int | str, dict[str, str]] = {
 
 
 class StartBody(BaseModel):
-    """The Start request's planned length in minutes (AC-4.5): the moments are drawn in it."""
+    """The camera Start request (AC-4.5, AC-9.5): the planned length in minutes, in which the
+    moments are drawn, and the consent sheet's text version and locale the owner agreed to. A
+    body without a version is the 409 ``consent_required``; a version without a locale, or a
+    locale without a version, is 422 (W15a decision 5)."""
 
     model_config = ConfigDict(extra="forbid")
 
     planned_minutes: int
+    consent_version: ConsentVersion | None = None
+    consent_locale: LocaleCode | None = None
+
+    @model_validator(mode="after")
+    def _consent_pair(self) -> StartBody:
+        if (self.consent_version is None) != (self.consent_locale is None):
+            raise ValueError("consent_version and consent_locale go together")
+        return self
 
 
 class DisputeBody(BaseModel):
@@ -101,9 +118,19 @@ async def start_session(
     """The owner starts the session, from its slot start until its day ends: ``live``. Without
     a body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the
     session's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is
-    the one re-proof, always manual (AC-4.15)."""
-    planned = None if body is None else body.planned_minutes
-    return await _answer(container.checkin.start(user_id, session_id, planned))
+    the one re-proof, always manual (AC-4.15). A camera Start without a consent version is 409
+    ``consent_required`` (W15a, AC-9.5)."""
+    if body is None:
+        return await _answer(container.checkin.start(user_id, session_id, None))
+    return await _answer(
+        container.checkin.start(
+            user_id,
+            session_id,
+            body.planned_minutes,
+            consent_version=body.consent_version,
+            consent_locale=body.consent_locale,
+        )
+    )
 
 
 @router.post(

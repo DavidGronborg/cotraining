@@ -732,7 +732,8 @@ export interface paths {
         put?: never;
         /**
          * Sign Pact
-         * @description Accept the terms; the pact becomes active when both members have signed (AC-2.3).
+         * @description Accept the terms; the pact becomes active when both members have signed (AC-2.3). The
+         *     sign event records the receive-consent text version and locale (T8).
          */
         post: operations["signPact"];
         delete?: never;
@@ -1088,7 +1089,8 @@ export interface paths {
          * @description The owner starts the session, from its slot start until its day ends: ``live``. Without
          *     a body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the
          *     session's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is
-         *     the one re-proof, always manual (AC-4.15).
+         *     the one re-proof, always manual (AC-4.15). A camera Start without a consent version is 409
+         *     ``consent_required`` (W15a, AC-9.5).
          */
         post: operations["startSession"];
         delete?: never;
@@ -1643,9 +1645,17 @@ export interface components {
         };
         /**
          * PactSign
-         * @description Accept the terms with this member's weekly target (AC-2.3).
+         * @description Accept the terms with this member's weekly target (AC-2.3), and the version and locale of
+         *     the partner receive-consent text the signer read (AC-2.3, THREAT-MODEL T8; W15a decision 4).
          */
         PactSign: {
+            /**
+             * Consent Locale
+             * @enum {string}
+             */
+            consent_locale: "da" | "en";
+            /** Consent Version */
+            consent_version: string;
             /** Weekly Target */
             weekly_target: number;
         };
@@ -1904,9 +1914,16 @@ export interface components {
         };
         /**
          * StartBody
-         * @description The Start request's planned length in minutes (AC-4.5): the moments are drawn in it.
+         * @description The camera Start request (AC-4.5, AC-9.5): the planned length in minutes, in which the
+         *     moments are drawn, and the consent sheet's text version and locale the owner agreed to. A
+         *     body without a version is the 409 ``consent_required``; a version without a locale, or a
+         *     locale without a version, is 422 (W15a decision 5).
          */
         StartBody: {
+            /** Consent Locale */
+            consent_locale?: ("da" | "en") | null;
+            /** Consent Version */
+            consent_version?: string | null;
             /** Planned Minutes */
             planned_minutes: number;
         };

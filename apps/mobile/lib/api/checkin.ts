@@ -29,6 +29,24 @@ export function startSession(baseUrl: string, bearer: string, sessionId: string,
   return post(baseUrl, bearer, sessionId, 'start', undefined, fetchImpl);
 }
 
+/** The camera Start's body (W15a, AC-4.5, AC-9.5): the planned length and the consent sheet's version and locale. */
+export type CameraStartBody = components['schemas']['StartBody'];
+
+/**
+ * Start my planned session with the camera (W12a, W15a): the server draws its snap moments and keeps them to itself,
+ * and records the consent sheet's text version. The answer is the same session view; it never names a moment.
+ * Without a consent version the server refuses `consent_required`. The manual `startSession` above stays bodyless.
+ */
+export function startCameraSession(
+  baseUrl: string,
+  bearer: string,
+  sessionId: string,
+  body: CameraStartBody,
+  fetchImpl?: Fetch,
+): Promise<PlannedSession> {
+  return post(baseUrl, bearer, sessionId, 'start', body, fetchImpl);
+}
+
 /** End my live session: submitted with no photo, or missed below the minimum (W7 check-in decision 5). */
 export function endSession(baseUrl: string, bearer: string, sessionId: string, fetchImpl?: Fetch): Promise<PlannedSession> {
   return post(baseUrl, bearer, sessionId, 'end', undefined, fetchImpl);
@@ -64,6 +82,10 @@ export const CHECKIN_CODES = [
   'pact_not_active',
   'week_not_locked',
   'live_session',
+  // The camera Start (W12a, W15a): no consent version, or a planned length the server will not draw in.
+  'consent_required',
+  'planned_minutes_out_of_range',
+  'session_too_short',
 ] as const;
 export type CheckinCode = (typeof CHECKIN_CODES)[number];
 

@@ -20,6 +20,8 @@ from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.planning.model import PlanningConflict
 from cotraining.domain.moment_draw import draw_moments
 from tests.app.checkin_support import (
+    CONSENT,
+    CONSENT_KEYS,
     DRAW_SEED,
     CheckInWorld,
     first_session,
@@ -73,7 +75,7 @@ async def test_a_drawn_start_stores_two_or_three_moments_inside_the_margins_and_
     world.at(session.slot_start_at)
     planned = _planned(world)
 
-    view = await world.checkin.start(ready.a, session.id, planned)
+    view = await world.checkin.start(ready.a, session.id, planned, **CONSENT)
 
     assert view.status == "live"
     assert view.check_in_mode == "camera"
@@ -100,7 +102,7 @@ async def test_the_service_draws_from_the_injected_source(world: CheckInWorld, r
     world.at(session.slot_start_at)
     planned = _planned(world)
 
-    await world.checkin.start(ready.a, session.id, planned)
+    await world.checkin.start(ready.a, session.id, planned, **CONSENT)
 
     expected = draw_moments(SeededRandom(DRAW_SEED), session.slot_start_at, planned, world.settings)
     assert tuple(world.snap_store.drawn(session.id)) == expected
@@ -138,7 +140,7 @@ async def test_a_planned_length_outside_the_session_bounds_is_refused(
     edge = world.settings.session_min_minutes if offset < 0 else _planned(world)
     await _refused_writing_nothing(
         world,
-        lambda: world.checkin.start(ready.a, session.id, edge + offset),
+        lambda: world.checkin.start(ready.a, session.id, edge + offset, **CONSENT),
         "planned_minutes_out_of_range",
     )
     assert world.row(session.id).status == "planned"
@@ -152,7 +154,7 @@ async def test_absurd_planned_lengths_are_refused_before_the_draw(
     world.at(session.slot_start_at)
     await _refused_writing_nothing(
         world,
-        lambda: world.checkin.start(ready.a, session.id, planned),
+        lambda: world.checkin.start(ready.a, session.id, planned, **CONSENT),
         "planned_minutes_out_of_range",
     )
 
@@ -174,7 +176,7 @@ async def test_a_session_too_short_for_the_minimum_count_is_refused(
     session = first_session(world, ready.a)
     world.at(session.slot_start_at)
     await _refused_writing_nothing(
-        world, lambda: service.start(ready.a, session.id, planned), "session_too_short"
+        world, lambda: service.start(ready.a, session.id, planned, **CONSENT), "session_too_short"
     )
     assert world.row(session.id).status == "planned"
 
@@ -185,20 +187,58 @@ async def test_a_re_proof_draws_nothing_and_keeps_the_first_moments(
     session = first_session(world, ready.a)
     world.at(session.slot_start_at)
     planned = _planned(world)
-    await world.checkin.start(ready.a, session.id, planned)
+    await world.checkin.start(ready.a, session.id, planned, **CONSENT)
     first = world.snap_store.of(session.id)
     world.at(session.slot_start_at + timedelta(minutes=world.settings.session_min_minutes))
     await world.checkin.end(ready.a, session.id)
     await world.checkin.dispute(ready.b, session.id, REASON)
     world.at(world.clock.at + timedelta(minutes=world.settings.snap_min_gap_minutes))
 
-    view = await world.checkin.start(ready.a, session.id, planned)
+    view = await world.checkin.start(ready.a, session.id, planned, **CONSENT)
 
     assert view.status == "live"
     assert view.reproof_count == 1
     assert view.check_in_mode == "manual"  # the re-proof is the manual Start (W12a decision 6)
     assert world.snap_store.of(session.id) == first
-    assert dict(world.events[-1].payload)["reproof"] is True
+    payload = dict(world.events[-1].payload)
+    assert payload["reproof"] is True
+    # W15a: the re-proof is manual, so it records no consent even when one is sent.
+    assert set(payload) == STARTED_KEYS
+
+
+async def test_a_camera_start_stores_the_consent_version_and_locale_with_the_time(
+    world: CheckInWorld, ready: Pair
+) -> None:
+    # W15a (AC-4.5, AC-9.5, T8): the session_started payload records the sheet's text version.
+    session = first_session(world, ready.a)
+    world.at(session.slot_start_at)
+
+    await world.checkin.start(ready.a, session.id, _planned(world), **CONSENT)
+
+    payload = dict(world.events[-1].payload)
+    assert payload["consent_version"] == CONSENT["consent_version"]
+    assert payload["consent_locale"] == CONSENT["consent_locale"]
+    assert payload["started_at"] == session.slot_start_at.isoformat()
+    assert payload["mode"] == "camera"
+
+
+async def test_a_camera_start_without_a_consent_version_is_refused_before_the_draw(
+    world: CheckInWorld, ready: Pair
+) -> None:
+    # W15a decision 2: consent_required from the machine, before any moment, push or event.
+    session = first_session(world, ready.a)
+    world.at(session.slot_start_at)
+    outbox = len(world.outbox.rows)
+
+    await _refused_writing_nothing(
+        world,
+        lambda: world.checkin.start(ready.a, session.id, _planned(world)),
+        "consent_required",
+    )
+
+    assert world.snap_store.rows == {}
+    assert len(world.outbox.rows) == outbox
+    assert world.row(session.id).status == "planned"
 
 
 async def test_one_event_per_drawn_start_and_it_carries_no_instant_and_no_count(
@@ -208,11 +248,11 @@ async def test_one_event_per_drawn_start_and_it_carries_no_instant_and_no_count(
     world.at(session.slot_start_at)
     events = len(world.events)
 
-    await world.checkin.start(ready.a, session.id, _planned(world))
+    await world.checkin.start(ready.a, session.id, _planned(world), **CONSENT)
 
     assert world.event_types()[events:] == ["session_started"]
     payload = dict(world.events[-1].payload)
-    assert set(payload) == STARTED_KEYS
+    assert set(payload) == STARTED_KEYS | CONSENT_KEYS
     assert payload["mode"] == "camera"
     text = str(payload)
     for instant in world.snap_store.drawn(session.id):
@@ -233,7 +273,7 @@ async def test_a_drawn_start_enqueues_one_session_started_row_that_names_no_mome
     events = len(world.events)
     before = {r.message.id for r in world.outbox.rows}
 
-    await world.checkin.start(ready.a, session.id, _planned(world))
+    await world.checkin.start(ready.a, session.id, _planned(world), **CONSENT)
 
     assert world.event_types()[events:] == ["session_started"]
     assert dict(world.events[-1].payload)["mode"] == "camera"
@@ -258,12 +298,12 @@ async def test_a_second_start_is_refused_by_the_machine_and_draws_nothing(
     session = first_session(world, ready.a)
     world.at(session.slot_start_at)
     planned = _planned(world)
-    await world.checkin.start(ready.a, session.id, planned)
+    await world.checkin.start(ready.a, session.id, planned, **CONSENT)
     first = world.snap_store.of(session.id)
     events = len(world.events)
 
     with pytest.raises(PlanningConflict):
-        await world.checkin.start(ready.a, session.id, planned)
+        await world.checkin.start(ready.a, session.id, planned, **CONSENT)
 
     assert world.snap_store.of(session.id) == first
     assert len(world.events) == events
@@ -279,7 +319,7 @@ async def test_a_failed_start_rolls_the_moments_back(world: CheckInWorld, ready:
 
     world.planning_store.update_session_progress = broken  # type: ignore[method-assign,assignment]
     with pytest.raises(RuntimeError):
-        await world.checkin.start(ready.a, session.id, _planned(world))
+        await world.checkin.start(ready.a, session.id, _planned(world), **CONSENT)
 
     assert world.snap_store.rows == {}
     assert world.row(session.id).status == "planned"
@@ -300,7 +340,7 @@ async def test_a_drawn_session_ends_like_a_manual_one(world: CheckInWorld, ready
     session = first_session(world, ready.a)
     world.at(session.slot_start_at)
     planned = _planned(world)
-    await world.checkin.start(ready.a, session.id, planned)
+    await world.checkin.start(ready.a, session.id, planned, **CONSENT)
     world.at(session.slot_start_at + timedelta(minutes=world.settings.session_min_minutes))
 
     view = await world.checkin.end(ready.a, session.id)

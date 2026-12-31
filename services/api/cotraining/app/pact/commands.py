@@ -329,8 +329,25 @@ class PactService:
 
     # --- transitions over the domain -----------------------------------------------------------
 
-    async def sign(self, user_id: UUID, pact_id: UUID, weekly_target: int) -> PactView:
-        """Accept the terms with a weekly target; the last signature activates (AC-2.3)."""
+    async def sign(
+        self,
+        user_id: UUID,
+        pact_id: UUID,
+        weekly_target: int,
+        *,
+        consent_version: str | None = None,
+        consent_locale: str | None = None,
+    ) -> PactView:
+        """Accept the terms with a weekly target; the last signature activates (AC-2.3).
+
+        The sign event records the partner receive-consent text version and locale the signer
+        read (THREAT-MODEL T8; W15a decision 4): the HTTP route requires them; an internal caller
+        without them writes no consent key."""
+        consent: dict[str, JsonValue] = (
+            {}
+            if consent_version is None
+            else {"consent_version": consent_version, "consent_locale": consent_locale}
+        )
 
         async def handler(uow: UnitOfWork) -> tuple[None, NewEvent]:
             store = uow.pacts
@@ -359,7 +376,9 @@ class PactService:
                 )
                 updated = replace(updated, starts_on=starts_on, ends_at=ends_at)
             await store.update_pact(updated)
-            event = _event(domain_event.kind.value, pact_id, user_id, weekly_target=weekly_target)
+            event = _event(
+                domain_event.kind.value, pact_id, user_id, weekly_target=weekly_target, **consent
+            )
             return None, event
 
         await run_command(self._uow_factory, self._clock, handler)

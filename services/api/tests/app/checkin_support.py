@@ -11,6 +11,7 @@ import copy
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import TypedDict
 
 from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.checkin.tick import CheckInTick
@@ -22,6 +23,18 @@ from tests.fakes import FakeUnitOfWork, InMemorySnapMomentStore, SeededRandom
 
 # The seed of the world's draw at Start (W12a): fixed, so a test can replay it.
 DRAW_SEED = 4_242
+
+
+class Consent(TypedDict):
+    """The per-session consent sheet's text version and locale a camera Start carries (W15a)."""
+
+    consent_version: str
+    consent_locale: str
+
+
+# A synthetic consent acknowledgement: the app's session sheet version (W15a decision 6).
+CONSENT: Consent = {"consent_version": "s1-1", "consent_locale": "en"}
+CONSENT_KEYS = {"consent_version", "consent_locale"}
 
 
 @dataclass

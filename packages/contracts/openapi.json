@@ -1384,8 +1384,21 @@
       },
       "PactSign": {
         "additionalProperties": false,
-        "description": "Accept the terms with this member's weekly target (AC-2.3).",
+        "description": "Accept the terms with this member's weekly target (AC-2.3), and the version and locale of\nthe partner receive-consent text the signer read (AC-2.3, THREAT-MODEL T8; W15a decision 4).",
         "properties": {
+          "consent_locale": {
+            "enum": [
+              "da",
+              "en"
+            ],
+            "title": "Consent Locale",
+            "type": "string"
+          },
+          "consent_version": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,31}$",
+            "title": "Consent Version",
+            "type": "string"
+          },
           "weekly_target": {
             "maximum": 6.0,
             "minimum": 1.0,
@@ -1394,7 +1407,9 @@
           }
         },
         "required": [
-          "weekly_target"
+          "weekly_target",
+          "consent_version",
+          "consent_locale"
         ],
         "title": "PactSign",
         "type": "object"
@@ -2013,8 +2028,35 @@
       },
       "StartBody": {
         "additionalProperties": false,
-        "description": "The Start request's planned length in minutes (AC-4.5): the moments are drawn in it.",
+        "description": "The camera Start request (AC-4.5, AC-9.5): the planned length in minutes, in which the\nmoments are drawn, and the consent sheet's text version and locale the owner agreed to. A\nbody without a version is the 409 ``consent_required``; a version without a locale, or a\nlocale without a version, is 422 (W15a decision 5).",
         "properties": {
+          "consent_locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "da",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Locale"
+          },
+          "consent_version": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.-]{0,31}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
+          },
           "planned_minutes": {
             "title": "Planned Minutes",
             "type": "integer"
@@ -4303,7 +4345,7 @@
     },
     "/v1/pacts/{pact_id}/sign": {
       "post": {
-        "description": "Accept the terms; the pact becomes active when both members have signed (AC-2.3).",
+        "description": "Accept the terms; the pact becomes active when both members have signed (AC-2.3). The\nsign event records the receive-consent text version and locale (T8).",
         "operationId": "signPact",
         "parameters": [
           {
@@ -5451,7 +5493,7 @@
     },
     "/v1/sessions/{session_id}/start": {
       "post": {
-        "description": "The owner starts the session, from its slot start until its day ends: ``live``. Without\na body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the\nsession's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is\nthe one re-proof, always manual (AC-4.15).",
+        "description": "The owner starts the session, from its slot start until its day ends: ``live``. Without\na body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the\nsession's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is\nthe one re-proof, always manual (AC-4.15). A camera Start without a consent version is 409\n``consent_required`` (W15a, AC-9.5).",
         "operationId": "startSession",
         "parameters": [
           {

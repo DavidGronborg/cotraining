@@ -6,6 +6,7 @@ import {
   disputeSession,
   endSession,
   getSession,
+  startCameraSession,
   startSession,
 } from './checkin';
 import { ApiError } from './http';
@@ -40,6 +41,18 @@ describe('the check-in calls', () => {
       url: `${BASE}/v1/sessions/${ID}/${action}`,
       method: 'POST',
       body: undefined,
+      auth: `Bearer ${bearer}`,
+    });
+  });
+
+  it('posts the camera Start with its planned length and consent version (W15a)', async () => {
+    const fetchImpl = fetchOk(session({ status: 'live', check_in_mode: 'camera' }));
+    const body = { planned_minutes: 45, consent_version: 's1-1', consent_locale: 'en' as const };
+    await expect(startCameraSession(BASE, bearer, ID, body, fetchImpl)).resolves.toMatchObject({ status: 'live' });
+    expect(sent(fetchImpl)).toEqual({
+      url: `${BASE}/v1/sessions/${ID}/start`,
+      method: 'POST',
+      body: JSON.stringify(body),
       auth: `Bearer ${bearer}`,
     });
   });

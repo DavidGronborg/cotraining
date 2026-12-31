@@ -12,6 +12,7 @@ import { en } from '../../lib/i18n/en';
 import { useLocaleStore } from '../../lib/i18n/locale-store';
 import { me, opaque, pact, twoMembers } from '../../lib/testing/fixtures';
 import PactTermsScreen from './PactTermsScreen';
+import { CONSENT_TEXT_VERSION } from './rules';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false) };
 jest.mock('expo-router', () => {
@@ -125,7 +126,12 @@ describe('PactTermsScreen (screen 4)', () => {
     expect(screen.getByTestId('target-4').props.accessibilityState).toEqual({ selected: true });
     mocked.listPacts.mockResolvedValue([pact({ members: twoMembers({ signed_at: SIGNED, weekly_target: 4 }) })]);
     await user.press(screen.getByRole('button', { name: da.pactTerms.sign }));
-    expect(mocked.signPact).toHaveBeenCalledWith('http://api.synthetic.test', opaque('access'), p.id, { weekly_target: 4 });
+    // W15a decision 4: the signature carries the receive-consent text version and the language it was read in.
+    expect(mocked.signPact).toHaveBeenCalledWith('http://api.synthetic.test', opaque('access'), p.id, {
+      weekly_target: 4,
+      consent_version: CONSENT_TEXT_VERSION,
+      consent_locale: 'da',
+    });
     await waitFor(() => expect(screen.getByText('Venter på, at user-synthetic-b skriver under')).toBeTruthy());
   });
 

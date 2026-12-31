@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cotraining.app.pact.model import IssuedInvite, PactConflict, PactNotFound, PactView
 from cotraining.http.deps import NOT_FOUND, ContainerDep, CurrentUser, current_user, require_member
+from cotraining.http.fields import ConsentVersion, LocaleCode
 from cotraining.settings import DEFAULTS
 
 router = APIRouter(
@@ -55,11 +56,14 @@ class PactCreate(BaseModel):
 
 
 class PactSign(BaseModel):
-    """Accept the terms with this member's weekly target (AC-2.3)."""
+    """Accept the terms with this member's weekly target (AC-2.3), and the version and locale of
+    the partner receive-consent text the signer read (AC-2.3, THREAT-MODEL T8; W15a decision 4)."""
 
     model_config = ConfigDict(extra="forbid")
 
     weekly_target: WeeklyTarget
+    consent_version: ConsentVersion
+    consent_locale: LocaleCode
 
 
 class MemberResponse(BaseModel):
@@ -206,9 +210,17 @@ async def issue_invite(
 async def sign_pact(
     pact_id: UUID, body: PactSign, user_id: CurrentUser, container: ContainerDep
 ) -> PactResponse:
-    """Accept the terms; the pact becomes active when both members have signed (AC-2.3)."""
+    """Accept the terms; the pact becomes active when both members have signed (AC-2.3). The
+    sign event records the receive-consent text version and locale (T8)."""
     try:
-        return pact_response(await container.pacts.sign(user_id, pact_id, body.weekly_target))
+        signed = await container.pacts.sign(
+            user_id,
+            pact_id,
+            body.weekly_target,
+            consent_version=body.consent_version,
+            consent_locale=body.consent_locale,
+        )
+        return pact_response(signed)
     except PactNotFound:
         raise _not_found() from None
     except PactConflict as err:

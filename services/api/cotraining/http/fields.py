@@ -52,6 +52,9 @@ Timezone = Annotated[
     str, Field(max_length=DEFAULTS.device_field_max_chars), AfterValidator(_iana_timezone)
 ]
 LocaleCode = Literal["da", "en"]
+# A consent text version token the app sends (W15a, wp4-mobile-start-live; AC-4.5, AC-9.5, T8):
+# recorded, not judged (W15a decision 3). The bound lives in the pattern, the shape of ``w5-1``.
+ConsentVersion = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9.-]{0,31}$")]
 EmailAddress = Annotated[
     str, Field(max_length=DEFAULTS.device_field_max_chars), AfterValidator(_address)
 ]

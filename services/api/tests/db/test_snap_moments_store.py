@@ -23,6 +23,7 @@ from cotraining.app.ports import NewSnapMoment
 from cotraining.domain.moment_draw import draw_moments
 from cotraining.domain.snap_moment import SecretInstant
 from cotraining.settings import DEFAULTS
+from tests.app.checkin_support import CONSENT
 from tests.db.support import INSUFFICIENT_PRIVILEGE, TestDb, sqlstate
 from tests.db.test_checkin_events import DRAW_SEED, MINIMUM, CheckInRig, _locked_pair, rig
 from tests.fakes import SeededRandom
@@ -99,7 +100,7 @@ async def test_a_drawn_start_writes_its_moments_and_one_event(rig: CheckInRig) -
     rig.clock.at = session.slot_start_at
     before, _ = await rig.snapshot()
 
-    view = await rig.checkin.start(a, session.id, PLANNED)
+    view = await rig.checkin.start(a, session.id, PLANNED, **CONSENT)
 
     assert (view.status, view.check_in_mode, view.snap_count) == ("live", "camera", 0)
     after, _ = await rig.snapshot()
@@ -136,7 +137,7 @@ async def test_a_refused_and_a_manual_start_write_no_moment(rig: CheckInRig) -> 
     rig.clock.at = first.slot_start_at
     before = await rig.snapshot()
     with pytest.raises(PlanningConflict, match="planned_minutes_out_of_range"):
-        await rig.checkin.start(a, first.id, DEFAULTS.session_min_minutes - 1)
+        await rig.checkin.start(a, first.id, DEFAULTS.session_min_minutes - 1, **CONSENT)
     assert await rig.snapshot() == before
     assert await _count(rig.db, "SELECT count(*) FROM snap_moments") == 0
 

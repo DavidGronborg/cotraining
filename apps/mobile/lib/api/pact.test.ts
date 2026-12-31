@@ -57,13 +57,14 @@ describe('pact calls', () => {
     expect(lastCall(f)).toMatchObject({ url: `${BASE}/v1/pacts/${pact().id}/invites`, method: 'POST', body: undefined });
   });
 
-  it('signs with the weekly target', async () => {
+  it('signs with the weekly target and the receive-consent version and locale (W15a)', async () => {
     const f = fetchWith(200, pact());
-    await signPact(BASE, bearer, pact().id, { weekly_target: 3 }, f as unknown as typeof fetch);
+    const body = { weekly_target: 3, consent_version: 'w5-1', consent_locale: 'en' as const };
+    await signPact(BASE, bearer, pact().id, body, f as unknown as typeof fetch);
     expect(lastCall(f)).toMatchObject({
       url: `${BASE}/v1/pacts/${pact().id}/sign`,
       method: 'POST',
-      body: { weekly_target: 3 },
+      body,
     });
   });
 
@@ -119,7 +120,7 @@ describe('pactErrorKind', () => {
   it('maps a real 404 and 409 answer by status', async () => {
     const notFound = await previewInvite(BASE, 'x', fetchWith(404, { detail: 'not found' }) as unknown as typeof fetch).catch((e: unknown) => e);
     expect(pactErrorKind(notFound)).toBe('expired');
-    const conflict = await signPact(BASE, bearer, 'x', { weekly_target: 2 }, fetchWith(409, { detail: 'awaiting_partner' }) as unknown as typeof fetch).catch((e: unknown) => e);
+    const conflict = await signPact(BASE, bearer, 'x', { weekly_target: 2, consent_version: 'w5-1', consent_locale: 'da' }, fetchWith(409, { detail: 'awaiting_partner' }) as unknown as typeof fetch).catch((e: unknown) => e);
     expect(pactErrorKind(conflict)).toBe('conflict');
   });
 });

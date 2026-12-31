@@ -9,10 +9,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   approveSession,
+  type CameraStartBody,
   checkinErrorKind,
   disputeSession,
   endSession,
   getSession,
+  startCameraSession,
   startSession,
 } from '../../lib/api/checkin';
 import { apiBaseUrl } from '../../lib/api/config';
@@ -61,6 +63,13 @@ function bare(call: Command) {
 
 export function useStartSession(pactId: string) {
   return useCommand(pactId, bare(startSession));
+}
+
+/** The camera Start (W15a): the body carries the planned length and the consent sheet's version (features/session). */
+export function useCameraStartSession(pactId: string) {
+  return useCommand(pactId, (bearer, { sessionId, body }: { sessionId: string; body: CameraStartBody }) =>
+    startCameraSession(apiBaseUrl(), bearer, sessionId, body),
+  );
 }
 
 export function useEndSession(pactId: string) {

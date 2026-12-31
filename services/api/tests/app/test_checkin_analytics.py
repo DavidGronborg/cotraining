@@ -15,7 +15,7 @@ import pytest
 from cotraining.app.analytics import AnalyticsRecorder, pseudonymise
 from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.planning.model import PlanningConflict
-from tests.app.checkin_support import CheckInWorld, first_session, locked_week, submitted
+from tests.app.checkin_support import CONSENT, CheckInWorld, first_session, locked_week, submitted
 from tests.app.planning_support import Pair
 from tests.app.rescue_support import locked_week_days, missed_at_day_end, planned_rows
 from tests.fakes import GrantedConsent, RecordingAnalytics
@@ -93,7 +93,7 @@ async def test_a_drawn_start_records_camera_and_no_moment(
     """W12a union review RT2: a drawn Start reports the mode it wrote, and nothing of a moment."""
     session = first_session(world, ready.a)
     world.at(session.slot_start_at)
-    await world.checkin.start(ready.a, session.id, _longest(world))
+    await world.checkin.start(ready.a, session.id, _longest(world), **CONSENT)
     assert world.captured() == [("session_started", {"mode": "camera", "reproof": False})]
     assert set(world.captured()[0][1]) == {"mode", "reproof"}
     text = str(world.sink.calls)
@@ -113,13 +113,13 @@ async def test_a_reproof_of_a_drawn_session_records_manual(
     session = first_session(world, ready.a)
     world.at(session.slot_start_at)
     planned = _longest(world)
-    await world.checkin.start(ready.a, session.id, planned)
+    await world.checkin.start(ready.a, session.id, planned, **CONSENT)
     world.at(session.slot_start_at + timedelta(minutes=world.settings.session_min_minutes))
     await world.checkin.end(ready.a, session.id)
     await world.checkin.dispute(ready.b, session.id, REASON)
     world.at(world.clock.at + timedelta(minutes=world.settings.snap_min_gap_minutes))
     since = len(world.sink.calls)
-    await world.checkin.start(ready.a, session.id, planned)
+    await world.checkin.start(ready.a, session.id, planned, **CONSENT)
     assert world.captured(since) == [("session_started", {"mode": "manual", "reproof": True})]
 
 

@@ -97,6 +97,23 @@ async def test_a_start_at_slot_time_is_live_manual_with_no_snap(
     )
 
 
+async def test_a_manual_start_records_no_consent_even_when_one_is_given(
+    world: CheckInWorld, ready: Pair
+) -> None:
+    # W15a characterisation: the manual Start has no camera, so no consent key in its event.
+    session = first_session(world, ready.a)
+    world.at(session.slot_start_at)
+
+    view = await world.checkin.start(
+        ready.a, session.id, consent_version="s1-1", consent_locale="da"
+    )
+
+    assert view.check_in_mode == "manual"
+    payload = dict(world.events[-1].payload)
+    assert "consent_version" not in payload
+    assert "consent_locale" not in payload
+
+
 async def test_a_start_tells_the_partner_once_and_a_reproof_adds_nothing(
     world: CheckInWorld, ready: Pair
 ) -> None:

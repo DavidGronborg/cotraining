@@ -1,6 +1,6 @@
 // The pact routes through the real root layout and expo-router's test router. Negative control for AC-8.5:
 // signed in with no pact, `/pact/terms` does not exist and lands on Today's invite path (it fails if the
-// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), `/rescue/[session]`, the rescue view (wp5-rescue-mobile), and `/streak` and `/recap/[week]` (wp6-streak-recap-mobile), and `/chat`, the pair chat (wp4b-mobile-chat). Also: an invite link opens its preview signed in, and after sign-in
+// layout's guard is reduced to `signedIn`); the same holds for `/pact`, the pact profile (W6), and `/plan`, Plan week (W7), and `/verify/[session]`, the verify view (wp5-manual-checkin-mobile), `/rescue/[session]`, the rescue view (wp5-rescue-mobile), and `/streak` and `/recap/[week]` (wp6-streak-recap-mobile), and `/chat`, the pair chat (wp4b-mobile-chat), and `/session/[session]`, the camera session (wp4-mobile-start-live). Also: an invite link opens its preview signed in, and after sign-in
 // when it arrived signed out; sign-out forgets the pacts cache and a held code. Since wp8-a11y-pass-2 each describe
 // checks the route each test ends on with pass 1's helper (labels, roles, 44 pt, text that scales, a header), the
 // startup overlay is one named progressbar, and the preview a held invite opens after sign-in has its header.
@@ -19,6 +19,7 @@ import PlanRoute from '../../app/plan';
 import ProfileRoute from '../../app/profile';
 import RescueRoute from '../../app/rescue/[session]';
 import RecapRoute from '../../app/recap/[week]';
+import SessionRoute from '../../app/session/[session]';
 import SettingsRoute from '../../app/settings';
 import StreakRoute from '../../app/streak';
 import VerifyRoute from '../../app/verify/[session]';
@@ -139,6 +140,7 @@ const routes = {
   streak: StreakRoute,
   chat: ChatRoute,
   'recap/[week]': RecapRoute,
+  'session/[session]': SessionRoute,
   'welcome/index': WelcomeRoute,
   'welcome/age': AgeRoute,
   'welcome/dev': DevRoute,
@@ -283,6 +285,15 @@ describe('signed in with no pact (AC-8.5)', () => {
     expect(r.getPathname()).not.toBe('/recap/2027-03-15');
     expect(screen.queryByText(da.recap.title)).toBeNull();
     expect(mockedStats.getWeekRecap).not.toHaveBeenCalled();
+  });
+
+  it('/session/<id> does not exist: it lands on the invite path, never the camera session (wp4-mobile-start-live)', async () => {
+    signIn();
+    const r = await renderRouter(routes, { initialUrl: '/session/synthetic-1' });
+    await waitFor(() => expect(screen.getByTestId('today-none')).toBeTruthy());
+    expect(r.getPathname()).not.toBe('/session/synthetic-1');
+    expect(screen.queryByText(da.session.title)).toBeNull();
+    expect(mockedCheckin.getSession).not.toHaveBeenCalled();
   });
 
   it('/chat does not exist: it lands on the invite path, never the chat (wp4b-mobile-chat)', async () => {

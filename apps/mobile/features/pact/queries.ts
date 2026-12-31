@@ -20,7 +20,8 @@ import {
   signPact,
 } from '../../lib/api/pact';
 import { useSession } from '../../lib/auth/session';
-import { DEFAULT_LENGTH_WEEKS } from './rules';
+import { consentLocale } from './consent';
+import { CONSENT_TEXT_VERSION, DEFAULT_LENGTH_WEEKS } from './rules';
 
 export const PACTS_KEY = ['pacts'] as const;
 export const inviteKey = (code: string) => ['invite', code] as const;
@@ -156,8 +157,18 @@ export function useSignPact(pactId: string) {
   const client = useQueryClient();
   const authed = useSession((s) => s.authed);
   return useMutation({
-    mutationFn: (weeklyTarget: number) =>
-      authed((bearer) => signPact(apiBaseUrl(), bearer, pactId, { weekly_target: weeklyTarget })),
+    mutationFn: (weeklyTarget: number) => {
+      // The signature records the receive-consent text the signer read, and its language (T8, W15a decision 4): the
+      // language is read when Sign is pressed, before the bearer wait, so a later switch cannot change it (F-m8).
+      const locale = consentLocale();
+      return authed((bearer) =>
+        signPact(apiBaseUrl(), bearer, pactId, {
+          weekly_target: weeklyTarget,
+          consent_version: CONSENT_TEXT_VERSION,
+          consent_locale: locale,
+        }),
+      );
+    },
     onSuccess: (pact) => settle(client, pact),
     // A refusal can mean the partner moved first (409 awaiting_partner, already_signed): read the pact again,
     // so the screen shows the state the server holds rather than guessing from the code it does not show.

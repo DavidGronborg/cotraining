@@ -225,6 +225,7 @@ describe('the route enumeration', () => {
         '/profile',
         '/rescue/synthetic-1',
         '/recap/synthetic-1',
+        '/session/synthetic-1',
         '/settings',
         '/streak',
         '/verify/synthetic-1',
@@ -266,6 +267,9 @@ describe.each(routes)('route %s through the real root layout (AC-4.11)', (route)
     // `/streak` draws its band, and `/recap/<not a week>` its not-found state, under the pill (wp6-streak-recap-mobile).
     if (route === '/streak') expect(await screen.findByTestId('streak-building')).toBeTruthy();
     if (route === '/recap/synthetic-1') expect(await screen.findByTestId('recap-not-found')).toBeTruthy();
+    // `/session/<id>` renders the camera session under the pill (wp4-mobile-start-live): the mocked session is the
+    // partner's, so it says it cannot be started here, and it leaves the live store as the test set it.
+    if (route === '/session/synthetic-1') expect(await screen.findByTestId('session-unavailable-not-startable')).toBeTruthy();
     expect(screen.getByLabelText(da.camera.name)).toBeTruthy();
     await act(async () => {
       await useLocaleStore.getState().setLocale('en');

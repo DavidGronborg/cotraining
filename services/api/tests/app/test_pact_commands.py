@@ -207,6 +207,30 @@ async def test_the_pact_activates_only_when_both_have_signed(world: PactWorld) -
     assert {(m.user_id, m.weekly_target) for m in second.members} == {(a, 3), (b, 5)}
 
 
+async def test_both_sign_events_record_the_receive_consent_version(world: PactWorld) -> None:
+    # W15a (AC-2.3, THREAT-MODEL T8): the version and locale of the text the signer read.
+    a, b = await world.user("a"), await world.user("b")
+    pact = await world.joined(a, b)
+    await world.pacts.sign(a, pact.id, 3, consent_version="w5-1", consent_locale="da")
+    kind, payload = _last(world)
+    assert kind == "pact_signed"
+    assert payload == {
+        "pact_id": str(pact.id),
+        "user_id": str(a),
+        "weekly_target": 3,
+        "consent_version": "w5-1",
+        "consent_locale": "da",
+    }
+    await world.pacts.sign(b, pact.id, 5, consent_version="w5-1", consent_locale="en")
+    kind, payload = _last(world)
+    assert kind == "pact_activated"
+    assert (payload["consent_version"], payload["consent_locale"], payload["weekly_target"]) == (
+        "w5-1",
+        "en",
+        5,
+    )
+
+
 async def test_sign_refuses_a_target_outside_the_range(world: PactWorld) -> None:
     a, b = await world.user("a"), await world.user("b")
     pact = await world.joined(a, b)

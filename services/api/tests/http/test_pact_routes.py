@@ -18,6 +18,8 @@ from tests.http.conftest import bearer, container_for, sign_up
 FORFEIT = "forfeit-synthetic: buy the coffee"
 PAUSE_PATHS = ("/v1/pacts/{pact_id}/pause", "/v1/pacts/{pact_id}/pause/respond")
 REASON_WORDS = ("reason", "note", "message", "comment")
+# The partner receive-consent text the signer read (W15a, AC-2.3, T8): the app's version token.
+SIGN_CONSENT = {"consent_version": "w5-1", "consent_locale": "da"}
 
 type Headers = dict[str, str]
 
@@ -69,8 +71,8 @@ def _joined(api: TestClient, a: Headers, b: Headers, **body: object) -> str:
 
 def _active(api: TestClient, a: Headers, b: Headers, **body: object) -> str:
     pact_id = _joined(api, a, b, **body)
-    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": 3}))
-    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=b, json={"weekly_target": 2}))
+    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": 3}))
+    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=b, json={**SIGN_CONSENT, "weekly_target": 2}))
     return pact_id
 
 
@@ -96,9 +98,13 @@ def test_ac_2_1_create_invite_accept_sign_and_read(api: TestClient, pworld: Pact
     assert joined["id"] == pact_id and len(joined["members"]) == 2
 
     _conflict(api.post(f"/v1/pacts/{pact_id}/pause", headers=a), "illegal_transition")
-    half = _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": 3}))
+    half = _ok(
+        api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": 3})
+    )
     assert half["status"] == "pending"
-    full = _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=b, json={"weekly_target": 5}))
+    full = _ok(
+        api.post(f"/v1/pacts/{pact_id}/sign", headers=b, json={**SIGN_CONSENT, "weekly_target": 5})
+    )
     assert full["status"] == "active"
     assert full["starts_on"] is not None and full["ends_at"] is not None
 
@@ -113,7 +119,9 @@ def test_ac_2_1_create_invite_accept_sign_and_read(api: TestClient, pworld: Pact
 def test_the_creator_alone_cannot_sign(api: TestClient, pworld: PactWorld) -> None:
     a = _user(api, pworld, "a")
     pact_id = _create(api, a)["id"]
-    sign = api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": 3})
+    sign = api.post(
+        f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": 3}
+    )
     _conflict(sign, "awaiting_partner")
 
 
@@ -186,12 +194,18 @@ def test_sign_targets_are_bounded_and_may_differ(api: TestClient, pworld: PactWo
     pact_id = _joined(api, a, b)
     low, high = DEFAULTS.weekly_target_range.min - 1, DEFAULTS.weekly_target_range.max + 1
     for target in (low, high):
-        response = api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": target})
+        response = api.post(
+            f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": target}
+        )
         assert response.status_code == 422, target
-    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": 1}))
-    final = _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=b, json={"weekly_target": 6}))
+    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": 1}))
+    final = _ok(
+        api.post(f"/v1/pacts/{pact_id}/sign", headers=b, json={**SIGN_CONSENT, "weekly_target": 6})
+    )
     assert sorted(m["weekly_target"] for m in final["members"]) == [1, 6]
-    resign = api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": 2})
+    resign = api.post(
+        f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": 2}
+    )
     _conflict(resign, "already_signed")
 
 
@@ -295,3 +309,39 @@ def test_a_block_ends_every_shared_pact_and_renew_answers_partner_left(
     assert _ok(api.get(f"/v1/pacts/{done}", headers=b))["status"] == "completed"
     _conflict(api.post(f"/v1/pacts/{done}/renew", headers=b), "partner_left")
     _conflict(api.post(f"/v1/pacts/{done}/renew", headers=a), "partner_left")
+
+
+@pytest.mark.parametrize(
+    "consent",
+    [
+        {},
+        {"consent_version": "w5-1"},
+        {"consent_locale": "da"},
+        {"consent_version": "W5 1", "consent_locale": "da"},
+        {"consent_version": "w5-1", "consent_locale": "sv"},
+    ],
+    ids=["none", "version-only", "locale-only", "bad-token", "unknown-locale"],
+)
+def test_a_signature_without_its_receive_consent_version_is_422(
+    api: TestClient, pworld: PactWorld, consent: dict[str, str]
+) -> None:
+    # W15a decision 4 (T8): the signature records the text version, so the route requires it.
+    a, b = _user(api, pworld, "a"), _user(api, pworld, "b")
+    pact_id = _joined(api, a, b)
+    events = len(pworld.events)
+    response = api.post(
+        f"/v1/pacts/{pact_id}/sign", headers=a, json={"weekly_target": 3, **consent}
+    )
+    assert response.status_code == 422
+    assert len(pworld.events) == events
+
+
+def test_the_signature_route_records_the_receive_consent_version(
+    api: TestClient, pworld: PactWorld
+) -> None:
+    a, b = _user(api, pworld, "a"), _user(api, pworld, "b")
+    pact_id = _joined(api, a, b)
+    _ok(api.post(f"/v1/pacts/{pact_id}/sign", headers=a, json={**SIGN_CONSENT, "weekly_target": 3}))
+    payload = dict(pworld.events[-1].payload)
+    assert pworld.events[-1].type == "pact_signed"
+    assert (payload["consent_version"], payload["consent_locale"]) == ("w5-1", "da")

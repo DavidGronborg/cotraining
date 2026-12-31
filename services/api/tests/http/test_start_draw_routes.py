@@ -19,14 +19,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cotraining.http import create_app
-from tests.app.checkin_support import CheckInWorld, first_session, locked_week
+from tests.app.checkin_support import CONSENT, CheckInWorld, first_session, locked_week
 from tests.app.planning_support import Pair
 from tests.http.conftest import container_for
 
 type Headers = dict[str, str]
 
-# Names a response schema must never carry: a moment, its time or a count (AC-4.6).
+# Names a response schema must never carry: a moment, its time or a count (AC-4.6), the planned
+# length, or the consent the request carried (W15a: recorded in the event, never echoed).
 MOMENT_FIELDS = frozenset({"fire_at", "moments", "snap_moments", "moment_count", "moments_left"})
+ECHO_FIELDS = frozenset({"planned_minutes", "consent_version", "consent_locale"})
 
 
 @pytest.fixture
@@ -86,7 +88,7 @@ def test_a_drawn_start_answers_the_manual_session_shape_and_no_instant(
     response = api.post(
         _start(drawn.id),
         headers=_headers(cworld, pair.a),
-        json={"planned_minutes": _planned(cworld)},
+        json={"planned_minutes": _planned(cworld), **CONSENT},
     )
 
     assert response.status_code == 200, response.text
@@ -141,6 +143,7 @@ def test_no_response_schema_carries_a_moment_field(api: TestClient) -> None:
     assert found, "the enumeration found no response schema"
     assert "check_in_mode" in found  # the walk reaches the session view
     assert not found & MOMENT_FIELDS
+    assert not found & ECHO_FIELDS
 
 
 def test_the_start_request_is_the_one_schema_that_names_planned_minutes(api: TestClient) -> None:
@@ -167,7 +170,7 @@ def test_no_log_record_of_a_drawn_start_holds_an_instant(
         response = api.post(
             _start(session.id),
             headers=_headers(cworld, pair.a),
-            json={"planned_minutes": _planned(cworld)},
+            json={"planned_minutes": _planned(cworld), **CONSENT},
         )
     assert response.status_code == 200, response.text
     logged = "\n".join(
@@ -187,7 +190,7 @@ def test_an_unknown_field_is_422_and_draws_nothing(
     response = api.post(
         _start(session.id),
         headers=_headers(cworld, pair.a),
-        json={"planned_minutes": _planned(cworld), "fire_at": "2026-12-28T07:10:00Z"},
+        json={"planned_minutes": _planned(cworld), **CONSENT, "fire_at": "2026-12-28T07:10:00Z"},
     )
     assert response.status_code == 422
     assert cworld.snap_store.rows == {}
@@ -201,7 +204,9 @@ def test_an_out_of_range_length_is_409_and_draws_nothing(
     session = first_session(cworld, pair.a)
     cworld.at(session.slot_start_at)
     response = api.post(
-        _start(session.id), headers=_headers(cworld, pair.a), json={"planned_minutes": planned}
+        _start(session.id),
+        headers=_headers(cworld, pair.a),
+        json={"planned_minutes": planned, **CONSENT},
     )
     assert response.status_code == 409
     assert response.json() == {"detail": "planned_minutes_out_of_range"}
@@ -216,3 +221,82 @@ def test_a_non_integer_length_is_422(cworld: CheckInWorld, api: TestClient, pair
     )
     assert response.status_code == 422
     assert cworld.snap_store.rows == {}
+
+
+# --- the consent at Start (W15a, wp4-mobile-start-live; AC-4.5, AC-9.5, T8) -------------------
+
+
+def test_a_camera_start_without_a_consent_version_is_409_and_draws_nothing(
+    cworld: CheckInWorld, api: TestClient, pair: Pair
+) -> None:
+    session = first_session(cworld, pair.a)
+    cworld.at(session.slot_start_at)
+    events = len(cworld.events)
+    response = api.post(
+        _start(session.id),
+        headers=_headers(cworld, pair.a),
+        json={"planned_minutes": _planned(cworld)},
+    )
+    assert response.status_code == 409
+    assert response.json() == {"detail": "consent_required"}
+    assert cworld.snap_store.rows == {}
+    assert len(cworld.events) == events
+    assert cworld.row(session.id).status == "planned"
+
+
+def test_a_camera_start_with_its_consent_records_it_in_session_started(
+    cworld: CheckInWorld, api: TestClient, pair: Pair
+) -> None:
+    session = first_session(cworld, pair.a)
+    cworld.at(session.slot_start_at)
+    response = api.post(
+        _start(session.id),
+        headers=_headers(cworld, pair.a),
+        json={
+            "planned_minutes": _planned(cworld),
+            "consent_version": "s1-1",
+            "consent_locale": "da",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert "s1-1" not in response.text  # recorded, never echoed
+    payload = dict(cworld.events[-1].payload)
+    assert (payload["consent_version"], payload["consent_locale"]) == ("s1-1", "da")
+    assert payload["started_at"] == session.slot_start_at.isoformat()
+
+
+@pytest.mark.parametrize(
+    "consent",
+    [
+        {"consent_version": "s1-1"},
+        {"consent_locale": "en"},
+        {"consent_version": "W5 1", "consent_locale": "en"},
+        {"consent_version": "a" * 33, "consent_locale": "en"},
+        {"consent_version": "-s1", "consent_locale": "en"},
+        {"consent_version": "s1-1", "consent_locale": "de"},
+    ],
+    ids=["version-only", "locale-only", "space", "too-long", "leading-dash", "unknown-locale"],
+)
+def test_a_half_or_malformed_consent_is_422_and_draws_nothing(
+    cworld: CheckInWorld, api: TestClient, pair: Pair, consent: dict[str, str]
+) -> None:
+    session = first_session(cworld, pair.a)
+    cworld.at(session.slot_start_at)
+    response = api.post(
+        _start(session.id),
+        headers=_headers(cworld, pair.a),
+        json={"planned_minutes": _planned(cworld), **consent},
+    )
+    assert response.status_code == 422
+    assert cworld.snap_store.rows == {}
+    assert cworld.row(session.id).status == "planned"
+
+
+def test_a_consent_without_a_planned_length_is_422(
+    cworld: CheckInWorld, api: TestClient, pair: Pair
+) -> None:
+    session = first_session(cworld, pair.a)
+    cworld.at(session.slot_start_at)
+    response = api.post(_start(session.id), headers=_headers(cworld, pair.a), json=dict(CONSENT))
+    assert response.status_code == 422
+    assert cworld.row(session.id).status == "planned"

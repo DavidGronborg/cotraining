@@ -12,6 +12,7 @@ completion step (W12a) runs as ``ct_jobs`` too, exercising revision 0012's grant
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
@@ -170,6 +171,52 @@ async def test_each_member_command_writes_exactly_one_event(rig: CheckInRig) -> 
     # session_finished twice (one per submit), proof_approved and proof_disputed once each, and
     # session_started twice (one per Start, W12a).
     assert counts["notification_outbox"] == 2 + 4 + 2
+
+
+async def _last_payload(db: TestDb) -> dict[str, object]:
+    """The newest ``domain_events`` row's payload, read as the superuser."""
+    superuser = db.engine()
+    try:
+        async with superuser.connect() as conn:
+            value = (
+                await conn.execute(
+                    text("SELECT payload::text FROM domain_events ORDER BY seq DESC")
+                )
+            ).scalar()
+            loaded = json.loads(str(value))
+            assert isinstance(loaded, dict)
+            return loaded
+    finally:
+        await superuser.dispose()
+
+
+async def test_a_camera_start_stores_its_consent_version_in_session_started(
+    rig: CheckInRig,
+) -> None:
+    # W15a (AC-9.5, T8): the stored event, not only the built one, carries version, locale, time.
+    a, _b, _pact, mine, _theirs = await _locked_pair(rig)
+    session = mine[0]
+    rig.clock.at = session.slot_start_at
+    planned = DEFAULTS.session_max_hours * int(timedelta(hours=1) / timedelta(minutes=1))
+
+    await rig.checkin.start(a, session.id, planned, consent_version="s1-1", consent_locale="da")
+
+    assert await rig.last_event_type() == "session_started"
+    payload = await _last_payload(rig.db)
+    assert payload["consent_version"] == "s1-1"
+    assert payload["consent_locale"] == "da"
+    assert payload["mode"] == "camera"
+    assert payload["started_at"] == session.slot_start_at.isoformat()
+
+    # The manual Start stores no consent key (cotraining-D8 characterisation).
+    other = mine[1]
+    rig.clock.at = session.slot_start_at + MINIMUM
+    await rig.checkin.end(a, session.id)
+    rig.clock.at = other.slot_start_at
+    await rig.checkin.start(a, other.id)
+    manual = await _last_payload(rig.db)
+    assert manual["mode"] == "manual"
+    assert "consent_version" not in manual
 
 
 async def test_tick_steps_as_ct_jobs_are_idempotent(rig: CheckInRig) -> None:

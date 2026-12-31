@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../../lib/api/http';
 import * as api from '../../lib/api/pact';
 import { useSession } from '../../lib/auth/session';
+import { useLocaleStore } from '../../lib/i18n/locale-store';
 import { invitePreview, member, opaque, pact, twoMembers, USER_A, USER_B } from '../../lib/testing/fixtures';
 import {
   currentPact,
@@ -17,6 +18,7 @@ import {
   useIssueInvite,
   useSignPact,
 } from './queries';
+import { CONSENT_TEXT_VERSION } from './rules';
 
 jest.mock('../../lib/api/config', () => ({ apiBaseUrl: () => 'http://api.synthetic.test' }));
 jest.mock('../../lib/api/pact', () => ({
@@ -44,9 +46,12 @@ beforeEach(() => {
   useSession.setState({ authed: async (call) => call(bearer) });
 });
 
-afterEach(() => {
+afterEach(async () => {
   client.clear();
   useSession.setState({ authed: realAuthed });
+  await act(async () => {
+    await useLocaleStore.getState().setLocale('da');
+  });
 });
 
 describe('currentPact', () => {
@@ -170,7 +175,7 @@ describe('the pact hooks', () => {
     expect(client.getQueryData(PACTS_KEY)).toEqual([joined]);
   });
 
-  it('signing sends the weekly target, and a refusal reads the pacts again', async () => {
+  it('signing sends the weekly target and the receive-consent version and locale, and a refusal reads the pacts again', async () => {
     mocked.signPact.mockRejectedValue(new ApiError('http', 'x', 409));
     mocked.listPacts.mockResolvedValue([pact()]);
     const invalidate = jest.spyOn(client, 'invalidateQueries');
@@ -178,8 +183,41 @@ describe('the pact hooks', () => {
     await act(async () => {
       await result.current.mutateAsync(3).catch(() => undefined);
     });
-    expect(mocked.signPact).toHaveBeenCalledWith('http://api.synthetic.test', bearer, pact().id, { weekly_target: 3 });
+    expect(mocked.signPact).toHaveBeenCalledWith('http://api.synthetic.test', bearer, pact().id, {
+      weekly_target: 3,
+      consent_version: CONSENT_TEXT_VERSION,
+      consent_locale: 'da',
+    });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: PACTS_KEY });
+  });
+
+  it('signing sends the language the app shows when Sign is pressed: en (F-m5)', async () => {
+    mocked.signPact.mockResolvedValue(pact());
+    mocked.listPacts.mockResolvedValue([pact()]);
+    await act(async () => {
+      await useLocaleStore.getState().setLocale('en');
+    });
+    const { result } = await renderHook(() => useSignPact(pact().id), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(4);
+    });
+    expect(mocked.signPact.mock.calls[0][3]).toEqual({ weekly_target: 4, consent_version: CONSENT_TEXT_VERSION, consent_locale: 'en' });
+  });
+
+  it('a language switch while the bearer is fetched does not change the signed locale (F-m8)', async () => {
+    mocked.signPact.mockResolvedValue(pact());
+    mocked.listPacts.mockResolvedValue([pact()]);
+    useSession.setState({
+      authed: async (call) => {
+        await useLocaleStore.getState().setLocale('en');
+        return call(bearer);
+      },
+    });
+    const { result } = await renderHook(() => useSignPact(pact().id), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(2);
+    });
+    expect(mocked.signPact.mock.calls[0][3].consent_locale).toBe('da');
   });
 
   it('an issued invite is in no query key, query data or mutation once the screen lets go of it', async () => {

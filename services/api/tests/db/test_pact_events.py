@@ -6,6 +6,7 @@ projection row.
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -184,6 +185,36 @@ async def test_each_command_writes_exactly_one_event(
     after = await rig.pact_counts()
     assert after["domain_events"] == before["domain_events"] + 1, name
     assert await rig.last_event_type() == event_type
+
+
+async def test_the_sign_event_stores_the_receive_consent_version(rig: PactRig) -> None:
+    # W15a (AC-2.3, THREAT-MODEL T8): both signatures record the text version and locale read.
+    a, b, pact = await rig.joined()
+    superuser = rig.db.engine()
+
+    async def last_payload() -> dict[str, object]:
+        async with superuser.connect() as conn:
+            value = (
+                await conn.execute(
+                    text("SELECT payload::text FROM domain_events ORDER BY seq DESC")
+                )
+            ).scalar()
+        loaded = json.loads(str(value))
+        assert isinstance(loaded, dict)
+        return loaded
+
+    try:
+        await rig.pacts.sign(a, pact.id, 3, consent_version="w5-1", consent_locale="da")
+        assert await rig.last_event_type() == "pact_signed"
+        first = await last_payload()
+        assert (first["consent_version"], first["consent_locale"]) == ("w5-1", "da")
+        assert first["weekly_target"] == 3
+        await rig.pacts.sign(b, pact.id, 2, consent_version="w5-1", consent_locale="en")
+        assert await rig.last_event_type() == "pact_activated"
+        second = await last_payload()
+        assert (second["consent_version"], second["consent_locale"]) == ("w5-1", "en")
+    finally:
+        await superuser.dispose()
 
 
 async def _refused(rig: PactRig, command: Prepared, error: type[Exception]) -> None:

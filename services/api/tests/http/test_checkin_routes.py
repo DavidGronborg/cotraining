@@ -73,6 +73,20 @@ def _submitted(cworld: CheckInWorld, api: TestClient, pair: Pair) -> str:
     return str(session.id)
 
 
+def test_a_body_less_start_is_manual_and_records_no_consent(
+    cworld: CheckInWorld, api: TestClient, pair: Pair
+) -> None:
+    # W15a characterisation: the manual Start stays as it is (cotraining-D8).
+    session = first_session(cworld, pair.a)
+    cworld.at(session.slot_start_at)
+    started = _ok(api.post(_path(session.id, "start"), headers=_headers(cworld, pair.a)))
+    assert started["check_in_mode"] == "manual"
+    payload = dict(cworld.events[-1].payload)
+    assert cworld.events[-1].type == "session_started"
+    assert "consent_version" not in payload
+    assert "consent_locale" not in payload
+
+
 def test_owner_starts_and_ends_and_the_partner_approves(
     cworld: CheckInWorld, api: TestClient, pair: Pair
 ) -> None:

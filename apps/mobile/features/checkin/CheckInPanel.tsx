@@ -11,6 +11,12 @@
 // moves on, so it does not stay for the whole session and never hides a later re-proof's Start (round-2 review, RT4).
 // Today mounts the panel too, for a session still live in a week that has rolled over (Plan week shows only this week
 // and the next): there its keys are `secondary`, so Today keeps its one primary key (round-2 review, RT1).
+// Since W15a (wp4-mobile-start-live) a startable session that is not a re-proof also offers "Start with camera", a
+// secondary key into the camera session (`/session/<id>`, screens 7 to 10 and 14) below the manual Start, which is
+// unchanged; a re-proof is always manual (W12a decision 6). The key shows only when a camera adapter is mounted
+// (features/session/permission.ts): until wp4-capture-lib supplies one, a device sees the manual Start alone (round-1
+// review, F-M3). Ending a camera session here also ends the live store, so the pill does not outlive it (F-m1).
+import { useRouter } from 'expo-router';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
@@ -18,9 +24,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useAnnounce } from '../../components/announce';
 import { checkinErrorKind } from '../../lib/api/checkin';
 import type { PlannedSession } from '../../lib/api/planning';
+import { useLiveStore } from '../../lib/live/live-store';
 import { theme } from '../../lib/theme';
 import { ActionButton, ErrorText, styles as ui } from '../auth/ui';
 import { clockText, localMinuteOf } from '../plan/week';
+import { useCameraPermission } from '../session/permission';
 import { useEndSession, useStartSession } from './queries';
 import { checkinRefusalKey } from './refusal';
 import { SESSION_MAX_HOURS, SESSION_MIN_MINUTES } from './rules';
@@ -47,8 +55,10 @@ export function CheckInPanel({
   secondary = false,
 }: CheckInPanelProps): ReactElement | null {
   const { t } = useTranslation();
+  const router = useRouter();
   const start = useStartSession(pactId);
   const end = useEndSession(pactId);
+  const camera = useCameraPermission();
   // Which command was accepted, and the status the session had when it was sent: the confirmation lasts while the
   // session still shows that status (the refetch has not landed yet), and goes once the status moves on.
   const [accepted, setAccepted] = useState<{ kind: 'started' | 'ended'; from: string } | null>(null);
@@ -87,6 +97,14 @@ export function CheckInPanel({
             }}
             testID={`checkin-start-${session.id}`}
           />
+          {camera.available && session.status !== 'disputed' && (
+            <ActionButton
+              label={t('session.startCamera')}
+              secondary
+              onPress={() => router.push(`/session/${encodeURIComponent(session.id)}`)}
+              testID={`checkin-start-camera-${session.id}`}
+            />
+          )}
         </>
       )}
       {endable && (
@@ -106,7 +124,16 @@ export function CheckInPanel({
             onPress={() => {
               start.reset();
               const from = session.status;
-              end.mutate({ sessionId: session.id }, { onSuccess: () => setAccepted({ kind: 'ended', from }) });
+              const cameraSession = session.check_in_mode === 'camera';
+              end.mutate(
+                { sessionId: session.id },
+                {
+                  onSuccess: () => {
+                    if (cameraSession) useLiveStore.getState().endLive();
+                    setAccepted({ kind: 'ended', from });
+                  },
+                },
+              );
             }}
             testID={`checkin-end-${session.id}`}
           />

@@ -1,5 +1,8 @@
 // The drift test for the mirrored pact numbers: each constant in rules.ts equals the default in
-// services/api/cotraining/settings.py, read as text (the pattern of modal-guard.test.ts).
+// services/api/cotraining/settings.py, read as text (the pattern of modal-guard.test.ts). Also the consent text
+// versions (W15a): each version's text fingerprint is recorded here, so a consent copy change without a version bump
+// fails.
+import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -46,6 +49,55 @@ describe('the mirrored pact numbers equal the settings.py defaults', () => {
 
   it('names a consent text version', () => {
     expect(rules.CONSENT_TEXT_VERSION).toMatch(/^w\d+-\d+$/);
+  });
+});
+
+// The server's ConsentVersion pattern, read from services/api/cotraining/http/fields.py as text like settings.py above,
+// so a server change is seen here (round-1 review, F-m6): a version the app sends must pass it.
+const FIELDS = join(__dirname, '..', '..', '..', '..', 'services', 'api', 'cotraining', 'http', 'fields.py');
+const fieldsText = readFileSync(FIELDS, 'utf8').replace(/\r\n/g, '\n');
+
+function serverVersionPattern(): RegExp {
+  const m = /^ConsentVersion = Annotated\[str, Field\(pattern=r"([^"]+)"\)\]$/m.exec(fieldsText);
+  if (m === null) throw new Error('fields.py has no ConsentVersion pattern');
+  return new RegExp(m[1]);
+}
+const SERVER_VERSION = serverVersionPattern();
+
+/** The fingerprint of a consent text in both catalogues: what a version stands for. */
+function fingerprint(text: unknown): string {
+  return createHash('sha256').update(JSON.stringify(text)).digest('hex');
+}
+
+// One entry per version ever sent, never edited: a new consent text gets a new version and a new line here (W15a
+// decision 6). A wording change from David or counsel (C1, C4) bumps the version in rules.ts and adds its line.
+const RECEIVE_CONSENT: Record<string, string> = {
+  'w5-1': '0ddfd7aaf5bb3a4b4d3f1c37ebf70c9fe878c868f564ea2af165bde196c3b6df',
+};
+// The session fingerprint also covers every value the sheet interpolates (`days`, ConsentSheet.tsx:56), so a retention
+// change bumps the version. s1-1 was re-recorded in integration round 1 with `days` added: no build carrying it shipped.
+const SESSION_CONSENT: Record<string, string> = {
+  's1-1': '9ec91ae8caf8ae3a24e53ff908b1ce5060bed96fc0ef1b9b4821c6f91777c12d',
+};
+
+describe('the consent text versions (W15a, AC-2.3, AC-9.5, THREAT-MODEL T8)', () => {
+  it('reads the server pattern from fields.py, and it refuses what the server refuses', () => {
+    expect(SERVER_VERSION.source).toBe('^[a-z0-9][a-z0-9.-]{0,31}$');
+    expect('-s1').not.toMatch(SERVER_VERSION);
+    expect('a'.repeat(33)).not.toMatch(SERVER_VERSION);
+  });
+
+  it('both pass the server pattern', () => {
+    expect(rules.CONSENT_TEXT_VERSION).toMatch(SERVER_VERSION);
+    expect(rules.SESSION_CONSENT_TEXT_VERSION).toMatch(SERVER_VERSION);
+  });
+
+  it('the receive-consent text is the one its version was recorded for', () => {
+    expect(fingerprint([da.pactTerms.consent, en.pactTerms.consent])).toBe(RECEIVE_CONSENT[rules.CONSENT_TEXT_VERSION]);
+  });
+
+  it('the per-session consent sheet is the one its version was recorded for', () => {
+    expect(fingerprint([da.session.consent, en.session.consent, { days: rules.MEDIA_RETENTION_DAYS }])).toBe(SESSION_CONSENT[rules.SESSION_CONSENT_TEXT_VERSION]);
   });
 });
 
