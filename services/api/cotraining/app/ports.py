@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from cotraining.domain.badges import BadgeAward
     from cotraining.domain.game_facts import GameFact
     from cotraining.domain.metrics import MetricCounts
+    from cotraining.domain.snap_moment import SecretInstant
     from cotraining.domain.xp import XpEntry
     from cotraining.settings import Settings
 
@@ -114,6 +115,11 @@ class UnitOfWork(Protocol):
     @property
     def chat(self) -> ChatStore:
         """The pair chat's timeline items in this unit (W12a, wp4b-pair-chat-api)."""
+        ...
+
+    @property
+    def snap_moments(self) -> SnapMomentStore:
+        """The moments drawn at Start, write-only (W12a, wp4-session-start-draw; AC-4.6)."""
         ...
 
     async def commit(self) -> None: ...
@@ -639,6 +645,7 @@ class PlannedSessionRecord:
     dispute_reason: str | None = None
     disputed_at: datetime | None = None
     rescue_of: UUID | None = None
+    planned_minutes: int | None = None  # the Start request's length (revision 0015, AC-4.5)
 
 
 @dataclass(frozen=True, slots=True)
@@ -787,6 +794,28 @@ class PlanningStore(Protocol):
     async def live_sessions_of(self, pact_id: UUID) -> Sequence[PlannedSessionRecord]:
         """The pact's ``live`` sessions, row-locked until the transaction ends, by id: the ones a
         block ends (AC-9.1, W10)."""
+        ...
+
+
+# --- Snap moments (W12a, wp4-session-start-draw; AC-4.6) --------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class NewSnapMoment:
+    """A moment drawn at Start, before it is stored. ``fire_at`` stays a ``SecretInstant``."""
+
+    id: UUID
+    seq: int
+    fire_at: SecretInstant
+    created_at: datetime
+
+
+class SnapMomentStore(Protocol):
+    """The ``snap_moments`` rows, write-only for the API (ARCHITECTURE 3, ``fire_at``
+    INSERT-only for ``ct_api``): no method returns a moment, its time or a count."""
+
+    async def insert_moments(self, session_id: UUID, moments: Sequence[NewSnapMoment]) -> None:
+        """Insert the session's drawn moments, ``scheduled``, in this transaction."""
         ...
 
 

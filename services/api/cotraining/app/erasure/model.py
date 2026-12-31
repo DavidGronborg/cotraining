@@ -141,6 +141,9 @@ PERSONAL_DATA_MAP: Mapping[str, Mapping[str, Handling]] = {
     # row, so the partner sees a removed message and never its text. A reaction holds a code,
     # no text, and stays. ``pact_id`` and ``ref_id`` key non-user tables.
     "timeline_items": {"actor_id": _P, "kind": _N, "body": _C, "reaction": _N},
+    # The moments drawn at Start (revision 0015, W12a wp4-session-start-draw): codes only, no free
+    # text and no user key; a moment belongs to a session row, which erasure keeps.
+    "snap_moments": {"delivery": _N, "status": _N, "missed_reason": _N},
 }
 
 # Uuid columns with no foreign key that hold no user id (rework round 2, F-M6): the coverage test

@@ -8,7 +8,8 @@ and, for the tick's erasure step, as ``ct_erasure`` (W10), which also updates ``
 so they share the transaction; so do the game projections through ``stats`` (W7), built with the
 unit's ``Settings`` because the projection hook folds with them, reports, blocks and legal
 holds through ``trust`` (W10), ``erasure`` and ``exports`` (W10), nudges and call-outs
-through ``nudges`` (W12a), and the pair chat's timeline items through ``chat`` (W12a).
+through ``nudges`` (W12a), the pair chat's timeline items through ``chat`` (W12a), and
+the moments drawn at Start through ``snap_moments`` (W12a), which only inserts.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from cotraining.adapters.db.nudges import SqlNudgeStore
 from cotraining.adapters.db.outbox import SqlOutboxStore
 from cotraining.adapters.db.pacts import SqlPactStore
 from cotraining.adapters.db.planning import SqlPlanningStore
+from cotraining.adapters.db.snap_moments import SqlSnapMomentStore
 from cotraining.adapters.db.stats import SqlStatsStore
 from cotraining.adapters.db.trust import SqlTrustStore
 from cotraining.app.events import NewEvent
@@ -111,6 +113,11 @@ class SqlUnitOfWork:
     def chat(self) -> SqlChatStore:
         """The pair chat's timeline items over this transaction's connection (W12a)."""
         return SqlChatStore(self.connection)
+
+    @property
+    def snap_moments(self) -> SqlSnapMomentStore:
+        """The moments drawn at Start over this transaction's connection (W12a), insert only."""
+        return SqlSnapMomentStore(self.connection)
 
     async def __aenter__(self) -> Self:
         self._connection = await self._engine.connect()

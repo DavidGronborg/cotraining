@@ -90,7 +90,8 @@ async def test_the_constraints_hold(fresh_db: TestDb) -> None:
         )
     update = "UPDATE planned_sessions SET {} WHERE id = :id"
     for assignment, constraint in (
-        ("check_in_mode = 'camera'", "ck_planned_sessions_mode"),
+        # 'camera' is allowed since revision 0015 (W12a); any other value is still refused.
+        ("check_in_mode = 'video'", "ck_planned_sessions_mode"),
         ("snap_count = -1", "ck_planned_sessions_counts"),
         ("missed_reason = 'day_ended'", "ck_planned_sessions_missed"),
         ("verdict_source = 'auto'", "ck_planned_sessions_verdict"),

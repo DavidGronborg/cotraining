@@ -38,9 +38,11 @@ from cotraining.settings import Settings
 
 
 class CheckInMode(StrEnum):
-    """How a session was checked in; W13 adds the camera loop's value."""
+    """How a session was checked in: ``manual`` (cotraining-D8), or ``camera`` once its Start
+    drew snap moments (W12a, wp4-session-start-draw; revision 0015)."""
 
     MANUAL = "manual"
+    CAMERA = "camera"
 
 
 class VerdictSource(StrEnum):

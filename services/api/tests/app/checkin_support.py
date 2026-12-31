@@ -18,23 +18,42 @@ from cotraining.app.ports import PactWeekRecord, PlannedSessionRecord
 from cotraining.domain.planning import week_bounds
 from cotraining.domain.planning_rules import day_close_at
 from tests.app.planning_support import FIRST, Pair, PlanningWorld, locked
+from tests.fakes import FakeUnitOfWork, InMemorySnapMomentStore, SeededRandom
+
+# The seed of the world's draw at Start (W12a): fixed, so a test can replay it.
+DRAW_SEED = 4_242
 
 
 @dataclass
 class CheckInWorld(PlanningWorld):
-    """``PlanningWorld`` plus the check-in service and tick."""
+    """``PlanningWorld`` plus the check-in service and tick, and the moments drawn at Start
+    (``snap_store``, W12a) over a seeded source (``random``)."""
 
     def __post_init__(self) -> None:
         super().__post_init__()
+        self.snap_store = InMemorySnapMomentStore()
+        self.random = SeededRandom(DRAW_SEED)
         self.checkin = CheckInService(
             uow_factory=self.uow,
             clock=self.clock,
             ids=self.ids,
             settings=self.settings,
             planning=self.planning,
+            random=self.random,
         )
         self.checkin_tick = CheckInTick(
             uow_factory=self.uow, clock=self.clock, ids=self.ids, settings=self.settings
+        )
+
+    def uow(self) -> FakeUnitOfWork:
+        return FakeUnitOfWork(
+            identity=self.store,
+            log=self.events,
+            pacts=self.pact_store,
+            outbox=self.outbox,
+            planning=self.planning_store,
+            trust=self.trust_store,
+            snap_moments=self.snap_store,
         )
 
     def week_record(self, pair: Pair, week_start: date = FIRST) -> PactWeekRecord:

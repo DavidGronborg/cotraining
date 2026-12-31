@@ -2011,6 +2011,21 @@
         "title": "SlotRequest",
         "type": "object"
       },
+      "StartBody": {
+        "additionalProperties": false,
+        "description": "The Start request's planned length in minutes (AC-4.5): the moments are drawn in it.",
+        "properties": {
+          "planned_minutes": {
+            "title": "Planned Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "planned_minutes"
+        ],
+        "title": "StartBody",
+        "type": "object"
+      },
       "TimelineItemResponse": {
         "description": "One item of the thread. ``body`` is a message's text, ``None`` for a reaction and for a\nmessage whose author's account was deleted; ``ref_id`` and ``reaction`` are a reaction's.",
         "properties": {
@@ -5436,7 +5451,7 @@
     },
     "/v1/sessions/{session_id}/start": {
       "post": {
-        "description": "The owner starts the session by hand, from its slot start until its day ends: ``live``,\nmarked ``manual`` with no snap. On a disputed session it is the one re-proof (AC-4.15).",
+        "description": "The owner starts the session, from its slot start until its day ends: ``live``. Without\na body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the\nsession's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is\nthe one re-proof, always manual (AC-4.15).",
         "operationId": "startSession",
         "parameters": [
           {
@@ -5450,6 +5465,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StartBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

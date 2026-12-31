@@ -56,6 +56,12 @@ The pair chat (revision 0014, W12a wp4b-pair-chat-api):
 ``ct_api`` reads and inserts ``timeline_items`` and never updates or deletes it; ``ct_readonly``
 reads every column except ``body``; ``ct_erasure`` reads ``actor_id`` and ``kind`` and updates only
 ``body``; ``ct_jobs`` has nothing.
+The snap moments (revision 0015, W12a
+wp4-session-start-draw): ``ct_api`` inserts ``snap_moments`` and holds nothing else there, and
+``ct_readonly`` reads every column but ``fire_at``, so ``snap_moments.fire_at`` is the column no API
+or readonly grant reaches; ``ct_jobs`` reads the table for the moment job; ``ct_api`` and
+``ct_jobs`` also update ``planned_sessions.planned_minutes`` with the check-in columns and
+``ct_readonly`` reads it.
 """
 
 from __future__ import annotations
@@ -107,6 +113,7 @@ _CHECKIN_UPDATE: frozenset[str] = frozenset(
         "verified_at",
         "dispute_reason",
         "disputed_at",
+        "planned_minutes",  # the Start's planned length (revision 0015, W12a)
     }
 )
 
@@ -421,6 +428,7 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "verified_at",
             "disputed_at",
             "rescue_of",
+            "planned_minutes",
         ),
     },
     "reschedule_requests": {
@@ -576,6 +584,23 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
                 "SELECT": frozenset({"actor_id", "kind"}),
                 "UPDATE": frozenset({"body"}),
             }
+        ),
+    },
+    # The moments drawn at Start (revision 0015, W12a): fire_at stays unreadable to the API and
+    # to readonly (ARCHITECTURE 3); a plain INSERT needs no SELECT.
+    "snap_moments": {
+        API: RoleGrant(table_privileges=frozenset({"INSERT"})),
+        JOBS: RoleGrant(table_privileges=frozenset({"SELECT"})),
+        READONLY: _readonly(
+            "id",
+            "planned_session_id",
+            "seq",
+            "triggered_at",
+            "window_ends_at",
+            "delivery",
+            "status",
+            "missed_reason",
+            "created_at",
         ),
     },
 }

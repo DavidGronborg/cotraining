@@ -14,6 +14,14 @@ the rescue of their partner's missed session, within ``rescue_window_hours`` of 
 most ``rescues_per_week`` times per pact per week. The answer is the new rescue session, ``due``
 at once and owned by the caller, whose ``rescue_of`` is the missed session's id; it is then
 started, ended, approved and disputed through the routes above.
+
+The draw at Start (W12a, wp4-session-start-draw; SPEC AC-4.5, AC-4.6): ``/start`` takes an
+optional body ``{"planned_minutes": n}``. With it, the API draws the session's snap moments and
+stores them server-side, unreadable by this API's login; the answer is the same session view, so
+no route, field or log line exposes a moment's time or the number drawn
+(``tests/http/test_start_draw_routes.py`` enumerates the response schemas). Without a body the
+Start is the manual one above, unchanged. The range of ``planned_minutes`` is the settings' and a
+domain refusal (409 ``planned_minutes_out_of_range``, or ``session_too_short``), not a bound here.
 """
 
 from __future__ import annotations
@@ -51,6 +59,14 @@ _COMMAND_RESPONSES: dict[int | str, dict[str, str]] = {
 }
 
 
+class StartBody(BaseModel):
+    """The Start request's planned length in minutes (AC-4.5): the moments are drawn in it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    planned_minutes: int
+
+
 class DisputeBody(BaseModel):
     """The partner's reason for disputing the session; a blank reason is refused (409)."""
 
@@ -77,11 +93,17 @@ async def _answer(call: Awaitable[SessionView]) -> SessionResponse:
     responses=_COMMAND_RESPONSES,
 )
 async def start_session(
-    session_id: UUID, user_id: CurrentUser, container: ContainerDep
+    session_id: UUID,
+    user_id: CurrentUser,
+    container: ContainerDep,
+    body: StartBody | None = None,
 ) -> SessionResponse:
-    """The owner starts the session by hand, from its slot start until its day ends: ``live``,
-    marked ``manual`` with no snap. On a disputed session it is the one re-proof (AC-4.15)."""
-    return await _answer(container.checkin.start(user_id, session_id))
+    """The owner starts the session, from its slot start until its day ends: ``live``. Without
+    a body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the
+    session's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is
+    the one re-proof, always manual (AC-4.15)."""
+    planned = None if body is None else body.planned_minutes
+    return await _answer(container.checkin.start(user_id, session_id, planned))
 
 
 @router.post(

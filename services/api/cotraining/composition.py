@@ -36,6 +36,7 @@ from cotraining.adapters.db.retention import SqlRetentionUnit
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.adapters.export_files import LocalFileExportSink
 from cotraining.adapters.legal_hold import SqlLegalHold
+from cotraining.adapters.system_random import SystemRandom
 from cotraining.app.chat.commands import ChatService
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
 from cotraining.app.checkin.tick import CheckInTick
@@ -163,6 +164,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
     planning = PlanningService(
         uow_factory=lambda: SqlUnitOfWork(engine, settings), clock=clock, ids=ids, settings=settings
     )
+    # Start draws the snap moments (W12a, AC-4.6) from the CSPRNG, never a seeded source (T7).
     checkin = CheckInService(
         uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
@@ -171,6 +173,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         planning=planning,
         # No transport before the consent decision (cotraining-D10): the no-op, and consent denies.
         analytics=build_analytics(clock, settings),
+        random=SystemRandom(),
     )
     # DELETE /v1/me: the request phase as ct_api; no blob exists before WP4 (D6).
     erasure = ErasureService(

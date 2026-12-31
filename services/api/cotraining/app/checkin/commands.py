@@ -31,6 +31,16 @@ command that makes a planned session ``missed`` offers the owner's partner a res
 row (``rescue_claimed``), which is started, ended, approved and disputed like any session; the
 approval that verifies it also flips the original ``missed -> rescued`` in the same command, with
 ``rescued_session_id`` in the one ``session_verified`` event.
+
+The draw at Start (W12a, wp4-session-start-draw; SPEC AC-4.5, AC-4.6; cotraining-D10): a Start
+that carries ``planned_minutes`` draws the session's snap moments with the landed pure
+``cotraining.domain.moment_draw.draw_moments`` over the injected ``RandomSource`` (production: the
+CSPRNG, ``cotraining.adapters.system_random``), marks the session ``camera`` and inserts the
+moments through the write-only ``uow.snap_moments``, in the Start's one transaction, before the
+session row is written: a refusal writes nothing. Nothing is scheduled, pushed or captured (D6),
+no event, response or log line carries a moment's time or the number drawn, and ``snap_count``
+stays 0 (it counts captures). A Start without ``planned_minutes``, and every re-proof, is the
+manual Start above, unchanged (cotraining-D8).
 """
 
 from __future__ import annotations
@@ -67,14 +77,17 @@ from cotraining.app.planning.tick import partner_name, recipient_lang
 from cotraining.app.ports import (
     Clock,
     IdSource,
+    NewSnapMoment,
     PactWeekRecord,
     PlannedSessionRecord,
     PlanningMember,
     PlanningPact,
     PlanningStore,
+    RandomSource,
     UnitOfWork,
 )
 from cotraining.domain.checkin import CheckInMode, VerdictSource, decide_now
+from cotraining.domain.moment_draw import SessionTooShort, draw_moments
 from cotraining.domain.notify import POLICY
 from cotraining.domain.pact import PactStatus
 from cotraining.domain.pact_week import WeekStatus
@@ -90,6 +103,7 @@ from cotraining.domain.planned_session import (
 )
 from cotraining.domain.planning_rules import day_close_at
 from cotraining.domain.push_copy import Trigger
+from cotraining.domain.snap_moment import SecretInstant
 from cotraining.domain.state_machine import Refused
 from cotraining.settings import Settings
 
@@ -306,6 +320,7 @@ class CheckInService:
         settings: Settings,
         planning: PlanningService,
         analytics: AnalyticsRecorder | None = None,
+        random: RandomSource,
     ) -> None:
         self._uow_factory = uow_factory
         self._clock = clock
@@ -313,6 +328,7 @@ class CheckInService:
         self._settings = settings
         self._planning = planning
         self._analytics = analytics
+        self._random = random  # the moment draw's source at Start (W12a); never seeded (T7)
 
     async def _record(
         self, event: AnalyticsEvent, user_id: UUID, properties: EventProperties = MANUAL
@@ -343,11 +359,41 @@ class CheckInService:
 
     # --- owner ---------------------------------------------------------------------------------
 
-    async def start(self, user_id: UUID, session_id: UUID) -> SessionView:
-        """Start the caller's session by hand (or re-proof a disputed one): ``live``, marked
-        ``manual`` with no snap. From its slot start until its day ends (AC-5.5, AC-4.15)."""
+    def _draw(self, now: datetime, planned_minutes: int) -> tuple[NewSnapMoment, ...]:
+        """The session's moments for a Start at ``now`` (AC-4.6), or a ``PlanningConflict``.
 
-        async def handler(uow: UnitOfWork) -> tuple[bool, NewEvent]:
+        ``planned_minutes`` must lie in ``[session_min_minutes, session_max_hours]`` (a domain
+        refusal, not an HTTP bound); a length that cannot fit ``snaps_per_session_min`` moments is
+        ``session_too_short``, whose message is never echoed. Nothing here logs."""
+        settings = self._settings
+        longest = timedelta(hours=settings.session_max_hours) // timedelta(minutes=1)
+        if not settings.session_min_minutes <= planned_minutes <= longest:
+            raise PlanningConflict(PlanningCode.PLANNED_MINUTES_OUT_OF_RANGE.value)
+        try:
+            instants = draw_moments(self._random, now, planned_minutes, settings)
+        except SessionTooShort:
+            raise PlanningConflict(PlanningCode.SESSION_TOO_SHORT.value) from None
+        return tuple(
+            NewSnapMoment(
+                id=self._ids.new_id(), seq=index + 1, fire_at=SecretInstant(at), created_at=now
+            )
+            for index, at in enumerate(instants)
+        )
+
+    async def start(
+        self, user_id: UUID, session_id: UUID, planned_minutes: int | None = None
+    ) -> SessionView:
+        """Start the caller's session (or re-proof a disputed one): ``live``, from its slot start
+        until its day ends (AC-5.5, AC-4.15).
+
+        Without ``planned_minutes``, and on every re-proof, it is the manual Start: marked
+        ``manual`` with no snap and no moment (cotraining-D8). With it, the session's snap moments
+        are drawn and stored server-side, and it is marked ``camera`` (W12a, AC-4.6); the response
+        and the event are the manual Start's, so nothing tells the client when or how many.
+        The product event carries the mode the Start wrote (W12a round 1, union review RT2):
+        ``camera`` for a drawn Start, and never a moment, its time or its count."""
+
+        async def handler(uow: UnitOfWork) -> tuple[tuple[bool, CheckInMode], NewEvent]:
             store = uow.planning
             now = self._clock.now()
             session, pact = await self._member_session(store, user_id, session_id)
@@ -362,10 +408,21 @@ class CheckInService:
                 reproof_limit=self._settings.reproof_limit,
             )
             self._refuse_if(decision)
-            updated = replace(
-                apply_state(session, decision.state, check_in_mode=CheckInMode.MANUAL.value),
-                snap_count=0,
-            )
+            if planned_minutes is None or reproof:
+                mode = CheckInMode.MANUAL
+                updated = replace(
+                    apply_state(session, decision.state, check_in_mode=mode.value),
+                    snap_count=0,
+                )
+            else:
+                moments = self._draw(now, planned_minutes)
+                mode = CheckInMode.CAMERA
+                updated = replace(
+                    apply_state(session, decision.state, check_in_mode=mode.value),
+                    snap_count=0,
+                    planned_minutes=planned_minutes,
+                )
+                await uow.snap_moments.insert_moments(session.id, moments)
             await store.update_session_progress(updated)
             await push(
                 uow,
@@ -386,13 +443,13 @@ class CheckInService:
                 reproof=reproof,
                 started_at=now.isoformat(),
             )
-            return reproof, event
+            return (reproof, mode), event
 
-        reproof, _ = await run_command(self._uow_factory, self._clock, handler)
+        (reproof, mode), _ = await run_command(self._uow_factory, self._clock, handler)
         await self._record(
             AnalyticsEvent.SESSION_STARTED,
             user_id,
-            EventProperties(mode=CheckInMode.MANUAL, reproof=reproof),
+            EventProperties(mode=mode, reproof=reproof),
         )
         return await self._planning.session(user_id, session_id)
 

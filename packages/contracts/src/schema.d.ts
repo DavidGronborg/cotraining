@@ -1085,8 +1085,10 @@ export interface paths {
         put?: never;
         /**
          * Start Session
-         * @description The owner starts the session by hand, from its slot start until its day ends: ``live``,
-         *     marked ``manual`` with no snap. On a disputed session it is the one re-proof (AC-4.15).
+         * @description The owner starts the session, from its slot start until its day ends: ``live``. Without
+         *     a body it is the manual Start, marked ``manual`` with no snap; with ``planned_minutes`` the
+         *     session's snap moments are drawn and kept server-side (AC-4.6). On a disputed session it is
+         *     the one re-proof, always manual (AC-4.15).
          */
         post: operations["startSession"];
         delete?: never;
@@ -1899,6 +1901,14 @@ export interface components {
              * @default []
              */
             tags: string[];
+        };
+        /**
+         * StartBody
+         * @description The Start request's planned length in minutes (AC-4.5): the moments are drawn in it.
+         */
+        StartBody: {
+            /** Planned Minutes */
+            planned_minutes: number;
         };
         /**
          * TimelineItemResponse
@@ -4878,7 +4888,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartBody"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

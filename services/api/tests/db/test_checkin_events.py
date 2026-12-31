@@ -34,6 +34,7 @@ from cotraining.domain.planning_rules import day_close_at, plan_lock_at
 from cotraining.settings import DEFAULTS
 from tests.db.support import TestDb, upgrade
 from tests.db.test_planning_events import PlanningRig, _slots
+from tests.fakes import SeededRandom
 
 TABLES = (
     "domain_events",
@@ -44,6 +45,7 @@ TABLES = (
 )
 REASON = "reason-synthetic: no proof of the run"
 MINIMUM = timedelta(minutes=DEFAULTS.session_min_minutes)
+DRAW_SEED = 1_515  # the draw at Start (W12a); a body-less Start here never draws
 
 
 @dataclass
@@ -58,6 +60,7 @@ class CheckInRig(PlanningRig):
             ids=Uuid7Ids(self.clock),
             settings=DEFAULTS,
             planning=self.planning,
+            random=SeededRandom(DRAW_SEED),
         )
         self.checkin_tick = CheckInTick(
             uow_factory=lambda: SqlUnitOfWork(jobs),

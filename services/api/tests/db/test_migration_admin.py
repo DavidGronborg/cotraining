@@ -3,11 +3,11 @@
 The Azure Flexible Server admin is not a superuser. On PostgreSQL 16 a role it creates gives it
 ADMIN only (no SET, no INHERIT), and ``ALTER ... OWNER TO ct_owner`` needs SET ROLE on
 ``ct_owner`` and CREATE on schema ``public`` for ``ct_owner``. Revision 0001 grants the first, and
-revisions 0001 to 0006, 0008, 0009 and 0010 grant the second, when ``current_user`` is not a
+revisions 0001 to 0006, 0008, 0009, 0010 and 0015 grant the second, when ``current_user`` is not a
 superuser (W4 hosting round 2 decisions 13 and 14; 0004 is W5's outbox, 0005 W6's planning, 0006
 W7's check-in; 0007, W7's rescue, changes no ownership and needs no such grant; 0008 is W7's game
 projections; 0009 is W10's reports, blocks and legal holds; 0010 is W10's erasure and export
-tables). These tests run
+tables; 0015 is W12a's snap moments). These tests run
 every revision, ``upgrade head`` and ``downgrade base``, logged in as such an admin that owns the
 database, and show, on stripped copies of the revisions, that each grant is what makes it pass.
 
@@ -240,6 +240,12 @@ STRIPPED = [
         "    op.execute(_SCHEMA_CREATE_GRANT)\n",
         "permission denied for schema public",
         id="0010-without-schema-create",
+    ),
+    pytest.param(
+        "0015_snap_moments.py",
+        "    op.execute(_SCHEMA_CREATE_GRANT)\n",
+        "permission denied for schema public",
+        id="0015-without-schema-create",
     ),
 ]
 

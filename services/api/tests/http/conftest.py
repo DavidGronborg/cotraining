@@ -19,7 +19,9 @@ from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.composition import Container
 from cotraining.http import create_app
+from tests.app.checkin_support import DRAW_SEED
 from tests.app.identity_support import World
+from tests.fakes import SeededRandom
 
 
 def _pacts(world: World) -> PactService:
@@ -57,6 +59,7 @@ def _checkin(world: World) -> CheckInService:
         ids=world.ids,
         settings=world.settings,
         planning=_planning(world),
+        random=SeededRandom(DRAW_SEED),
     )
 
 

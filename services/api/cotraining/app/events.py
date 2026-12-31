@@ -32,6 +32,7 @@ from cotraining.app.ports import (
     OutboxStore,
     PactStore,
     PlanningStore,
+    SnapMomentStore,
     StatsStore,
     TrustStore,
     UnitOfWork,
@@ -105,6 +106,10 @@ class _HandlerView:
     @property
     def chat(self) -> ChatStore:
         return self._uow.chat  # the pair chat's timeline items (W12a)
+
+    @property
+    def snap_moments(self) -> SnapMomentStore:
+        return self._uow.snap_moments  # the draw at Start (W12a), write-only
 
     async def __aenter__(self) -> Self:
         return self

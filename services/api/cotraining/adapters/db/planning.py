@@ -11,7 +11,9 @@ auto-plan and lock of the same week serialise on that row. Revision 0006 (W7, th
 check-in) adds the session's check-in columns, which both roles update
 (``update_session_progress``), a week's ``closed_at`` and ``streak_after`` and the
 ``forfeit_entries`` rows, which only ``ct_jobs`` writes (the tick's week close), and
-``pacts.forfeit_text``, which both read.
+``pacts.forfeit_text``, which both read. Revision 0015 (W12a, wp4-session-start-draw) adds
+``planned_minutes``, the length the owner's Start asks for (AC-4.5): a session column both roles
+read and update with the other check-in columns.
 """
 
 from __future__ import annotations
@@ -131,7 +133,7 @@ _SESSION_INSERT_COLUMNS = (
 # The check-in columns (revision 0006, W7).
 _PROGRESS_COLUMNS = (
     "started_at, ended_at, missed_at, missed_reason, reproof_count, check_in_mode, snap_count, "
-    "verdict_source, verified_by, verified_at, dispute_reason, disputed_at"
+    "verdict_source, verified_by, verified_at, dispute_reason, disputed_at, planned_minutes"
 )
 _SESSION_COLUMNS = f"{_SESSION_INSERT_COLUMNS}, {_PROGRESS_COLUMNS}"
 _SESSIONS = text(
@@ -180,7 +182,8 @@ _UPDATE_SESSION_PROGRESS = text(
     "ended_at = :ended_at, missed_at = :missed_at, missed_reason = :missed_reason, "
     "reproof_count = :reproof_count, check_in_mode = :check_in_mode, snap_count = :snap_count, "
     "verdict_source = :verdict_source, verified_by = :verified_by, verified_at = :verified_at, "
-    "dispute_reason = :dispute_reason, disputed_at = :disputed_at WHERE id = :id"
+    "dispute_reason = :dispute_reason, disputed_at = :disputed_at, "
+    "planned_minutes = :planned_minutes WHERE id = :id"
 ).bindparams(
     bindparam("id", type_=Uuid()),
     bindparam("started_at", type_=_TS),
@@ -195,12 +198,14 @@ _UPDATE_SESSION_PROGRESS = text(
     bindparam("verified_at", type_=_TS),
     bindparam("dispute_reason", type_=Text()),
     bindparam("disputed_at", type_=_TS),
+    bindparam("planned_minutes", type_=Integer()),
 )
 _OPEN_SESSIONS = text(
     "SELECT s.id, s.pact_week_id, s.user_id, s.scheduled_day, s.slot_start_at, s.label, s.tags, "
     "s.status, s.rescheduled_from, s.created_at, s.started_at, s.ended_at, s.missed_at, "
     "s.missed_reason, s.reproof_count, s.check_in_mode, s.snap_count, s.verdict_source, "
-    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at, s.rescue_of "
+    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at, s.rescue_of, "
+    "s.planned_minutes "
     "FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
     "JOIN pacts p ON p.id = w.pact_id "
     "WHERE w.status = 'locked' AND p.status = 'active' AND s.status = ANY(:statuses) "
@@ -212,7 +217,8 @@ _LIVE_OF = text(
     "SELECT s.id, s.pact_week_id, s.user_id, s.scheduled_day, s.slot_start_at, s.label, s.tags, "
     "s.status, s.rescheduled_from, s.created_at, s.started_at, s.ended_at, s.missed_at, "
     "s.missed_reason, s.reproof_count, s.check_in_mode, s.snap_count, s.verdict_source, "
-    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at, s.rescue_of "
+    "s.verified_by, s.verified_at, s.dispute_reason, s.disputed_at, s.rescue_of, "
+    "s.planned_minutes "
     "FROM planned_sessions s JOIN pact_weeks w ON w.id = s.pact_week_id "
     "WHERE w.pact_id = :pact_id AND s.status = 'live' ORDER BY s.id FOR UPDATE OF s"
 ).bindparams(bindparam("pact_id", type_=Uuid()))
@@ -320,6 +326,7 @@ def _session(row: RowMapping) -> PlannedSessionRecord:
         dispute_reason=row["dispute_reason"],
         disputed_at=row["disputed_at"],
         rescue_of=row["rescue_of"],
+        planned_minutes=row["planned_minutes"],
     )
 
 
@@ -559,6 +566,7 @@ class SqlPlanningStore:
                 "verified_at": session.verified_at,
                 "dispute_reason": session.dispute_reason,
                 "disputed_at": session.disputed_at,
+                "planned_minutes": session.planned_minutes,
             },
         )
 

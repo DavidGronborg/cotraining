@@ -31,6 +31,7 @@ from cotraining.app.ports import (
     LegalHold,
     LegalHoldRecord,
     MagicLinkRecord,
+    NewSnapMoment,
     NudgeRecord,
     OutboxMessage,
     OutboxRecord,
@@ -584,6 +585,7 @@ class InMemoryPlanningStore:
             verified_at=session.verified_at,
             dispute_reason=session.dispute_reason,
             disputed_at=session.disputed_at,
+            planned_minutes=session.planned_minutes,
         )
 
     def _active_pact(self, pact_id: uuid.UUID) -> bool:
@@ -1293,11 +1295,50 @@ class FakeLiveSessions:
         return pact_id in self.live
 
 
+class InMemorySnapMomentStore:
+    """``SnapMomentStore`` over a dict keyed by ``(session_id, seq)``, the table's unique key.
+    Tests only.
+
+    The port is write-only (W12a); ``drawn`` is the test's own window on the stored instants,
+    which no ``cotraining`` code has. ``snapshot`` copies the dict shallowly: a ``SecretInstant``
+    refuses ``deepcopy``, and the stored moments are frozen.
+    """
+
+    def __init__(self) -> None:
+        self.rows: dict[tuple[uuid.UUID, int], NewSnapMoment] = {}
+
+    def snapshot(self) -> dict[tuple[uuid.UUID, int], NewSnapMoment]:
+        return dict(self.rows)
+
+    def restore(self, saved: dict[tuple[uuid.UUID, int], NewSnapMoment]) -> None:
+        self.rows = saved
+
+    async def insert_moments(self, session_id: uuid.UUID, moments: Sequence[NewSnapMoment]) -> None:
+        ids = {row.id for row in self.rows.values()}
+        for moment in moments:
+            if (session_id, moment.seq) in self.rows:
+                raise ConstraintViolation("snap_moments.uq_snap_moments_session_seq")
+            if moment.seq < 1:
+                raise ConstraintViolation("snap_moments.ck_snap_moments_seq")
+            if moment.id in ids:
+                raise ConstraintViolation("snap_moments.id")
+            self.rows[(session_id, moment.seq)] = moment
+            ids.add(moment.id)
+
+    def of(self, session_id: uuid.UUID) -> list[NewSnapMoment]:
+        """The session's stored moments, by ``seq``."""
+        return [self.rows[k] for k in sorted(k for k in self.rows if k[0] == session_id)]
+
+    def drawn(self, session_id: uuid.UUID) -> list[datetime]:
+        """The session's stored instants, revealed, by ``seq`` (test assertions only)."""
+        return [m.fire_at.reveal() for m in self.of(session_id)]
+
+
 class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
-    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats``, ``trust``, ``nudges`` and
-    ``chat`` are
+    ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats``, ``trust``, ``nudges``,
+    ``chat`` and ``snap_moments`` (W12a) are
     in-memory stores (shared when passed in) whose writes are undone unless the unit of work
     commits.
     ``log``, when given, collects every committed event, so a test can count events across the
@@ -1320,6 +1361,7 @@ class FakeUnitOfWork:
         erasure: InMemoryErasureStore | None = None,
         nudges: InMemoryNudgeStore | None = None,
         chat: InMemoryChatStore | None = None,
+        snap_moments: InMemorySnapMomentStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -1346,6 +1388,7 @@ class FakeUnitOfWork:
             )
         )
         self._nudges = nudges if nudges is not None else InMemoryNudgeStore()
+        self._snap_moments = snap_moments if snap_moments is not None else InMemorySnapMomentStore()
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
@@ -1357,6 +1400,7 @@ class FakeUnitOfWork:
         self._saved_erasure: ErasureTables | None = None
         self._saved_nudges: NudgeTables | None = None
         self._saved_chat: ChatTables | None = None
+        self._saved_moments: dict[tuple[uuid.UUID, int], NewSnapMoment] | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1398,6 +1442,10 @@ class FakeUnitOfWork:
     def chat(self) -> InMemoryChatStore:
         return self._chat
 
+    @property
+    def snap_moments(self) -> InMemorySnapMomentStore:
+        return self._snap_moments
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
@@ -1410,6 +1458,7 @@ class FakeUnitOfWork:
         self._saved_erasure = self._erasure.snapshot()
         self._saved_nudges = self._nudges.snapshot()
         self._saved_chat = self._chat.snapshot()
+        self._saved_moments = self._snap_moments.snapshot()
         return self
 
     async def __aexit__(
@@ -1440,6 +1489,7 @@ class FakeUnitOfWork:
         self._saved_erasure = None
         self._saved_nudges = None
         self._saved_chat = None
+        self._saved_moments = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
         for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
@@ -1485,6 +1535,9 @@ class FakeUnitOfWork:
         if self._saved_chat is not None:
             self._chat.restore(self._saved_chat)
             self._saved_chat = None
+        if self._saved_moments is not None:
+            self._snap_moments.restore(self._saved_moments)
+            self._saved_moments = None
 
 
 class SequentialIds:

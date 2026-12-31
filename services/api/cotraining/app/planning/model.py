@@ -28,6 +28,9 @@ class PlanningCode(enum.StrEnum):
     WEEK_NOT_PLANNING = "week_not_planning"  # tick: the week has locked (auto-plan no-op)
     PLAN_INCOMPLETE = "plan_incomplete"  # tick: a member has no plan, so no lock (D-5)
     PLAN_MISMATCH = "plan_mismatch"  # tick: a plan's sessions differ from it (D-5)
+    # The draw at Start (W12a, wp4-session-start-draw; AC-4.5, AC-4.6).
+    PLANNED_MINUTES_OUT_OF_RANGE = "planned_minutes_out_of_range"  # outside the session bounds
+    SESSION_TOO_SHORT = "session_too_short"  # cannot fit snaps_per_session_min moments
 
 
 class PlanningNotFound(Exception):

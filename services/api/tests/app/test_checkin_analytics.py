@@ -8,7 +8,7 @@ fake with consent granted, so nothing is sent; synthetic members and a test-time
 from __future__ import annotations
 
 import secrets
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 
@@ -39,6 +39,7 @@ class AnalyticsWorld(CheckInWorld):
             ids=self.ids,
             settings=self.settings,
             planning=self.planning,
+            random=self.random,
             analytics=AnalyticsRecorder(
                 sink=sink,
                 consent=GrantedConsent(),
@@ -78,6 +79,47 @@ async def test_reproof_start_records_reproof_true(world: AnalyticsWorld, ready: 
     world.at(world.clock.at + timedelta(minutes=5))
     since = len(world.sink.calls)
     await world.checkin.start(ready.a, session.id)
+    assert world.captured(since) == [("session_started", {"mode": "manual", "reproof": True})]
+
+
+def _longest(world: AnalyticsWorld) -> int:
+    """A planned length in range that fits the maximum count: the longest session allowed."""
+    return world.settings.session_max_hours * int(timedelta(hours=1) / timedelta(minutes=1))
+
+
+async def test_a_drawn_start_records_camera_and_no_moment(
+    world: AnalyticsWorld, ready: Pair
+) -> None:
+    """W12a union review RT2: a drawn Start reports the mode it wrote, and nothing of a moment."""
+    session = first_session(world, ready.a)
+    world.at(session.slot_start_at)
+    await world.checkin.start(ready.a, session.id, _longest(world))
+    assert world.captured() == [("session_started", {"mode": "camera", "reproof": False})]
+    assert set(world.captured()[0][1]) == {"mode", "reproof"}
+    text = str(world.sink.calls)
+    drawn = world.snap_store.drawn(session.id)
+    assert drawn
+    for instant in drawn:
+        assert instant.isoformat() not in text
+        assert instant.astimezone(UTC).isoformat() not in text
+        assert instant.replace(tzinfo=None).isoformat() not in text
+    assert "fire_at" not in text
+    assert "moment" not in text
+
+
+async def test_a_reproof_of_a_drawn_session_records_manual(
+    world: AnalyticsWorld, ready: Pair
+) -> None:
+    session = first_session(world, ready.a)
+    world.at(session.slot_start_at)
+    planned = _longest(world)
+    await world.checkin.start(ready.a, session.id, planned)
+    world.at(session.slot_start_at + timedelta(minutes=world.settings.session_min_minutes))
+    await world.checkin.end(ready.a, session.id)
+    await world.checkin.dispute(ready.b, session.id, REASON)
+    world.at(world.clock.at + timedelta(minutes=world.settings.snap_min_gap_minutes))
+    since = len(world.sink.calls)
+    await world.checkin.start(ready.a, session.id, planned)
     assert world.captured(since) == [("session_started", {"mode": "manual", "reproof": True})]
 
 

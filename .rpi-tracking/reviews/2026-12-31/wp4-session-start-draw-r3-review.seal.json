@@ -1,0 +1,312 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-session-start-draw-r3",
+  "run": "wf-wave-wp4-session-start-draw-r3",
+  "label": "review:wp4-session-start-draw-r3",
+  "sealedAt": "2026-12-31T00:06:38.656Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-31/wp4-session-start-draw-r3-review.md",
+    "sha256": "45c158c44a48a8731e701f87e1d5a856648e6ea89e1c7dc05a17721693613ed6"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "71619bb5fb671da35c34cd08c58e3f460a0e5015"
+  },
+  "head": "71619bb5fb671da35c34cd08c58e3f460a0e5015",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "f726d977658e6fe4f2c8d194f1d9490b0724033deb09aee1b75a0ca87a81477b",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "efadaa3f1689edeecf5897167dd78fe750e87f9ca38fa321f4f5a8e67a639ccc",
+      "delta": "d7c783021c7f6ad47596d40e8cd6e2a55919dfa7b43343a28f7ecf71bf9d1778"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "55db41ef1152049ce12c35055e56afe18c8d1aff41e8c004fb2524c59c450585",
+      "delta": "95d01fc6892e4279cb900cf1ab9796dd1f9eba1b866c71dbf3d6c5f6b4874f1a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0015_snap_moments.py",
+      "sha256": "8ad4392c6f17f78ccf3c5ec0eebd6c232ef2928008cb09d13a8b8cb1b197aa6f",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "456086b7460a31def21f11fcc3d6c8ecc1536f598a438df47c119b933071c6f8",
+      "delta": "b6f606f26b4ea3b3d2e0cd2071e5793120db26db25682baa2ba4f9fb41ebe6e0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/planning.py",
+      "sha256": "995bdadb545aba346a120bc3b24d9677d22c2b2b529c1d1ed9fc2fd89f3d31b8",
+      "delta": "f92cf861c35615c93f8b56d76aac2ae25a3b9da434628e7e580603ffe13efda7"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/snap_moments.py",
+      "sha256": "4bd5cd31aea652ed53cf8173d4f7fe7db33e1f44e0f2937598c3afb76c738840",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "228181c2d26fb9152a8246b855293cebfe8c4bee6a06f9500ee331d9e583b1ec",
+      "delta": "b960cc06505c1766d11dd091bb21064ac315983885b5ae325638e60c79e5d8dd"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/system_random.py",
+      "sha256": "10282508d09367a034cf9c3a4711ad632ba6fa60a7fb5f513b795118273ad3ed",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/checkin/commands.py",
+      "sha256": "8b1d8dc6143b5fb9ee132bea4bd096ac0ec6e2843bbed58e9e2849b3a86d559c",
+      "delta": "602e519f9bd586af08e8a06dbaea0dd8d5848990baf2d3badfb813832ffe83b1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/erasure/model.py",
+      "sha256": "e79cb660b5d61e2d6aedf7b9a0cdbb989bfd4aae322f3e7a4587893f04565e81",
+      "delta": "8997497487314fcbf42a5ecaf621b8be56d498c56eeac6ece7570d419c893d0c"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "e2f6a51046f70a9acbfc26794e1e2ff9143c8470000db0db1a375d3b85e5e760",
+      "delta": "d96413a08898e3fd8f72144fefbc1e49fe35318af3f3f43952f086d1c5b08558"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/planning/model.py",
+      "sha256": "157202453e49b8b8a149aaa87e297ae47ada441b3430337435795a2f36d1bcd9",
+      "delta": "4ba8ac01b5b49ef38ca48cfd7382ec6337c5ab81f8f211de9148cc21ca761ed0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "89ddb0ddef2c6e85460248487c75cb5e69460eb2b6c00e39f326016eb83869fc",
+      "delta": "34120d35354d4c1a2ab02a5b8246747a10bda261bba1aa4fddf5822f74e9e7aa"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "fe3822aaf739a6c3ee2ec49664192df726c86455a77ce1fd47faaf56be292270",
+      "delta": "d3463c15251bfaa2762d7dd93a5d3a18d934cb42a6194fea926b6237649ad876"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/domain/checkin.py",
+      "sha256": "cbf56f155aca1cc88effee66834fa5802f2ca0754f182493da58b474b8487cab",
+      "delta": "125cd559638f4b3948c18259bf758f2de27cf72d97b760ef0d19f0340159c3e1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/checkin.py",
+      "sha256": "c2f605c5b43f188deb9cc8867af14079e6377b83dfe5cf57214e7f6e620f7810",
+      "delta": "448e26ea6523c36552366755e30a71e3b29203f3a467c0e62a9b3d76b585ae52"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/checkin_support.py",
+      "sha256": "f98563600d4e31f1d0139c0adc4a909bcb57f7899e6c5a733bb6c9c3b61156e4",
+      "delta": "789d15386e24553339fcf3b804c550e69f8098aae1256722b2498e5d9124aab8"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_checkin_analytics.py",
+      "sha256": "6e7a6585206edcb3cc7192b085fb8821842807d1fff088f592119e12d73caccc",
+      "delta": "67a29438af548d1a3c83cf5c694c4282dfee0ab547a1289f61c6e33744dd9805"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_snap_moment_draw.py",
+      "sha256": "f3d23d6ca69576786e752f70ec938b85456db98caea25a5690e10ad5a7ad2656",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "01a8de40766835fcdad0ce590d3589c9b9e5d7f1920edda8e917eb5c5f15640a",
+      "delta": "f90ca6498e139086188d95c900a57618b8fa64689f1a769018126fd4ded55403"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_events.py",
+      "sha256": "2bfb2714b5412639c51a16ef853021e8d8523529a276146841e681a9c9882cf6",
+      "delta": "d23da5c131ad0382589f442152e4783c696598ab8bf5abe2df39c1fea6146a86"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_checkin_migration.py",
+      "sha256": "0b9850734c2391b55627f3cbd7fc4932134618c3e10c90f318b7e85a9b0878dc",
+      "delta": "6d2df7d16287411b2a5144974c258bd7217bc1e379579c81a0de386dc835e074"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "20f277d34270e9e7a3ca3b97cef602afc74765766be4a23dad58f15c32d6b59a",
+      "delta": "bd7b1e51fcd43f1f3d6a141f484047e72a72de6cec35b3bdccf20039b8d6f7d8"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_snap_moments_migration.py",
+      "sha256": "1e377232e0d6cd0873849d70b85fc5ebaf81fd5d5dd13ef7e9e5dcb2fec58681",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_snap_moments_store.py",
+      "sha256": "405230aaf0d69b185bd64fe34610d3c6785a614a549b3dd3f832b8def4f709db",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "3605bf6d674f37e8280caa1de475e14e67f8e8d1e9717557a3ae718dd1bf8741",
+      "delta": "2318a1980a53bc91375cc35785999d19f9d3e3e332107fe8cea89f16d4544782"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "35bb2d2a005206a39234b90fd3cf32430e6524bc5060a0fa0dd002c29e171f2f",
+      "delta": "c4cc720366ae5d2e061d8078f7b3cbdd01c4af2c7f12b4f1ad6d4747e7905b1a"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_start_draw_routes.py",
+      "sha256": "36ff7a589293fc24ef49086da584c07c2040f5e2e94960e4719a6cf7edb651fb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_system_random.py",
+      "sha256": "fbd2bea668323a6401ebf763cc8743cd353190a3f422727a7d3355e1ac6d1c30",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp4-session-start-draw-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-30/wp4-session-start-draw-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-session-start-draw-r3-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp4-session-start-draw-r1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-30/wp4-session-start-draw.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-session-start-draw-r3.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp4-session-start-draw-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-30/wp4-session-start-draw-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-session-start-draw-r3-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp4-session-start-draw-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-30/wp4-session-start-draw-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-session-start-draw-r3-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4-session-start-draw-r1-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4-session-start-draw-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-30/wp4-session-start-draw-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-session-start-draw-r3-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}
