@@ -613,6 +613,22 @@ export const da = {
     reactError: 'Kunne ikke tilføje reaktionen.',
     safetyHeading: 'Rapporter om {{name}}',
   },
+  // Screen 15, the partner live view (`/partner`, W16b, wp4-mobile-live-client; AC-4.13): the partner's session state
+  // only, no snaps until the media pipeline. W16b wp4-mobile-live-client: drafted unattended, for David's read (UX-SPEC 11).
+  live: {
+    title: 'Live',
+    link: 'Se {{name}} træne',
+    idle: '{{name}} træner ikke lige nu',
+    next: 'Næste: {{slot}}',
+    training: '{{name}} træner nu',
+    started: 'Startede {{time}}',
+    error: 'Kunne ikke hente træningen for {{name}}.',
+    reconnecting: 'Forbinder igen',
+    // Rework round 2 (W16b decision 10): drafted unattended, for David's read.
+    stopped: 'Live-opdateringerne er stoppet.',
+    resume: 'Genoptag live-opdateringer',
+    alone: 'Der er ingen partner i pagten endnu.',
+  },
   // Screen 25, the admin queue (`/admin/reports`, hidden: linked from nowhere). Metadata only.
   admin: {
     title: 'Rapporter',

@@ -207,6 +207,25 @@ describe('Today with a pact', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/chat');
   });
 
+  // wp4-mobile-live-client: the partner live view's entry is a link too, shown only in an active pact (AC-8.3).
+  it('active with a partner: links to the partner live view by name, still one key', async () => {
+    mockedList.mockResolvedValue([pact({ status: 'active', members: twoMembers({ signed_at: 'x' }, { signed_at: 'x' }) })]);
+    await render(<TodayScreen />, { wrapper });
+    const link = await screen.findByTestId('today-live-link');
+    expect(link.props.accessibilityRole).toBe('link');
+    expect(link.props.accessibilityLabel).toBe(da.live.link.replace('{{name}}', 'user-synthetic-b'));
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([da.today.plan]);
+    await userEvent.setup().press(link);
+    expect(mockRouter.push).toHaveBeenCalledWith('/partner');
+  });
+
+  it('pending with a partner: no live link', async () => {
+    mockedList.mockResolvedValue([pact({ members: twoMembers() })]);
+    await render(<TodayScreen />, { wrapper });
+    await screen.findByTestId('today-chat-link');
+    expect(screen.queryByTestId('today-live-link')).toBeNull();
+  });
+
   it('pending and alone: no chat link', async () => {
     mockedList.mockResolvedValue([pact()]);
     await render(<TodayScreen />, { wrapper });

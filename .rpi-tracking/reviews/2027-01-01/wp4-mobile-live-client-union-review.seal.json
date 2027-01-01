@@ -1,0 +1,244 @@
+{
+  "schema": "review-seal/1",
+  "kind": "union-review",
+  "slug": "wp4-mobile-live-client",
+  "run": "wf-wave-wp4-mobile-live-client",
+  "label": "union-review:wp4-mobile-live-client",
+  "sealedAt": "2027-01-01T11:47:01.243Z",
+  "verdict": "complete",
+  "review": {
+    "root": "session",
+    "path": ".rpi-tracking/reviews/2027-01-01/wf-wave-wp4-mobile-live-client-union-review.md",
+    "sha256": "51ee9ca7f9d42e0ccbf3c8445b0463ac11d7522ab389b03e8db884b8fe80b490"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "bf2f5fb155e175d86f4df7d232216b2a221f3a16"
+  },
+  "head": "bf2f5fb155e175d86f4df7d232216b2a221f3a16",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "afc42194db55860811a06687ef1f8ea022748420318b169da87c2c3478fe3423",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app/_layout.tsx",
+      "sha256": "f2daf8304ebed8cabbc4de3e0cda4236166e46c09626eaed447cd21f40c1d2f6",
+      "delta": "a4446d681725e9939367652e76dd46ebfcf4184e394df08dd07b932c1a580db0"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/app/partner.tsx",
+      "sha256": "f643931616387a533f8edd574f9ad92498a90695623801cadc68f078f3bd8033",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/LiveLink.test.tsx",
+      "sha256": "2502d12f9ab7ffe02bf3c8cb259333c856653d7bccd5b5531d94665b5bc46bc7",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/LiveLink.tsx",
+      "sha256": "8cf81b7afbe33bc3815399f0a51ba82046b80a7c6ead24f6515cbf13e19a3d67",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/PartnerLiveScreen.test.tsx",
+      "sha256": "c95350e4d89cb754f1b81c907bda98be1fa1ae20ab6ae60e40d4523144c57d26",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/PartnerLiveScreen.tsx",
+      "sha256": "1cfa0d0b1855cf80729bbe51270d3761d2c695978718eb18fb7a402ccc87c239",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/PartnerSnaps.tsx",
+      "sha256": "6fa0dba14aa0d704c6cfa2977c7e0fdc935312855d21adccdcbef07db388ab14",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/backoff.ts",
+      "sha256": "8aebabeec30862d226a4b69d58fd2add98e13dfdb66157753bdf069e31c76b76",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/client.test.ts",
+      "sha256": "ac86ac1e252356e76a6812462d679f8ec18282c1b8cef2afcd7714b729ae3489",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/client.ts",
+      "sha256": "568ce6aebbb5f04d757a1415bd966bc7a7607a28db308535b8e7f1afa6441d02",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/fake-socket.ts",
+      "sha256": "fb67d99bc60336c8fd304399dc2237acccd9d8f79cf01b3d337563360ae537d9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/frames.test.ts",
+      "sha256": "6a302aec3cf4f6da31e5d00d5cfe08a03a4f1a910633a56a3e5dbfb24df3b94f",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/frames.ts",
+      "sha256": "e73922301def801c6fe728768c2bf7a6e6ddce4fe9094adf2f97a6952b5691a1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/snaps.ts",
+      "sha256": "37de6a728aec94a80b89a688c7a3af4da7d9774e65018543bfd8ddeba12bff89",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/source-guard.test.ts",
+      "sha256": "38ef950428a8859547be959ee07a62e2b46dcc8b0fff7b7bc6ffde421c4540fd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/url.test.ts",
+      "sha256": "9e788f988abb69f20cf58ca79cd7f72512f92c28870505edee4c0b6a94d64d22",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/url.ts",
+      "sha256": "bf1f5e81e36019edcd4b093d5aa7f1fc3b5a0d1f6ff392b609fa88d35ef4e1b2",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/useLive.test.tsx",
+      "sha256": "972492b6ac56d69df917de1ae00a4166b93632b48a98c99e50dff73c568bed76",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/useLive.ts",
+      "sha256": "867373d08c14bc6b863e1366cebc727a1b9fed3e052bef38566ae81fc09a149e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/view.test.ts",
+      "sha256": "ab1c8a8d436006785cd2a404b813785fee179e861e6175705ca4dc0722d384eb",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/live/view.ts",
+      "sha256": "b76801d2d2086c10f3d8e3de046a94e0a440e946694892866d2f7ed38f136f24",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/pact/routes.test.tsx",
+      "sha256": "ec7e61fd20ac3e27c64cda8a49826e4b2f3fbeb43b7f0fb435cb2e5558028d16",
+      "delta": "e5871973f50b076634f4665b146fa3adf12ecceaa6f6d623f8be7bbc2eaa2ffe"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.test.tsx",
+      "sha256": "80986167c0c052b1972de4fdd586247ce5a1c5ec2196a0391974d5d6076c5c2d",
+      "delta": "963935acd3324bf594b430b30ff417cc58ea5e8750a51ed7be90a39fd11c6a7e"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/features/today/TodayScreen.tsx",
+      "sha256": "d79105d7f206ef5e5d9bbf93a83e83b15a83221974c1a1555939cc22308a7231",
+      "delta": "b7d812c7b8a633567c69a02b55627d03bc0e577a1e2bd4e4f47ce4b9333f27e8"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/da.ts",
+      "sha256": "09aaf2c9135966dbf232425c5331226bd6958e218effc5a5c8738a4c5dddcbcf",
+      "delta": "0d332b17dc3e93437baccd9cb688ebe066f0730c42447ba00f7e07e090bdce2f"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/lib/i18n/en.ts",
+      "sha256": "1fbe8387201be7875c292190269164c4cb051052e5632025814e61e98dba5ae6",
+      "delta": "c1e90f7ea660cc4138bbd2fc0a63082c0f82e97eb45ff95c5db05e11a4a108ff"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2027-01-01/wp4-mobile-live-client-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2027-01-01/wp4-mobile-live-client.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2027-01-01/wp4-mobile-live-client-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2027-01-01/wp4-mobile-live-client-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2027-01-01/wp4-mobile-live-client-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2027-01-01/wp4-mobile-live-client-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

@@ -609,6 +609,22 @@ export const en: typeof da = {
     reactError: "Couldn't add the reaction.",
     safetyHeading: 'Reports about {{name}}',
   },
+  // Screen 15, the partner live view (`/partner`, W16b, wp4-mobile-live-client): drafted unattended, for David's read
+  // (UX-SPEC 11). The idle and error lines are UX-SPEC 6 row 15's wording, the reconnecting line row 9's.
+  live: {
+    title: 'Live',
+    link: 'See {{name}} train',
+    idle: "{{name}} isn't training now",
+    next: 'Next: {{slot}}',
+    training: '{{name}} is training now',
+    started: 'Started {{time}}',
+    error: "Couldn't load {{name}}'s session.",
+    reconnecting: 'Reconnecting',
+    // Rework round 2 (W16b decision 10): drafted unattended, for David's read.
+    stopped: 'Live updates have stopped.',
+    resume: 'Resume live updates',
+    alone: 'No partner in this pact yet.',
+  },
   // Screen 25, the admin queue (`/admin/reports`, hidden: linked from nowhere). Metadata only.
   admin: {
     title: 'Reports',

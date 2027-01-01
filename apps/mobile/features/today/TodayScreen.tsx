@@ -1,7 +1,8 @@
 // Screen 5, Today (`/`). With no pact the only content is the invite path (AC-8.5): one heading, one line and
 // one key to `/invite`, nothing of a pact. With a pact: both people (Cast), the streak chip once the pact is
 // active (the server's `streak_state`, a link to `/streak`, since wp6-streak-recap-mobile; TodayStreak), the link to
-// the pair chat once there is a partner (`/chat`, screen 16, since wp4b-mobile-chat; ChatLink) and the
+// the pair chat once there is a partner (`/chat`, screen 16, since wp4b-mobile-chat; ChatLink), the link to the
+// partner live view in an active pact with a partner (`/partner`, screen 15, since wp4-mobile-live-client; LiveLink) and the
 // one primary key that is owed (AC-8.3): Sign the terms, Share invite, or none; and the Plan your week key to `/plan`
 // once the pact is active. Since wp5-manual-checkin-mobile an active pact also reads this week and the week before
 // (W7 check-in-mobile decision 4, superseding plan-week decision 7 for Today): "This week" shows my progress, my
@@ -37,6 +38,7 @@ import { CheckInPanel } from '../checkin/CheckInPanel';
 import { myLiveSession, pendingForMe, previousWeekStart, verdictOf } from '../checkin/verdict';
 import { VerdictLine } from '../checkin/VerdictLine';
 import { WeekProgress } from '../checkin/WeekProgress';
+import { LiveLink } from '../live/LiveLink';
 import { sides, useCurrentPact } from '../pact/queries';
 import { Skeleton } from '../pact/Skeleton';
 import { useCurrentWeek, useWeek } from '../plan/queries';
@@ -240,6 +242,7 @@ export default function TodayScreen(): ReactElement {
         {alone && <Text style={ui.body}>{t('pactTerms.waitingJoin')}</Text>}
         {pact.status === 'active' && <TodayStreak pact={pact} />}
         <ChatLink pact={pact} me={me} />
+        <LiveLink pact={pact} me={me} />
         {pact.status === 'paused' && <Text style={ui.body}>{t('today.paused')}</Text>}
         {pact.status === 'completed' && <Text style={ui.body}>{t('today.completed')}</Text>}
         {unknownSide && (
