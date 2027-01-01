@@ -2424,6 +2424,7 @@
     }
   },
   "info": {
+    "description": "The live channel is a WebSocket at `/v1/live`, outside this schema (W14e, wp4-live-channel; documented in services/api/AGENTS.md, \"Live channel\"). The first frame authenticates with the access token, never the URL; each subscribe is checked like the pact and session routes; frames carry ids and states only. It is a hint channel: after any reconnect, read the state with `GET /v1/sessions/{session_id}`, `GET /v1/pacts/{pact_id}/weeks/current` and `GET /v1/pacts/{pact_id}/timeline`.",
     "title": "CoTraining API",
     "version": "0.0.0"
   },

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import random
 import threading
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
@@ -1364,6 +1365,7 @@ class FakeUnitOfWork:
         nudges: InMemoryNudgeStore | None = None,
         chat: InMemoryChatStore | None = None,
         snap_moments: InMemorySnapMomentStore | None = None,
+        live: FakeLiveBus | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -1403,6 +1405,9 @@ class FakeUnitOfWork:
         self._saved_nudges: NudgeTables | None = None
         self._saved_chat: ChatTables | None = None
         self._saved_moments: dict[tuple[uuid.UUID, int], NewSnapMoment] | None = None
+        # The live channel (W14e): notifications wait here and reach ``live`` on commit only.
+        self._live = live
+        self.notified: list[tuple[str, str]] = []
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1479,6 +1484,9 @@ class FakeUnitOfWork:
         self._seqs.append(seq)
         return seq
 
+    async def notify(self, channel: str, payload: str) -> None:
+        self.notified.append((channel, payload))
+
     async def commit(self) -> None:
         self.committed = True
         self._saved = None
@@ -1504,9 +1512,14 @@ class FakeUnitOfWork:
                     occurred_at=occurred_at,
                 )
             )
+        pending, self.notified = self.notified, []
+        if self._live is not None:
+            for channel, payload in pending:
+                self._live.publish(channel, payload)
 
     async def rollback(self) -> None:
         self.rolled_back = True
+        self.notified = []
         if self._saved is not None:
             self._identity.restore(self._saved)
             self._saved = None
@@ -1540,6 +1553,74 @@ class FakeUnitOfWork:
         if self._saved_moments is not None:
             self._snap_moments.restore(self._saved_moments)
             self._saved_moments = None
+
+
+class FakeLiveBus:
+    """The live channel's Postgres ``NOTIFY`` on the fakes (W14e): ``FakeUnitOfWork`` publishes a
+    unit's notifications here on commit only. ``published`` keeps every ``(channel, payload)``;
+    each ``FakeNotificationSource`` started on the bus receives the payloads of its channel."""
+
+    def __init__(self) -> None:
+        self.published: list[tuple[str, str]] = []
+        self._sources: list[FakeNotificationSource] = []
+
+    def publish(self, channel: str, payload: str) -> None:
+        self.published.append((channel, payload))
+        for source in list(self._sources):
+            if source.channel == channel:
+                source.deliver(payload)
+
+    def attach(self, source: FakeNotificationSource) -> None:
+        self._sources.append(source)
+
+    def detach(self, source: FakeNotificationSource) -> None:
+        if source in self._sources:
+            self._sources.remove(source)
+
+
+class FakeNotificationSource:
+    """``NotificationSource`` over a ``FakeLiveBus``. Payloads reach ``on_payload`` on the loop
+    that called ``start`` (thread-safe, as asyncpg calls a listener on its connection's loop), so
+    a command committed from a test thread reaches a hub served by ``TestClient``'s loop.
+    ``drop()`` simulates a lost and restored ``LISTEN`` connection: it calls ``on_gap``.
+    ``starts`` and ``stops`` count the calls."""
+
+    def __init__(self, bus: FakeLiveBus, channel: str = "ct_live") -> None:
+        self.bus = bus
+        self.channel = channel
+        self.starts = 0
+        self.stops = 0
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._on_payload: Callable[[str], None] | None = None
+        self._on_gap: Callable[[], None] | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._loop is not None
+
+    async def start(self, on_payload: Callable[[str], None], on_gap: Callable[[], None]) -> None:
+        self.starts += 1
+        self._loop = asyncio.get_running_loop()
+        self._on_payload = on_payload
+        self._on_gap = on_gap
+        self.bus.attach(self)
+
+    async def stop(self) -> None:
+        self.stops += 1
+        self.bus.detach(self)
+        self._loop = None
+        self._on_payload = None
+        self._on_gap = None
+
+    def deliver(self, payload: str) -> None:
+        loop, callback = self._loop, self._on_payload
+        if loop is not None and callback is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(callback, payload)
+
+    def drop(self) -> None:
+        loop, callback = self._loop, self._on_gap
+        if loop is not None and callback is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(callback)
 
 
 class SequentialIds:

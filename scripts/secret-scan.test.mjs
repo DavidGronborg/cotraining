@@ -121,6 +121,22 @@ describe('allowlist', () => {
     assert.equal(allowedBy(jwt, [bare]), null);
   });
 
+  test('the Expo access-token entry allows the quoted constant line, never a value assigned to the variable', () => {
+    const name = 'COTRAINING_EXPO_' + 'ACCESS_TOKEN';
+    const value = 'Synthetic-' + '0123456789ab';
+    const constant = `ACCESS_TOKEN_ENV = "${name}"\n`;
+    assert.deepEqual(scanText('services/api/x.py', constant), []);
+    const without = ALLOWLIST.filter((e) => e.match !== `ACCESS_TOKEN_ENV = "${name}"`);
+    assert.equal(without.length, ALLOWLIST.length - 1);
+    assert.deepEqual(scanText('services/api/x.py', constant, without), [
+      { path: 'services/api/x.py', line: 1, rule: 'generic-assignment' },
+    ]);
+    const assignments = [`${name}=${value}\n`, `${name} = "${value}"\n`, `"${name}": "${value}"\n`, `  ${name}: ${value}\n`];
+    for (const text of assignments) {
+      assert.deepEqual(scanText('deploy.env', text), [{ path: 'deploy.env', line: 1, rule: 'generic-assignment' }], text);
+    }
+  });
+
   test('an entry that applies to nothing is stale', () => {
     const value = { kind: 'value', match: 'x', reason: 'r' };
     const path = { kind: 'path', match: 'a.lock', rules: ['jwt'], reason: 'r' };

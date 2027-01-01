@@ -37,6 +37,7 @@ from cotraining.adapters.blobs import NoBlobsYet
 from cotraining.adapters.crash import NoopCrashReporter
 from cotraining.adapters.db.config import database_configured, erasure_database_url, export_dir
 from cotraining.adapters.db.engine import create_engine, create_engine_from_env
+from cotraining.adapters.db.listen import PgListener
 from cotraining.adapters.db.metrics import SqlMetricsReader
 from cotraining.adapters.db.moment_jobs import SqlMomentJobStore
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
@@ -52,6 +53,8 @@ from cotraining.app.erasure.commands import ErasureService
 from cotraining.app.erasure.tick import ErasureTick
 from cotraining.app.export.service import ExportService
 from cotraining.app.identity.commands import IdentityService
+from cotraining.app.live.access import LiveAccess
+from cotraining.app.live.hub import LiveHub
 from cotraining.app.metrics import MetricsService
 from cotraining.app.moment.service import (
     MomentPass,
@@ -116,6 +119,8 @@ class Container:
     exports: ExportService | None = None
     # W12b (wp10-admin-metrics-crash): None answers 503 on GET /v1/admin/metrics.
     metrics: MetricsService | None = None
+    # W14e (wp4-live-channel): the live channel's hub; None closes /v1/live with 1013.
+    live: LiveHub | None = None
 
 
 def legal_hold(engine: AsyncEngine) -> LegalHold:
@@ -270,6 +275,18 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
             clock=clock,
             ids=ids,
             settings=settings,
+        ),
+        # The live channel (W14e, cotraining-D12): one LISTEN connection per replica, opened on
+        # the first socket and closed on the last.
+        live=LiveHub(
+            source=PgListener(engine, settings),
+            access=LiveAccess(
+                uow_factory=lambda: SqlUnitOfWork(engine, settings),
+                planning=planning,
+                identity=identity,
+            ),
+            settings=settings,
+            clock=clock,
         ),
     )
 

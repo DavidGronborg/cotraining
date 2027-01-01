@@ -1,0 +1,324 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-live-channel-r2",
+  "run": "wf-wave-wp4-live-channel-r2",
+  "label": "review:wp4-live-channel-r2",
+  "sealedAt": "2026-12-31T22:15:56.865Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-31/wp4-live-channel-r2-review.md",
+    "sha256": "bad3d68cdfbf447d0f3e6cb66b08da322dc6db8be7067bb10b2ba5ece6e21be0"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "9d8cb16d86e63f5e49c59c197b3bf423848cb837"
+  },
+  "head": "9d8cb16d86e63f5e49c59c197b3bf423848cb837",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "0d37e08740cfa28762c5b2be73e22a30555461cd67b9642c12418aa5fc4ece8a",
+  "files": [
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "223b4d9df2515273774621b39281a70dfc4a21e2eeccc01e8119a2d5ac0eddb2",
+      "delta": "be081287e771c33ba4470e65d4b4b80394b22b543445a6cf6958949a7003de27"
+    },
+    {
+      "status": "M",
+      "path": "scripts/secret-scan.test.mjs",
+      "sha256": "af5de2963bde561566ae1ecab49e239f79735be09540bad483b46a0536a67231",
+      "delta": "25fbdf811c01094fa0ee81b39521cbba0d87304fec2f05c1a6238c8fb9e30129"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/auth/jwt_tokens.py",
+      "sha256": "d0fad2b43136908a8d9008ef4a7a1aeb2c8432ac53a074c81e4c3b669ddc8f56",
+      "delta": "b88087ca4f067ac4819c533b68033d3f74f9b8788df48dd54d12947f336b9e65"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/listen.py",
+      "sha256": "b8702bf6b7c891d4ae3fc90ce273ae57f33e97d8d7df39713c43b914d8e46f64",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "a322cd5d3c5905f6c0a195deb131ad99889208beb6d2ebd5fd717cc4fdcf0ede",
+      "delta": "4ea4d128042c74687134089a34e8d9dc87c7997d97f9f1a50f1b06962ed2f8e2"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "f9dc1b279b950ac28935396ae7aeaa1ad754ee04d72670eb9392a2495c5c03d4",
+      "delta": "0811409d1ef4b8fd09d12fa08cfcd59c664afc6c5f4a9ac4f6d31cdb3838caa6"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/live/__init__.py",
+      "sha256": "a3797b04663750147b0bb60bda779ea34ba71c00b906cf8c8b447ac7940345e9",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/live/access.py",
+      "sha256": "ca120543ac46a937dc35738df4ffe4ae9cca5217b5e31592d3dc6adaa5ea9202",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/live/hub.py",
+      "sha256": "d86532365110f8302e6f1ff25a8c290acb48c1e282d25917eacf4e9e3d89a1b3",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/live/protocol.py",
+      "sha256": "08724b7ba90e7d0259ac15284f0be99938021289edeab5298034a97f9128e9bd",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/live/signals.py",
+      "sha256": "c0de3a402f05d18c0f5659acd76a0da0ea02b012fadb1dd1c3aadd91f6f52e4e",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "8d74267676bb83ec3c623dbfacf018b0387e149c736f1bb3d4a89da5ce8c53c8",
+      "delta": "3bcef0f224e9b33b5f6599f8e322281388b0c9503d4b4c1d195e1c5f0b13db8d"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "44a452d92b8e43140a0f816bf434c1a97cccc16e70f347aa032d16b9d681a56e",
+      "delta": "80db0c62f0579f13c9e8719aeb578ff3107eb227811b15db2543f44cd5f60d0f"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/entrypoints.py",
+      "sha256": "d44475bf94a75d150298abd5a73cfecb1922220f86aa6209f76382e19d402166",
+      "delta": "1fecefbe488c24a39aa8329b5a79507b9fd8da773ca05a5eebee2d2b8665c71e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "92b0b298c16ecd50c0ab9f69c6240ed0111f59b1735c384a3a930bbdfd24cd81",
+      "delta": "c786f708948c0bb7d04557537e3e43df2fe20bc6c725d6a24eda4269a0a4067b"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/live.py",
+      "sha256": "ef6100fb9e7fe3b023e0f73c1d348d9f394c035a5b77025e40c3d04863a7d6c4",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "f807199e82c45f83c147eef2ad636db127fb4aae4b91b37d16200de8d4586e82",
+      "delta": "2a4e457cfb10da62821b70df67ba94f026b4e158bb5a94195c055bb680ae7af9"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/live_support.py",
+      "sha256": "3895913dab19c473627fa47823e73c12a808ce2fe330f3f2b3c68fd4527003b1",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_events.py",
+      "sha256": "153f4494b4450e53a7a1c8010b2069faf6fb47e18efe40738ead9a0499a2c197",
+      "delta": "c824194edc4d81e617ae68bcbdfc20df1873c9abd106e1309b5add275bdc4596"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_live_hub.py",
+      "sha256": "19c352c7ba670a2cb7c794e6bcf0a07c0733ea4cce43884b93998da764d0d06a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_live_signals.py",
+      "sha256": "a028a84ad6acaa740b1c70b7e4c3d64c516bd79020e04c66921e9f3070ee7495",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/auth/test_jwt_tokens.py",
+      "sha256": "71049f2d0926212fdef3d23e6ae638d16a71f4fd31e0657cfa5ac5f0b6e07614",
+      "delta": "7ef34bfe1d9cf3f115db503dc667a012f2586bc05f6dd6aae700965cb145b7d9"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_live_notify.py",
+      "sha256": "b590d961c0c105bc3128c86e59bd793d8685e099b31f08ec8f5d8ebbbea2fe7b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "787a95300f5110c69905403ff7c47122bd53d8d048297fcdd0992333917a7cd2",
+      "delta": "1ceadf37fd7f1199a484b995bd3b43305d1760681146c5ba0c08cebb35d8e335"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "7d44e4aa9fa15a355aafedceb272ce56ef42326988c823733b308a2962e80768",
+      "delta": "2d73bd7ca7b7513046b5cc717093a7b297caef1d6de26fc420ccc82786753633"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_live.py",
+      "sha256": "b932e648e78725ced0026b84197bad0e91a208c8d322927f10c717a9bb2ae386",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_live_idor.py",
+      "sha256": "9038ccfc767e7abcd7523878cacf08fc91f88223be38119ebbf793c088fb054b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_live_uvicorn.py",
+      "sha256": "dd14ee800d4cc52d520a3fd487e4912e93c85f63d74d046a660ccee6ef8cc427",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_websocket_routes.py",
+      "sha256": "5382065ba8992c3a0fcf650e0b924414ceda29d01e598fd50ff7018fb61bd6da",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_entrypoints.py",
+      "sha256": "df40569c6561b1b6ea876e44d47cb21b48b18d498258dcf97c1e7bb22f91cb21",
+      "delta": "359bb7f56bc683cddfc292ba422e99d34a98f174b96cde6d58fcf3fb59513bbb"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "4cf0f898aad31233c2a80d25c71328c82caec9de986eb6c2a350586a47be1036",
+      "delta": "e8905860a3d2cf0568f45cc51d1b1fc88d5d3b5ffc7abcbaae3aaa9de51a25da"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-live-channel-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-live-channel-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-live-channel-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-live-channel-r1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-live-channel-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-live-channel.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-live-channel-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-live-channel-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-live-channel-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-live-channel-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-live-channel-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-live-channel-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-live-channel-r1-review-carried.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-live-channel-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-live-channel-review-carried.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/spikes/S-2.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

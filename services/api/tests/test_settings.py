@@ -136,6 +136,14 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "spike_s2_frame_max_bytes": (int, 256),
     "spike_s2_connections_max": (int, 4),
     "spike_s2_connection_max_seconds": (int, 10800),
+    # Live channel (W14e, wp4-live-channel): proposals
+    "ws_auth_timeout_seconds": (int, 5),
+    "ws_idle_seconds": (int, 75),
+    "ws_max_frame_bytes": (int, 2048),
+    "ws_rate_frames": (int, 20),
+    "ws_rate_window_seconds": (int, 10),
+    "ws_max_subscriptions": (int, 8),
+    "ws_listen_retry_seconds": (int, 5),
     # Trust (W10, wp9-report-block-admin)
     "report_review_hours": (int, 24),
     "admin_token_minutes": (int, 15),
@@ -178,7 +186,8 @@ def test_exactly_the_expected_keys() -> None:
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
     # + 10 erasure keys + 2 metrics keys (W12b) + 1 notify schedule key (W12a)
     # + 5 push keys (W14c), + 1 email sender key (W14d), + 10 moment-job keys (W15b, W15f)
-    assert len(names) == 119
+    # + 7 live channel keys (W14e)
+    assert len(names) == 126
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

@@ -130,6 +130,9 @@ def container_for(world: World, *, google: bool = True) -> Container:
         exports=getattr(world, "exports", None),
         # W12b: a world with a ``metrics`` service answers the admin metrics; any other 503.
         metrics=getattr(world, "metrics", None),
+        # W14e: a ``LiveWorld`` carries the live hub (``live_hub``); any other world closes
+        # /v1/live with 1013.
+        live=getattr(world, "live_hub", None),
     )
 
 

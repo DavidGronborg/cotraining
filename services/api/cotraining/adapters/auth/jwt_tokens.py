@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
@@ -86,21 +86,30 @@ class AccessTokenService:
     def verify(self, token: str) -> UUID:
         """The user id of a valid member token; ``InvalidAccessToken`` otherwise, also for an
         admin token."""
-        user_id, admin = self._verify(token)
+        user_id, admin, _ = self._verify(token)
         if admin:
             raise InvalidAccessToken("an admin token is not a member token")
         return user_id
 
+    def verify_with_expiry(self, token: str) -> tuple[UUID, datetime]:
+        """``verify``'s user id and the token's ``exp`` as an aware UTC instant: the live channel
+        closes its socket then (ARCHITECTURE 4, W14e). Refuses exactly what ``verify`` refuses."""
+        user_id, admin, exp = self._verify(token)
+        if admin:
+            raise InvalidAccessToken("an admin token is not a member token")
+        return user_id, datetime.fromtimestamp(exp, tz=UTC)
+
     def verify_admin(self, token: str) -> UUID:
         """The user id of a valid admin token; ``InvalidAccessToken`` otherwise, also for a
         member token."""
-        user_id, admin = self._verify(token)
+        user_id, admin, _ = self._verify(token)
         if not admin:
             raise InvalidAccessToken("not an admin token")
         return user_id
 
-    def _verify(self, token: str) -> tuple[UUID, bool]:
-        """The user id and whether the token carries the admin claim (exactly ``true``)."""
+    def _verify(self, token: str) -> tuple[UUID, bool, int]:
+        """The user id, whether the token carries the admin claim (exactly ``true``) and its
+        ``exp``."""
         try:
             header = jwt.get_unverified_header(token)
             kid = header.get("kid")
@@ -126,7 +135,7 @@ class AccessTokenService:
                 raise InvalidAccessToken("expired")
             if ADMIN_CLAIM in claims and claims[ADMIN_CLAIM] is not True:
                 raise InvalidAccessToken("malformed admin claim")
-            return UUID(str(claims["sub"])), ADMIN_CLAIM in claims
+            return UUID(str(claims["sub"])), ADMIN_CLAIM in claims, exp
         except InvalidAccessToken:
             raise
         except (jwt.PyJWTError, ValueError, TypeError, KeyError):

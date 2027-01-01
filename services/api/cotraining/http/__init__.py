@@ -20,6 +20,9 @@ port is the no-op until David decides Q-P8 (W12b).
 token and membership).
 ``/spike/s2/ws`` is the S-2 spike's synthetic WebSocket echo, refused unless
 ``COTRAINING_SPIKE_S2=on`` and never in the schema (W8, docs/spikes/S-2.md).
+``/v1/live`` is the live channel's WebSocket (W14e, wp4-live-channel; ``cotraining.http.live``):
+first-frame auth, membership per subscription, ids and states only; outside the schema too, so the
+app's ``description`` (``LIVE_NOTE``) names it in the generated contract.
 ``create_app`` takes the container provider, so tests wire fakes; the module-level ``app``
 (``production_app``) builds the production graph lazily
 (``cotraining.composition.LazyContainer``), so importing it needs no configuration.
@@ -44,6 +47,7 @@ from cotraining.http import (
     chat,
     checkin,
     invites,
+    live,
     me,
     nudges,
     pacts,
@@ -56,6 +60,14 @@ from cotraining.http.crash import CrashReportMiddleware
 
 TITLE = "CoTraining API"
 VERSION = "0.0.0"
+LIVE_NOTE = (
+    "The live channel is a WebSocket at `/v1/live`, outside this schema (W14e, wp4-live-channel; "
+    'documented in services/api/AGENTS.md, "Live channel"). The first frame authenticates with '
+    "the access token, never the URL; each subscribe is checked like the pact and session routes; "
+    "frames carry ids and states only. It is a hint channel: after any reconnect, read the state "
+    "with `GET /v1/sessions/{session_id}`, `GET /v1/pacts/{pact_id}/weeks/current` and "
+    "`GET /v1/pacts/{pact_id}/timeline`."
+)
 
 
 class HealthResponse(BaseModel):
@@ -81,7 +93,7 @@ def create_app(
 
     ``crash_reporter`` receives one closed event per unhandled exception (the no-op by default).
     """
-    application = FastAPI(title=TITLE, version=VERSION)
+    application = FastAPI(title=TITLE, version=VERSION, description=LIVE_NOTE)
     application.add_middleware(
         CrashReportMiddleware,
         reporter=crash_reporter or NoopCrashReporter(),
@@ -109,6 +121,7 @@ def create_app(
     application.include_router(admin.router)
     application.include_router(chat.router)
     application.include_router(spike_s2.router)
+    application.include_router(live.router)
     return application
 
 

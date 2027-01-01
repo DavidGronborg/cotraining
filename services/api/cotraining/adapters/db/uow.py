@@ -9,7 +9,8 @@ so they share the transaction; so do the game projections through ``stats`` (W7)
 unit's ``Settings`` because the projection hook folds with them, reports, blocks and legal
 holds through ``trust`` (W10), ``erasure`` and ``exports`` (W10), nudges and call-outs
 through ``nudges`` (W12a), the pair chat's timeline items through ``chat`` (W12a), and
-the moments drawn at Start through ``snap_moments`` (W12a), which only inserts.
+the moments drawn at Start through ``snap_moments`` (W12a), which only inserts. ``notify``
+queues the live channel's ``pg_notify`` in the same transaction (W14e, wp4-live-channel).
 """
 
 from __future__ import annotations
@@ -45,6 +46,8 @@ _INSERT_EVENT = text(
     bindparam("payload", type_=JSONB()),
     bindparam("occurred_at", type_=DateTime(timezone=True)),
 )
+
+_NOTIFY = text("SELECT pg_notify(:channel, :payload)")
 
 
 class SqlUnitOfWork:
@@ -149,6 +152,13 @@ class SqlUnitOfWork:
             },
         )
         return int(result.scalar_one())
+
+    async def notify(self, channel: str, payload: str) -> None:
+        """``pg_notify`` on this transaction's connection: delivered on commit only (W14e).
+
+        ``pg_notify`` needs no grant: ``ct_api`` and ``ct_jobs`` both call it, and no revision
+        revokes it (``tests/db/test_live_notify.py``)."""
+        await self.connection.execute(_NOTIFY, {"channel": channel, "payload": payload})
 
     async def commit(self) -> None:
         if self._transaction is None:

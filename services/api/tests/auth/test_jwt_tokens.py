@@ -157,3 +157,30 @@ def test_a_tampered_or_forged_admin_claim_is_refused() -> None:
         service.verify_admin(odd)
     with pytest.raises(InvalidAccessToken):
         service.verify(odd)
+
+
+# --- The live channel's accessor (W14e, wp4-live-channel) --------------------------------------
+
+
+def test_verify_with_expiry_returns_the_user_and_the_exp_instant() -> None:
+    clock = SettableClock(NOW)
+    service = _service(SigningKeys(_key(), None), clock)
+    issued = service.issue(USER)
+    user, expires_at = service.verify_with_expiry(issued)
+    assert user == USER
+    assert expires_at == NOW + timedelta(minutes=DEFAULTS.access_token_minutes)
+    assert expires_at.tzinfo is UTC
+    clock.advance(timedelta(minutes=DEFAULTS.access_token_minutes))
+    with pytest.raises(InvalidAccessToken):
+        service.verify_with_expiry(issued)
+
+
+def test_verify_with_expiry_refuses_an_admin_and_a_tampered_token() -> None:
+    service = _service(SigningKeys(_key(), None), SettableClock(NOW))
+    with pytest.raises(InvalidAccessToken):
+        service.verify_with_expiry(service.issue_admin(USER))
+    issued = service.issue(USER)
+    with pytest.raises(InvalidAccessToken):
+        service.verify_with_expiry(issued[:-2] + ("A" if issued[-2] != "A" else "B") + issued[-1])
+    with pytest.raises(InvalidAccessToken):
+        service.verify_with_expiry("not-a-token")

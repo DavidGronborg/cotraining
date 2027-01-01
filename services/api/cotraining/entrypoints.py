@@ -15,6 +15,7 @@ from types import ModuleType
 import uvicorn
 
 from cotraining.jobs import media, moment, tick
+from cotraining.settings import DEFAULTS
 
 ROLES = ("api", "tick", "moment", "media")
 JOB_MODULES: dict[str, ModuleType] = {"tick": tick, "moment": moment, "media": media}
@@ -41,6 +42,8 @@ def _run_api() -> int:
         port=int(os.environ.get("PORT", "8000")),
         proxy_headers=True,
         forwarded_allow_ips=forwarded_allow_ips(),
+        # The live channel's frame cap at the library, before the app reads a byte (W14e).
+        ws_max_size=DEFAULTS.ws_max_frame_bytes,
     )
     return 0
 

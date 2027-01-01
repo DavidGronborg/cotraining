@@ -7,7 +7,7 @@ and a test will fail if it wires a seeded source (T7).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
@@ -125,6 +125,13 @@ class UnitOfWork(Protocol):
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
+
+    async def notify(self, channel: str, payload: str) -> None:
+        """Queue one notification on ``channel`` in this transaction (W14e, wp4-live-channel).
+
+        Postgres delivers it to listeners on commit only, never after a rollback; only
+        ``run_command`` calls it, through ``cotraining.app.live.signals.publish``."""
+        ...
 
 
 # --- Identity (W3, wp1-identity-api) -----------------------------------------------------------
@@ -1491,3 +1498,22 @@ class CrashReporter(Protocol):
     environment, never from the repository."""
 
     def report(self, event: CrashEvent) -> None: ...
+
+
+# --- Live channel (W14e, wp4-live-channel) ----------------------------------------------------
+
+
+class NotificationSource(Protocol):
+    """One replica's subscription to the live channel's notifications (ARCHITECTURE 4, ADR-02).
+
+    ``start`` begins delivering every notification payload to ``on_payload`` on the caller's event
+    loop and calls ``on_gap`` after a lost connection is restored, because notifications sent in
+    the gap are lost; ``stop`` ends it. The adapter is ``cotraining.adapters.db.listen.PgListener``
+    (one ``LISTEN`` connection per replica); tests use ``tests.fakes.FakeNotificationSource``.
+    """
+
+    async def start(
+        self, on_payload: Callable[[str], None], on_gap: Callable[[], None]
+    ) -> None: ...
+
+    async def stop(self) -> None: ...

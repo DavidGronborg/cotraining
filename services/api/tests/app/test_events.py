@@ -10,8 +10,9 @@ from typing import cast
 import pytest
 
 from cotraining.app.events import EventCountError, NewEvent, run_command
+from cotraining.app.live.signals import LIVE_CHANNEL, encode, signals_for
 from cotraining.app.ports import UnitOfWork, UserRecord
-from tests.fakes import FakeUnitOfWork, FixedClock, InMemoryIdentityStore
+from tests.fakes import FakeLiveBus, FakeUnitOfWork, FixedClock, InMemoryIdentityStore
 
 AT = datetime(2026, 12, 21, 9, 30, tzinfo=UTC)
 PACT = uuid.UUID(int=1)
@@ -190,3 +191,137 @@ async def test_projection_writes_commit_with_the_event() -> None:
 
     assert await store.get_user(user.id) == user
     assert uow.appended == [(EVENT, AT)]
+
+
+# --- The live channel's publish hook (W14e, wp4-live-channel) ----------------------------------
+
+ERASURE = NewEvent(
+    type="user_erasure_requested",
+    pact_id=None,
+    actor_id=ACTOR,
+    payload={"user_id": str(ACTOR)},
+)
+
+
+class _OrderedUnit(FakeUnitOfWork):
+    """A fake unit that records the order of ``append``, ``notify`` and ``commit``."""
+
+    def __init__(self, bus: FakeLiveBus) -> None:
+        super().__init__(live=bus)
+        self.calls: list[str] = []
+
+    async def append(self, event: NewEvent, occurred_at: datetime) -> int:
+        self.calls.append("append")
+        return await super().append(event, occurred_at)
+
+    async def notify(self, channel: str, payload: str) -> None:
+        self.calls.append("notify")
+        await super().notify(channel, payload)
+
+    async def commit(self) -> None:
+        self.calls.append("commit")
+        await super().commit()
+
+
+async def test_a_committed_command_publishes_its_signal_after_the_projection() -> None:
+    bus = FakeLiveBus()
+    uow = _OrderedUnit(bus)
+
+    async def handler(_: UnitOfWork) -> tuple[str, NewEvent]:
+        return "done", ERASURE
+
+    await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert uow.calls == ["append", "notify", "commit"]
+    assert bus.published == [(LIVE_CHANNEL, encode(*signals_for(ERASURE)))]
+
+
+async def test_an_event_the_table_does_not_name_publishes_nothing() -> None:
+    bus = FakeLiveBus()
+    uow = FakeUnitOfWork(live=bus)
+
+    async def handler(_: UnitOfWork) -> tuple[str, NewEvent]:
+        return "done", EVENT
+
+    await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert uow.committed
+    assert bus.published == []
+
+
+async def test_a_rolled_back_command_publishes_nothing() -> None:
+    bus = FakeLiveBus()
+    uow = FakeUnitOfWork(live=bus)
+
+    async def handler(_: UnitOfWork) -> tuple[str, NewEvent]:
+        raise LookupError("synthetic failure after building the event")
+
+    with pytest.raises(LookupError):
+        await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert uow.rolled_back
+    assert bus.published == []
+
+
+async def test_a_commit_that_fails_publishes_nothing() -> None:
+    bus = FakeLiveBus()
+
+    class _FailingCommit(FakeUnitOfWork):
+        async def commit(self) -> None:
+            raise ConnectionError("synthetic commit failure")
+
+    uow = _FailingCommit(live=bus)
+
+    async def handler(_: UnitOfWork) -> tuple[str, NewEvent]:
+        return "done", ERASURE
+
+    with pytest.raises(ConnectionError):
+        await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert uow.rolled_back
+    assert bus.published == []
+
+
+async def test_a_rollback_clears_the_pending_notifications() -> None:
+    """The fake's rollback, on its own: run_command notifies, the commit fails before it
+    publishes, run_command rolls back, and a later commit of the same unit publishes nothing.
+    Without the clear in ``FakeUnitOfWork.rollback`` the later commit would publish ERASURE."""
+    bus = FakeLiveBus()
+
+    class _FailOnce(FakeUnitOfWork):
+        failed = False
+
+        async def commit(self) -> None:
+            if not self.failed:
+                self.failed = True
+                raise ConnectionError("synthetic commit failure")
+            await super().commit()
+
+    uow = _FailOnce(live=bus)
+
+    async def handler(_: UnitOfWork) -> tuple[str, NewEvent]:
+        return "done", ERASURE
+
+    with pytest.raises(ConnectionError):
+        await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert uow.rolled_back
+    assert uow.notified == []
+    await uow.commit()
+    assert bus.published == []
+
+
+async def test_a_handler_may_not_notify() -> None:
+    bus = FakeLiveBus()
+    uow = FakeUnitOfWork(live=bus)
+
+    async def handler(inner: UnitOfWork) -> tuple[str, NewEvent]:
+        with contextlib.suppress(EventCountError):
+            await inner.notify(LIVE_CHANNEL, "{}")
+        return "done", ERASURE
+
+    with pytest.raises(EventCountError):
+        await run_command(lambda: uow, FixedClock(AT), handler)
+
+    assert not uow.committed
+    assert bus.published == []

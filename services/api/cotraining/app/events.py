@@ -11,6 +11,8 @@ event, appends one itself, or commits or rolls back itself raises ``EventCountEr
 transaction rolls back; so does any exception, projection writes included. After the append and
 before the commit, ``cotraining.app.stats.projector.project`` feeds the game projections from the
 event in the same transaction (W7, wp6-projections-stats-api); a handler never touches them.
+Then ``cotraining.app.live.signals.publish`` queues the live channel's ``pg_notify`` from the same
+event (W14e, wp4-live-channel), delivered on commit only; a handler's ``notify`` is refused.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from types import TracebackType
 from typing import Self
 from uuid import UUID
 
+from cotraining.app.live.signals import publish
 from cotraining.app.ports import (
     ChatStore,
     Clock,
@@ -59,7 +62,8 @@ class EventCountError(RuntimeError):
 class _HandlerView:
     """The unit of work as a handler sees it: appends are counted, the boundary is the helper's.
 
-    It forwards the projection ports only; ``append``, ``commit`` and ``rollback`` are refused.
+    It forwards the projection ports only; ``append``, ``commit``, ``rollback`` and ``notify``
+    (W14e) are refused.
     """
 
     def __init__(self, uow: UnitOfWork) -> None:
@@ -134,6 +138,10 @@ class _HandlerView:
         self.ended = True
         raise EventCountError("run_command rolls back; a handler never ends its transaction")
 
+    async def notify(self, channel: str, payload: str) -> None:
+        self.ended = True
+        raise EventCountError("run_command publishes the live channel; a handler never notifies")
+
 
 async def run_command[T](
     uow_factory: Callable[[], UnitOfWork],
@@ -156,6 +164,7 @@ async def run_command[T](
                 )
             seq = await uow.append(event, occurred_at)
             await project(uow, event, seq, occurred_at)
+            await publish(uow, event)
             await uow.commit()
         except BaseException:
             await uow.rollback()

@@ -6,6 +6,7 @@ import pytest
 import uvicorn
 
 from cotraining import entrypoints
+from cotraining.settings import Settings
 
 
 @pytest.mark.parametrize("role", ["tick", "moment", "media"])
@@ -45,6 +46,7 @@ def test_api_role_runs_uvicorn_on_the_http_app(monkeypatch: pytest.MonkeyPatch) 
             "port": 8123,
             "proxy_headers": True,
             "forwarded_allow_ips": "127.0.0.1",
+            "ws_max_size": Settings().ws_max_frame_bytes,
         }
     ]
 

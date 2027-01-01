@@ -201,6 +201,16 @@ class Settings:
     spike_s2_connections_max: int = 4  # W8 spike-s2 decision 2: open spike sockets per process
     spike_s2_connection_max_seconds: int = 10800  # W8 spike-s2 decision 2: 3 h cap per socket
 
+    # --- Live channel (W14e, wp4-live-channel; ARCHITECTURE 4, T11): see docs/DECISIONS.md W14e;
+    # proposals. ws_heartbeat_seconds and ws_max_connections_per_user above are TECH-SPEC keys ---
+    ws_auth_timeout_seconds: int = 5  # ARCHITECTURE 4: an unauthenticated socket closes (proposal)
+    ws_idle_seconds: int = 75  # no client frame for three heartbeats closes the socket (proposal)
+    ws_max_frame_bytes: int = 2048  # largest client frame, also uvicorn's ws_max_size (proposal)
+    ws_rate_frames: int = 20  # client frames allowed per rate window (proposal)
+    ws_rate_window_seconds: int = 10  # the sliding window of ws_rate_frames (proposal)
+    ws_max_subscriptions: int = 8  # topics one socket may follow at once (proposal)
+    ws_listen_retry_seconds: int = 5  # the LISTEN connection's retry and probe interval (proposal)
+
     # --- Trust (W10, wp9-report-block-admin): see docs/DECISIONS.md W10 decisions ---
     report_review_hours: int = 24  # SPEC:220 AC-9.1: a report is reviewed within 24 hours
     admin_token_minutes: int = 15  # ARCHITECTURE 6: the admin token's lifetime, no refresh
