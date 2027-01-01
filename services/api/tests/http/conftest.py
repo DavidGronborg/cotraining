@@ -15,6 +15,7 @@ from cotraining.app.checkin.commands import CheckInService
 from cotraining.app.notify.service import NudgeService
 from cotraining.app.pact.commands import NoLiveSession, PactService
 from cotraining.app.planning.commands import PlanningService
+from cotraining.app.snaps.commands import SnapService
 from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.composition import Container
@@ -111,6 +112,12 @@ def _chat(world: World) -> ChatService:
     )
 
 
+def _snaps(world: World) -> SnapService | None:
+    """The world's snap service (W14a); ``None`` for any other world (503 on /v1/media)."""
+    found = getattr(world, "snaps", None)
+    return found if isinstance(found, SnapService) else None
+
+
 def container_for(world: World, *, google: bool = True) -> Container:
     configured = {"apple", "google"} if google else {"apple"}
     return Container(
@@ -133,6 +140,8 @@ def container_for(world: World, *, google: bool = True) -> Container:
         # W14e: a ``LiveWorld`` carries the live hub (``live_hub``); any other world closes
         # /v1/live with 1013.
         live=getattr(world, "live_hub", None),
+        # W14a: a ``SnapWorld`` carries the snap service; any other world answers 503 on /v1/media.
+        snaps=_snaps(world),
     )
 
 

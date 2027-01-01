@@ -122,6 +122,11 @@ class UnitOfWork(Protocol):
         """The moments drawn at Start, write-only (W12a, wp4-session-start-draw; AC-4.6)."""
         ...
 
+    @property
+    def snaps(self) -> SnapStore:
+        """The stored snaps: upload intent and completion (W14a, wp4-media-pipeline)."""
+        ...
+
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
@@ -910,9 +915,13 @@ class CaptureProbe(Protocol):
 
 class WarmProcessor(Protocol):
     """Processes a moment's uploaded pair while the job waits out its window (ADR-03; W15b
-    decision 8). The media job stays the backstop."""
+    decision 8). The media job stays the backstop. ``process`` never waits for the work it
+    starts (integration round 3 of W14a, rework F-M1); ``settle`` ends or abandons that work by
+    ``until``, the pass's deadline, and never raises."""
 
     async def process(self, moment_id: UUID) -> None: ...
+
+    async def settle(self, until: datetime) -> None: ...
 
 
 class LiveSessionProbe(Protocol):
@@ -1442,15 +1451,16 @@ class LegalHold(Protocol):
 
 
 class BlobEraser(Protocol):
-    """Removes a user's blobs at once on ``DELETE /v1/me`` (AC-9.2). No blob exists before the
-    WP4 gate (D6): production wires ``NoBlobsYet``; tests a recording fake."""
+    """Removes a user's blobs at once on ``DELETE /v1/me`` (AC-9.2), in both containers.
+    Production wires ``cotraining.adapters.azure.blobs.AzureBlobEraser`` when a storage account is
+    configured (W14a, wp4-media-pipeline) and ``NoBlobsYet`` otherwise; tests a recording fake."""
 
     async def erase_user_blobs(self, user_id: UUID) -> int: ...
 
 
 class ExportSink(Protocol):
     """Where an export zip is kept until it expires. A local-file adapter and an in-memory fake
-    exist; the blob adapter is the WP4 follow-up (D6)."""
+    exist; the blob adapter is a named follow-up of W14a (``wp4-media-pipeline``)."""
 
     async def put(self, key: str, data: bytes) -> None: ...
 
@@ -1460,10 +1470,176 @@ class ExportSink(Protocol):
 
 
 class AssetRetention(Protocol):
-    """Day-91 media expiry (AC-9.3) behind a port: no ``media_assets`` table exists before WP4,
-    so only a fake implements it; it must skip every asset ``held`` names."""
+    """Day-91 media expiry (AC-9.3) behind a port: ``cotraining.adapters.db.snaps.
+    SqlAssetRetention`` expires ready snaps (revision 0016, W14a) and deletes their renditions; it
+    must skip every snap ``held`` names, by the snap or by its owner."""
 
     async def expire_due(self, now: datetime, held: LegalHold) -> int: ...
+
+
+# --- Media (W14a, wp4-media-pipeline; AC-4.1 to AC-4.4) ---------------------------------------
+
+# The two private containers of the storage account (``infra/main.bicep``): raw uploads, kept a
+# day by the lifecycle rule, and the processed renditions partners read.
+UPLOADS = "uploads"
+PROOFS = "proofs"
+# The legal-hold subject kind of a snap (no hold of this kind can be placed yet, W14a item 8).
+HOLD_SNAP = "snap"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SignedUrl:
+    """A short-lived signed URL for one blob. ``repr`` hides it: a SAS URL is a bearer
+    credential and never goes in a log line (THREAT-MODEL T5/T6)."""
+
+    url: str
+    expires_at: datetime
+
+    def __repr__(self) -> str:
+        return f"SignedUrl(expires_at={self.expires_at.isoformat()})"
+
+
+@dataclass(frozen=True, slots=True)
+class BlobInfo:
+    """What the store says about a blob: its size in bytes and its stored content type."""
+
+    size: int
+    content_type: str | None
+
+
+class BlobMissing(Exception):
+    """The blob does not exist."""
+
+
+class BlobTooLarge(Exception):
+    """The blob is larger than the caller allows."""
+
+
+class BlobStore(Protocol):
+    """The blob store (ARCHITECTURE 2.2, the ``BlobStore`` port). Its methods block on the
+    network: the application calls them through ``asyncio.to_thread`` (``services/api/AGENTS.md``).
+
+    ``upload_url`` signs one blob for create and write only, ``read_url`` one blob for read only;
+    both are user-delegation SAS, never an account key (AC-4.1, AC-4.4)."""
+
+    def upload_url(
+        self, container: str, name: str, content_type: str, expires_at: datetime
+    ) -> SignedUrl: ...
+
+    def read_url(self, container: str, name: str, expires_at: datetime) -> SignedUrl: ...
+
+    def stat(self, container: str, name: str) -> BlobInfo | None:
+        """The blob's size and type, or ``None`` when it does not exist."""
+        ...
+
+    def download(self, container: str, name: str, max_bytes: int) -> bytes:
+        """The blob's bytes; ``BlobTooLarge`` above ``max_bytes``, ``BlobMissing`` if absent."""
+        ...
+
+    def put(self, container: str, name: str, data: bytes, content_type: str) -> None: ...
+
+    def delete(self, container: str, name: str) -> None:
+        """Delete the blob; a missing blob is not an error."""
+        ...
+
+    def delete_prefix(self, container: str, prefix: str) -> int:
+        """Delete every blob whose name starts with ``prefix``; return how many."""
+        ...
+
+
+class MediaWakeup(Protocol):
+    """Wakes the media job (the ``media-jobs`` queue, KEDA). A message only wakes it: the
+    ``snaps`` rows are the work list, so a lost message loses no snap. Blocking calls."""
+
+    def wake(self, delay_seconds: int = 0) -> None:
+        """Post one wake-up message, invisible for ``delay_seconds`` (0: at once); the job's
+        re-wake delays it by the retry backoff (rework round 1, F-m7)."""
+        ...
+
+    def drain(self) -> int:
+        """Delete the waiting wake-up messages; return how many (the job, before it claims)."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class SnapRecord:
+    """A ``snaps`` row (revision 0016). ``side`` and ``status`` are ``cotraining.domain.snaps``
+    codes; the three blob columns are names inside the private containers, never a URL."""
+
+    id: UUID
+    user_id: UUID
+    planned_session_id: UUID
+    side: str
+    status: str
+    content_type: str
+    created_at: datetime
+    upload_expires_at: datetime
+    byte_size: int | None = None
+    upload_blob: str | None = None
+    display_blob: str | None = None
+    thumb_blob: str | None = None
+    attempts: int = 0
+    failure_code: str | None = None
+    uploaded_at: datetime | None = None
+    ready_at: datetime | None = None
+    expired_at: datetime | None = None
+
+
+class SnapStore(Protocol):
+    """The ``snaps`` rows in the command's own transaction, as ``ct_api`` (W14a)."""
+
+    async def insert(self, snap: SnapRecord) -> None: ...
+
+    async def get(self, snap_id: UUID) -> SnapRecord | None: ...
+
+    async def lock(self, snap_id: UUID) -> SnapRecord | None:
+        """The snap, row-locked until the transaction ends."""
+        ...
+
+    async def count_open(self, session_id: UUID, side: str, now: datetime) -> int:
+        """The session's snaps of ``side`` that count against the per-side cap at ``now``: not
+        ``rejected``, and not an upload URL that expired unused (``counts_toward_cap``)."""
+        ...
+
+    async def mark_uploaded(self, snap_id: UUID, byte_size: int, at: datetime) -> bool:
+        """``pending_upload -> uploaded``; ``False`` when the snap was not pending."""
+        ...
+
+    async def mark_rejected(self, snap_id: UUID, code: str) -> bool:
+        """``pending_upload -> rejected`` with ``code``, the upload name cleared."""
+        ...
+
+
+class MediaClaims(Protocol):
+    """The media job's claims on ``snaps``, as ``ct_jobs``, each in its own transaction.
+
+    A claim is conditional (TECH-SPEC ADR-03): it takes ``uploaded`` rows whose last claim is
+    older than ``backoff_seconds`` (a snap released for a retry waits, rework round 2, F-M1), and
+    ``processing`` rows whose claim is older than the lease, with ``FOR UPDATE SKIP LOCKED``, so two
+    executions never take the same row; it counts the attempt. Every later write is conditional on
+    ``processing`` and returns whether it changed the row."""
+
+    async def claim(
+        self, now: datetime, lease_seconds: int, limit: int, backoff_seconds: int = 0
+    ) -> Sequence[SnapRecord]: ...
+
+    async def erasure_requested(self, user_id: UUID) -> bool:
+        """Whether the snap owner's account deletion is requested (``users.erasure_requested_at``):
+        the job then writes no rendition of theirs and deletes what it wrote (F-C1)."""
+        ...
+
+    async def finish_ready(self, snap_id: UUID, display: str, thumb: str, at: datetime) -> bool:
+        """``processing -> ready`` with the rendition names; the upload name cleared. ``False``
+        also when the owner's account deletion is requested (rework round 2, F-C1)."""
+        ...
+
+    async def release_retry(self, snap_id: UUID, code: str) -> bool:
+        """``processing -> uploaded`` for another try, with the last failure's code."""
+        ...
+
+    async def mark_failed(self, snap_id: UUID, code: str) -> bool:
+        """``processing -> failed`` with ``code``, the upload name cleared."""
+        ...
 
 
 class MetricsReader(Protocol):

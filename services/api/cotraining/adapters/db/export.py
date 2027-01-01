@@ -9,6 +9,8 @@ through ``ct_export_events(:user_id)`` (revision 0010), so ``ct_api`` keeps no S
 Since W12n (``wp9-export-chat-messages``) the export also holds the user's own chat messages and
 reactions (``timeline_items`` where the user is the actor; never the partner's) and the nudges and
 call-outs the user sent or received (``partner_nudges``, with ``sent_by_me`` instead of either id).
+Since W14a (``wp4-media-pipeline``) it holds the user's own snaps' metadata (``snaps``: side,
+status and instants, never a blob name or URL); the image bytes are a named follow-up.
 ``EXPORTED`` and ``NOT_EXPORTED`` say, for every table of the personal-data map, which group reads
 it or why none does.
 """
@@ -120,6 +122,14 @@ _GROUPS: tuple[tuple[str, str, str], ...] = (
         "created_at FROM partner_nudges WHERE sender_id = :user_id OR recipient_id = :user_id "
         "ORDER BY created_at, id",
     ),
+    # The user's own snaps (W14a, wp4-media-pipeline): metadata only, never a blob name or a URL;
+    # the images themselves are a named follow-up (DECISIONS W14a item 7).
+    (
+        "snaps",
+        "snap",
+        "SELECT id, planned_session_id, side, status, created_at, uploaded_at, ready_at, "
+        "expired_at FROM snaps WHERE user_id = :user_id ORDER BY created_at, id",
+    ),
     (
         "events",
         "event",
@@ -148,6 +158,7 @@ EXPORTED: Mapping[str, tuple[str, str]] = {
     "forfeit_entries": ("game", "forfeit_entries"),
     "timeline_items": ("chat", "timeline_items"),
     "partner_nudges": ("nudges", "partner_nudges"),
+    "snaps": ("snaps", "snaps"),
 }
 NOT_EXPORTED: Mapping[str, str] = {
     "refresh_tokens": "a sign-in credential (a token hash), never handed out",

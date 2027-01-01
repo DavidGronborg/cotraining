@@ -6,6 +6,12 @@ so ``GET /health``, the OpenAPI dump and the compose smoke run with no configura
 ``COTRAINING_DATABASE_URL`` or ``COTRAINING_JWT_SIGNING_KEY`` makes every route that needs the
 graph answer 503 (W3 decision 10). It wires the system clock and ``secrets``-based ids and never a
 seeded random source (T7).
+
+Storage (W14a, wp4-media-pipeline): with ``CT_STORAGE_ACCOUNT`` set, one ``AzureBlobStore`` (a
+user-delegation-key signer over the managed identity), ``AzureBlobEraser`` and
+``AzureQueueWakeup`` are built when the graph is; building them opens no connection (the first
+blob call does). Without it the media routes answer 503, erasure wires ``NoBlobsYet`` and the
+retention tick has no media step.
 """
 
 from __future__ import annotations
@@ -33,8 +39,13 @@ from cotraining.adapters.auth.email_logging import LoggingEmailSender
 from cotraining.adapters.auth.ids import Uuid7Ids
 from cotraining.adapters.auth.jwt_tokens import AccessTokenService
 from cotraining.adapters.auth.providers import APPLE, GOOGLE, JwksProviderVerifier, https_jwks
+from cotraining.adapters.azure import config as azure_config
+from cotraining.adapters.azure.blobs import AzureBlobEraser, AzureBlobStore, blob_service
+from cotraining.adapters.azure.config import CLIENT_ID_ENV, STORAGE_ACCOUNT_ENV
+from cotraining.adapters.azure.queue import AzureQueueWakeup
 from cotraining.adapters.blobs import NoBlobsYet
 from cotraining.adapters.crash import NoopCrashReporter
+from cotraining.adapters.db.captures import SqlCaptureProbe
 from cotraining.adapters.db.config import database_configured, erasure_database_url, export_dir
 from cotraining.adapters.db.engine import create_engine, create_engine_from_env
 from cotraining.adapters.db.listen import PgListener
@@ -42,6 +53,7 @@ from cotraining.adapters.db.metrics import SqlMetricsReader
 from cotraining.adapters.db.moment_jobs import SqlMomentJobStore
 from cotraining.adapters.db.outbox import SqlOutboxDrainUnit
 from cotraining.adapters.db.retention import SqlRetentionUnit
+from cotraining.adapters.db.snaps import SqlAssetRetention, SqlMediaClaims
 from cotraining.adapters.db.uow import SqlUnitOfWork
 from cotraining.adapters.export_files import LocalFileExportSink
 from cotraining.adapters.legal_hold import SqlLegalHold
@@ -60,7 +72,6 @@ from cotraining.app.moment.service import (
     MomentPass,
     MomentService,
     NeverAcks,
-    NoCaptureYet,
     NoWarmProcessing,
 )
 from cotraining.app.moment.wake import MomentWakeStep
@@ -71,14 +82,21 @@ from cotraining.app.pact.commands import PactService
 from cotraining.app.planning.commands import PlanningService
 from cotraining.app.planning.tick import PlanningTick
 from cotraining.app.ports import (
+    AssetRetention,
+    BlobEraser,
     Clock,
     CrashReporter,
     EmailSender,
     ExportSink,
     LegalHold,
+    MediaWakeup,
     PushSender,
+    WarmProcessor,
 )
 from cotraining.app.retention.tick import RetentionTick
+from cotraining.app.snaps.commands import SnapService
+from cotraining.app.snaps.processor import MediaProcessor
+from cotraining.app.snaps.warm import WarmMedia
 from cotraining.app.stats.service import StatsService
 from cotraining.app.trust.commands import AdminService, ReportService
 from cotraining.settings import DEFAULTS, Settings
@@ -121,6 +139,38 @@ class Container:
     metrics: MetricsService | None = None
     # W14e (wp4-live-channel): the live channel's hub; None closes /v1/live with 1013.
     live: LiveHub | None = None
+    # W14a (wp4-media-pipeline): None (no storage account) answers 503 on /v1/media.
+    snaps: SnapService | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Storage:
+    """The Azure adapters of one configured storage account (W14a)."""
+
+    blobs: AzureBlobStore
+    eraser: AzureBlobEraser
+    wakeup: AzureQueueWakeup
+
+
+def storage(
+    clock: SystemClock, settings: Settings = DEFAULTS, environ: Mapping[str, str] | None = None
+) -> Storage | None:
+    """The storage adapters from ``CT_STORAGE_ACCOUNT``, or ``None`` when it is unset (W14a).
+
+    ``environ`` is the process environment unless a builder passes its own (the moment job's,
+    integration round 3). The managed identity's credential and the clients are built here but
+    connect on first use; no account key, connection string or SAS is read (the account has
+    shared keys off)."""
+    account = azure_config.storage_account(environ)
+    if account is None:
+        return None
+    credential = azure_config.credential(environ)
+    blobs = AzureBlobStore(blob_service(account, credential), account, clock, settings)
+    return Storage(
+        blobs=blobs,
+        eraser=AzureBlobEraser(blobs),
+        wakeup=AzureQueueWakeup(account, credential, settings),
+    )
 
 
 def legal_hold(engine: AsyncEngine) -> LegalHold:
@@ -185,6 +235,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         refresh_jwks=jwks.refresh,
     )
     ids = Uuid7Ids(clock)
+    media = storage(clock, settings)
     identity = IdentityService(
         uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
@@ -222,14 +273,28 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
         analytics=build_analytics(clock, settings),
         random=SystemRandom(),
     )
-    # DELETE /v1/me: the request phase as ct_api; no blob exists before WP4 (D6).
+    # DELETE /v1/me: the request phase as ct_api; the user's blobs in both containers go at once
+    # (W14a), or nothing without a storage account.
+    eraser: BlobEraser = NoBlobsYet() if media is None else media.eraser
     erasure = ErasureService(
         uow_factory=lambda: SqlUnitOfWork(engine, settings),
         clock=clock,
         ids=ids,
         settings=settings,
         pacts=pacts,
-        blobs=NoBlobsYet(),
+        blobs=eraser,
+    )
+    snaps = (
+        None
+        if media is None
+        else SnapService(
+            uow_factory=lambda: SqlUnitOfWork(engine, settings),
+            clock=clock,
+            ids=ids,
+            settings=settings,
+            blobs=media.blobs,
+            wakeup=media.wakeup,
+        )
     )
     exports = ExportService(
         uow_factory=lambda: SqlUnitOfWork(engine, settings),
@@ -288,6 +353,7 @@ def build_container(settings: Settings = DEFAULTS) -> Container:
             settings=settings,
             clock=clock,
         ),
+        snaps=snaps,
     )
 
 
@@ -442,26 +508,58 @@ def build_retention_tick(settings: Settings = DEFAULTS) -> RetentionTick | None:
     """The tick's retention steps (W10, AC-9.3), or ``None`` without a database.
 
     As ``build_planning_tick``: with ``COTRAINING_DATABASE_URL`` the steps connect as the tick's
-    login, ``ct_jobs``. Media expiry has no adapter before WP4 (D6), so none is wired.
+    login, ``ct_jobs``. Media expiry (``SqlAssetRetention``, W14a) runs when a storage account is
+    configured too, since it deletes the renditions; without one none is wired.
     """
     if not database_configured():
         return None
     engine = create_engine_from_env()
+    clock = SystemClock()
+    media = storage(clock, settings)
+    assets: AssetRetention | None = (
+        None if media is None else SqlAssetRetention(engine, media.blobs, settings)
+    )
     return RetentionTick(
         unit_factory=lambda: SqlRetentionUnit(engine),
-        clock=SystemClock(),
+        clock=clock,
         settings=settings,
         legal_hold=legal_hold(engine),
         exports=export_sink(),
-        assets=None,
+        assets=assets,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class MediaJob:
+    """What one media job execution needs (W14a): the wake-up to drain and the processor."""
+
+    wakeup: MediaWakeup
+    processor: MediaProcessor
+
+
+def build_media_job(settings: Settings = DEFAULTS) -> MediaJob | None:
+    """The media job's step (W14a), or ``None`` without a database or a storage account.
+
+    With ``COTRAINING_DATABASE_URL`` (hosted: ``database-url-jobs``, the ``ct_jobs`` login) and
+    ``CT_STORAGE_ACCOUNT`` it claims and processes uploaded snaps; with either missing the job
+    stays the idle heartbeat. Nothing connects at build time."""
+    if not database_configured():
+        return None
+    clock = SystemClock()
+    media = storage(clock, settings)
+    if media is None:
+        return None
+    engine = create_engine_from_env()
+    processor = MediaProcessor(
+        claims=SqlMediaClaims(engine), blobs=media.blobs, clock=clock, settings=settings
+    )
+    return MediaJob(wakeup=media.wakeup, processor=processor)
 
 
 # The moment job's doorbell (W15b): the storage account and the shared identity, from sharedEnv
 # (infra/main.bicep), and the identity endpoint Container Apps injects. Names, not secrets; the
-# identity header is a per-replica value that is never logged.
-STORAGE_ACCOUNT_ENV = "CT_STORAGE_ACCOUNT"
-CLIENT_ID_ENV = "AZURE_CLIENT_ID"
+# identity header is a per-replica value that is never logged. The first two are imported from
+# ``cotraining.adapters.azure.config``, their one definition (integration round 3, RT4).
 IDENTITY_ENDPOINT_ENV = "IDENTITY_ENDPOINT"
 IDENTITY_HEADER_ENV = "IDENTITY_HEADER"
 WAKE_ENV = (STORAGE_ACCOUNT_ENV, CLIENT_ID_ENV, IDENTITY_ENDPOINT_ENV, IDENTITY_HEADER_ENV)
@@ -476,18 +574,36 @@ def build_moment_pass(
     compose moment service stays the idle heartbeat. With it the job reads and writes as its
     login, ``ct_jobs`` (``database-url-jobs``, shared with the tick). It drains the outbox with
     the tick's ``build_outbox_drainer(build_push_sender())``, which is ``None`` while
-    ``COTRAINING_PUSH_SENDER`` is off: the snap-now row is enqueued and nothing is sent. The ack,
-    capture and warm ports are the placeholders of ``cotraining.app.moment.service`` until the
-    live channel and the media pipeline replace them (W15b decisions 6 to 8). Never a seeded
-    random source (T7). With every queue variable (``WAKE_ENV``) the pass also gets the
-    doorbell, for its relay ring at its end (W15f); without them it relays nothing. No socket is
-    opened here.
+    ``COTRAINING_PUSH_SENDER`` is off: the snap-now row is enqueued and nothing is sent. The ack
+    port is the placeholder ``NeverAcks`` until the live channel publishes ``moment.ack`` (W15b
+    decision 6). Since integration round 3 of the media pipeline (DECISIONS W14a item 22) the
+    capture probe is ``SqlCaptureProbe``, a read of ``snaps`` by the time rule of
+    ``domain.snaps.capture_span``, and with a storage account (``CT_STORAGE_ACCOUNT``) the warm
+    port is ``WarmMedia`` over the media job's ``MediaProcessor``, single flight, never
+    raising, off each moment's await path and settled by the pass's deadline, re-waking the media
+    job through ``media-jobs`` for what a run leaves behind; without one it is
+    ``NoWarmProcessing`` and the media job alone processes. Never a seeded random source (T7).
+    With every queue variable (``WAKE_ENV``) the pass also gets the doorbell, for its relay ring
+    at its end (W15f); without them it relays nothing. No socket is opened here.
     """
     if not database_configured():
         return None
     engine = create_engine_from_env()
     clock = SystemClock()
     wake = _queue_wake(settings, environ, clock)
+    media = storage(clock, settings, environ)
+    warm: WarmProcessor = (
+        NoWarmProcessing()
+        if media is None
+        else WarmMedia(
+            MediaProcessor(
+                claims=SqlMediaClaims(engine), blobs=media.blobs, clock=clock, settings=settings
+            ),
+            wakeup=media.wakeup,
+            clock=clock,
+            settings=settings,
+        )
+    )
     service = MomentService(
         uow_factory=lambda: SqlUnitOfWork(engine, settings),
         drainer=build_outbox_drainer(build_push_sender(settings, environ), settings),
@@ -495,10 +611,8 @@ def build_moment_pass(
         ids=Uuid7Ids(clock),
         settings=settings,
         acks=NeverAcks(clock, settings),
-        # PLACEHOLDER until wp4-media-pipeline: every hosted window records moment_missed (W15b
-        # decision 7).
-        probe=NoCaptureYet(),
-        warm=NoWarmProcessing(),
+        probe=SqlCaptureProbe(engine, settings),
+        warm=warm,
     )
     return MomentPass(
         store=SqlMomentJobStore(engine), service=service, clock=clock, settings=settings, wake=wake

@@ -21,8 +21,10 @@ to, and keeps every row a hold names (W10 decision 4). A step pages past held ro
 rows at the front can no longer stop the rows behind them (rework round 2, F-m4). Then media
 expiry runs through the ``AssetRetention`` port, which must skip held assets; the rule itself is
 the pure ``cotraining.domain.media_asset`` machine (``asset_expired``): day 90 after capture
-stays, day 91 goes, and viewing never deletes. Production wires no ``AssetRetention`` before
-WP4 (D6).
+stays, day 91 goes, and viewing never deletes. Since W14a (``wp4-media-pipeline``) production
+wires ``cotraining.adapters.db.snaps.SqlAssetRetention`` when a storage account is configured: it
+expires ready snaps past ``media_retention_days`` after deleting their renditions, and keeps a snap
+whose owner a hold names.
 
 Pruning is bookkeeping, as the outbox drain's delivery columns are: it writes no domain event
 (W10 decision 6). A second run finds nothing left to prune (AC-X3).

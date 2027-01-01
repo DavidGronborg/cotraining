@@ -450,17 +450,11 @@ var sharedEnv = [
   }
 ]
 
-// Key Vault references read with id-cotraining; never a secret value. The media job receives only
-// keyVaultSecretNames: it has no database code (least privilege). The tick job has its own references below
-// (W7 wp0-hosted-jobs-db decision 1, superseding W4 decision 5 for the tick), and the moment job shares them
-// (W15b wp4-moment-job decision 13).
-var vaultSecretRefs = [
-  for secretName in keyVaultSecretNames: {
-    name: secretName
-    keyVaultUrl: 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/${secretName}'
-    identity: identity.id
-  }
-]
+// Key Vault references read with id-cotraining; never a secret value. Every container has its own list below,
+// each with keyVaultSecretNames: the api's, the migrate job's, the tick job's (W7 wp0-hosted-jobs-db decision 1,
+// superseding W4 decision 5 for the tick), which the moment job shares (W15b wp4-moment-job decision 13), and
+// the media job's, with the same database URL and no push token (W14a wp4-media-pipeline: it claims snaps as
+// ct_jobs). The shared list vaultSecretRefs went in integration round 3: no job used it any more.
 
 // The api's references: its database URL (as ct_api) and signing key, the optional previous key and dev
 // sign-in passphrase, and the extra names.
@@ -491,7 +485,8 @@ var migrateSecretRefs = [
 
 // The tick job's references: its database URL as ct_jobs (W7 wp0-hosted-jobs-db decision 1), the optional
 // Expo access token when push is on (W14c) and the extra names. Its plan-lock, auto-plan and check-in steps
-// connect with it, and so does the moment job (W15b, the same ct_jobs login); media keeps vaultSecretRefs.
+// connect with it, and so does the moment job (W15b, the same ct_jobs login, with tickEnv); the media job has
+// its own lists below (no push token).
 var tickSecretNames = union([kvDbUrlJobs], pushSender == 'expo' && !empty(expoAccessTokenSecretName) ? [expoAccessTokenSecretName] : [], keyVaultSecretNames)
 var tickSecretRefs = [
   for secretName in tickSecretNames: {
@@ -528,6 +523,23 @@ var tickEnv = concat(
       ]
     : []
 )
+
+// The media job's references and env (W14a, own lists since rework round 1 on the W14c base): its database
+// URL as ct_jobs and the extra names, never the Expo access token or the push switch (infra/verify.mjs).
+var mediaSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)
+var mediaSecretRefs = [
+  for secretName in mediaSecretNames: {
+    name: secretName
+    keyVaultUrl: 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/secrets/${secretName}'
+    identity: identity.id
+  }
+]
+var mediaEnv = concat(sharedEnv, [
+  {
+    name: 'COTRAINING_DATABASE_URL'
+    secretRef: kvDbUrlJobs
+  }
+])
 
 // The api's env: shared names and hosts, then secrets by secretRef only (infra/verify.mjs refuses a
 // secret-named env entry with a value). An optional setting is emitted only when its parameter is set,
@@ -918,7 +930,9 @@ resource mediaJob 'Microsoft.App/jobs@2025-01-01' = {
           ]
         }
       }
-      secrets: vaultSecretRefs
+      // W14a (wp4-media-pipeline): the media job claims snaps as ct_jobs, with its own database wiring
+      // and no push token.
+      secrets: mediaSecretRefs
     }
     template: {
       containers: [
@@ -930,7 +944,7 @@ resource mediaJob 'Microsoft.App/jobs@2025-01-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          env: sharedEnv
+          env: mediaEnv
         }
       ]
     }

@@ -476,6 +476,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/media/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Upload Url
+         * @description An upload URL for one new snap of the caller's live camera session.
+         */
+        post: operations["createUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/media/{snap_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Upload
+         * @description The PUT is done: check the stored image and queue it for processing.
+         */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/media/{snap_id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Snap Url
+         * @description A read URL of a ready snap's rendition, for a member of its pact.
+         */
+        get: operations["getSnapUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pacts": {
         parameters: {
             query?: never;
@@ -1736,6 +1796,12 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /**
+         * Rendition
+         * @description The processed images a partner reads (AC-4.3).
+         * @enum {string}
+         */
+        Rendition: "display" | "thumb";
         /** ReportClose */
         ReportClose: {
             outcome: components["schemas"]["ReportOutcome"];
@@ -1913,6 +1979,40 @@ export interface components {
             tags: string[];
         };
         /**
+         * SnapSide
+         * @description Which camera took the image: the front (the user) or the back (the scene).
+         * @enum {string}
+         */
+        SnapSide: "front" | "back";
+        /**
+         * SnapStatusResponse
+         * @description A snap's status after ``complete``: ``uploaded`` (queued for processing) or later.
+         */
+        SnapStatusResponse: {
+            /**
+             * Snap Id
+             * Format: uuid
+             */
+            snap_id: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * SnapUrlResponse
+         * @description A short-lived read URL of one rendition, and the snap's side (``front`` or ``back``).
+         */
+        SnapUrlResponse: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Side */
+            side: string;
+            /** Url */
+            url: string;
+        };
+        /**
          * StartBody
          * @description The camera Start request (AC-4.5, AC-9.5): the planned length in minutes, in which the
          *     moments are drawn, and the consent sheet's text version and locale the owner agreed to. A
@@ -1983,6 +2083,44 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /**
+         * UploadUrlRequest
+         * @description One snap to upload: the live session, which camera, and what the client will PUT.
+         */
+        UploadUrlRequest: {
+            /** Byte Size */
+            byte_size: number;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            side: components["schemas"]["SnapSide"];
+        };
+        /**
+         * UploadUrlResponse
+         * @description Where to PUT the image, until when, and the headers to send with it.
+         */
+        UploadUrlResponse: {
+            /** Blob Headers */
+            blob_headers: {
+                [key: string]: string;
+            };
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Snap Id
+             * Format: uuid
+             */
+            snap_id: string;
+            /** Url */
+            url: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3176,6 +3314,176 @@ export interface operations {
                 };
             };
             /** @description service not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadUrlRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadUrlResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such session of the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the session takes no snap now; the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description type or size refused; the code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description storage not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                snap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapStatusResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no such snap of the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description nothing uploaded yet, or the upload URL expired; the code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the upload was refused; the code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description storage not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSnapUrl: {
+        parameters: {
+            query?: {
+                rendition?: components["schemas"]["Rendition"];
+            };
+            header?: never;
+            path: {
+                snap_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapUrlResponse"];
+                };
+            };
+            /** @description not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no ready snap for this caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description storage not configured */
             503: {
                 headers: {
                     [name: string]: unknown;

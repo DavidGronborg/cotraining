@@ -36,6 +36,7 @@ from cotraining.app.ports import (
     PactStore,
     PlanningStore,
     SnapMomentStore,
+    SnapStore,
     StatsStore,
     TrustStore,
     UnitOfWork,
@@ -114,6 +115,10 @@ class _HandlerView:
     @property
     def snap_moments(self) -> SnapMomentStore:
         return self._uow.snap_moments  # the draw at Start (W12a), write-only
+
+    @property
+    def snaps(self) -> SnapStore:
+        return self._uow.snaps  # the stored snaps' intent and completion (W14a)
 
     async def __aenter__(self) -> Self:
         return self

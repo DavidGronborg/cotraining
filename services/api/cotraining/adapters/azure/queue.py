@@ -1,4 +1,16 @@
-"""The moment job's doorbell: one Azure Storage Queue Put Message (W15b, wp4-moment-job).
+"""The two Azure Storage Queue clients, over the Queue REST API and the standard library.
+
+Both queues live on the one storage account and are reached as the one user-assigned identity
+``id-cotraining`` (``AZURE_CLIENT_ID``; Storage Queue Data Contributor, ``infra/main.bicep``) with
+a bearer token for Azure Storage over HTTPS: no queue SDK and no key. The package rule (DECISIONS
+W14a item 22, integration round 3): queues are REST over the standard library, and the Azure SDK
+is used only where signing needs it (``blobs.py``, user-delegation SAS). The two clients keep
+their own token path until S-2's hosted VERIFY of the doorbell: ``AzureQueueWake`` asks the
+Container Apps identity endpoint itself, ``AzureQueueWakeup`` takes an ``azure.core`` credential
+(``config.credential``). They name one storage resource: ``STORAGE_RESOURCE`` is the identity
+endpoint's resource, and ``config.STORAGE_SCOPE`` is that resource with ``/.default``.
+
+**The moment job's doorbell** (W15b, wp4-moment-job): one Put Message, async.
 
 ``AzureQueueWake`` implements ``cotraining.app.ports.MomentWake``. It asks the Container Apps
 managed-identity endpoint for a token for ``https://storage.azure.com/`` as the shared
@@ -10,13 +22,27 @@ The KEDA rule starts an execution about 2 s after the put (S-2, 2026-12-29); the
 its work from the database.
 
 Over the standard library through an injected transport (as ``cotraining.adapters.push``), so no
-test opens a socket and no dependency is added. HTTPS only, except the identity endpoint, which
-Container Apps serves on ``http://localhost``. The token, the identity header and any response
-body are never logged, never in a ``repr`` and never in an error's text: a failure raises
-``QueueWakeError`` with the stage and the HTTP status only.
+test opens a socket and the doorbell needs no dependency. HTTPS only, except the identity
+endpoint, which Container Apps serves on ``http://localhost``. The token, the identity header and
+any response body are never logged, never in a ``repr`` and never in an error's text: a failure
+raises ``QueueWakeError`` with the stage and the HTTP status only.
 
 VERIFY on the first hosted run (docs/spikes/S-2.md): the queue data plane accepts the bearer token
 with ``x-ms-version`` 2021-08-06 (Put Message REST, learn.microsoft.com, fetched 2026-12-31).
+
+**The media job's wake-up** (W14a, wp4-media-pipeline): blocking.
+
+``AzureQueueWakeup`` implements ``cotraining.app.ports.MediaWakeup`` without the queue SDK (the
+slice may add only ``azure-storage-blob``, ``azure-identity`` and Pillow, DECISIONS W14a item 3):
+three documented calls on ``https://<account>.queue.core.windows.net/media-jobs/messages`` (Put
+Message, Get Messages, Delete Message), authorised with a bearer token for Azure Storage from the
+managed identity (Storage Queue Data Contributor), never a key. ``wake`` puts one empty-content
+message, which KEDA's ``azure-queue`` rule turns into one media job execution; ``drain`` gets and
+deletes the waiting messages, so KEDA does not start the job again for them. The message carries
+nothing: the ``snaps`` rows are the work list, so a lost message loses no snap.
+
+Blocking calls with a timeout of ``storage_request_timeout_seconds``; HTTPS only. Nothing here
+logs a token, a URL or a response body.
 """
 
 from __future__ import annotations
@@ -26,14 +52,21 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ElementTree
 from collections.abc import Awaitable, Callable, Mapping
 from email.utils import format_datetime
 from http import HTTPStatus
+from urllib.parse import quote, urlencode
 
+from azure.core.credentials import TokenCredential
+
+from cotraining.adapters.azure.config import STORAGE_SCOPE, queue_url
 from cotraining.adapters.push.transport import Opener, TransportResponse
 from cotraining.app.ports import Clock
-from cotraining.settings import Settings
+from cotraining.settings import DEFAULTS, Settings
 
+# The moment job's doorbell (W15b).
+# The same resource as config.STORAGE_SCOPE, which adds ``/.default``.
 STORAGE_RESOURCE = "https://storage.azure.com/"
 IDENTITY_API_VERSION = "2019-08-01"
 QUEUE_API_VERSION = "2021-08-06"
@@ -169,3 +202,92 @@ class AzureQueueWake:
         )
         if response.status != HTTPStatus.CREATED:
             raise QueueWakeError("put", response.status)
+
+
+# The media job's wake-up (W14a).
+QUEUE = "media-jobs"  # infra/main.bicep: the queue the media job's KEDA rule watches
+API_VERSION = "2023-11-03"  # x-ms-version: the Queue service REST version this client speaks
+# Get Messages takes at most 32 messages a call (the service's limit).
+RECEIVE_MAX = 32
+_WAKE_BODY = b"<QueueMessage><MessageText></MessageText></QueueMessage>"
+
+# Not the push transport's opener, which the doorbell uses: this one returns the body.
+type RequestOpener = Callable[[urllib.request.Request, float], bytes]
+
+
+class NotHttps(ValueError):
+    """The queue URL is not HTTPS; the client refuses to send a token over it."""
+
+
+def _open(request: urllib.request.Request, timeout: float) -> bytes:
+    if not request.full_url.startswith("https://"):
+        raise NotHttps
+    # S310: the scheme is checked above; the host is the configured storage account.
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        body: bytes = response.read()
+    return body
+
+
+class AzureQueueWakeup:
+    """Implements ``cotraining.app.ports.MediaWakeup`` on the ``media-jobs`` queue."""
+
+    def __init__(
+        self,
+        account: str,
+        credential: TokenCredential,
+        settings: Settings = DEFAULTS,
+        *,
+        opener: RequestOpener = _open,
+        base_url: str | None = None,
+    ) -> None:
+        self._base = (base_url or queue_url(account)).rstrip("/")
+        self._credential = credential
+        self._settings = settings
+        self._opener = opener
+
+    def _request(self, method: str, url: str, body: bytes | None = None) -> bytes:
+        if not url.startswith("https://"):
+            raise NotHttps
+        token = self._credential.get_token(STORAGE_SCOPE).token
+        headers = {"Authorization": f"Bearer {token}", "x-ms-version": API_VERSION}
+        if body is not None:
+            headers["Content-Type"] = "application/xml"
+        # S310: ``url`` is checked to be HTTPS above.
+        request = urllib.request.Request(url, data=body, method=method, headers=headers)  # noqa: S310
+        return self._opener(request, float(self._settings.storage_request_timeout_seconds))
+
+    def _messages(self) -> str:
+        return f"{self._base}/{QUEUE}/messages"
+
+    def wake(self, delay_seconds: int = 0) -> None:
+        url = self._messages()
+        if delay_seconds > 0:  # Put Message's visibility timeout delays the wake-up
+            url = f"{url}?{urlencode({'visibilitytimeout': delay_seconds})}"
+        self._request("POST", url, _WAKE_BODY)
+
+    def drain(self) -> int:
+        query = urlencode(
+            {
+                "numofmessages": RECEIVE_MAX,
+                "visibilitytimeout": self._settings.media_claim_lease_seconds,
+            }
+        )
+        body = self._request("GET", f"{self._messages()}?{query}")
+        if not body.strip():
+            return 0
+        # S314: the body is the Queue service's fixed Get Messages schema, read over HTTPS with
+        # the managed identity's token; only two text elements are read.
+        root = ElementTree.fromstring(body)  # noqa: S314
+        deleted = 0
+        for message in root.findall("QueueMessage"):
+            message_id = message.findtext("MessageId")
+            receipt = message.findtext("PopReceipt")
+            if not message_id or not receipt:
+                continue
+            url = (
+                f"{self._messages()}/{quote(message_id, safe='')}"
+                f"?{urlencode({'popreceipt': receipt})}"
+            )
+            self._request("DELETE", url)
+            deleted += 1
+        return deleted

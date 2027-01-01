@@ -41,11 +41,18 @@ from cotraining.app.outbox import (
     OutboxDrainer,
 )
 from cotraining.app.ports import AckWaiter, CaptureProbe, DueMoment, OutboxMessage, WarmProcessor
+from cotraining.app.snaps.processor import MediaReport
+from cotraining.app.snaps.warm import WarmMedia
 from cotraining.domain.snap_moment import SecretInstant
 from cotraining.settings import Settings
 from tests.app.checkin_support import CheckInWorld, first_session, locked_week
 from tests.app.planning_support import Pair
-from tests.fakes import InMemoryOutboxDrainUnit, OutboxRow, RecordingPushSender, SettableClock
+from tests.fakes import (
+    InMemoryOutboxDrainUnit,
+    OutboxRow,
+    RecordingPushSender,
+    SettableClock,
+)
 
 DEVICE = "push-synthetic-moment-1"
 
@@ -104,6 +111,9 @@ class RecordingWarm:
 
     async def process(self, moment_id: uuid.UUID) -> None:
         self.calls.append(moment_id)
+
+    async def settle(self, until: datetime) -> None:
+        return None
 
 
 class CountingDrainer(OutboxDrainer):
@@ -1018,3 +1028,69 @@ async def test_an_ended_session_moment_starts_exactly_one_execution(rig: Rig) ->
     [execution] = scaler.executions
     assert execution.report == PassReport(due=1, skipped_ended=1)
     assert scaler.rings == [t0]
+
+
+# --- W14a integration round 3 rework (F-M1, F-m2): a held warm run never holds a moment --------
+
+
+class HeldRun:
+    """A media run that never ends on its own: a storage call that hangs."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.cancelled = False
+
+    async def run_once(self) -> MediaReport:
+        self.calls += 1
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def test_a_held_warm_run_neither_delays_the_window_nor_outlives_the_pass(rig: Rig) -> None:
+    s = rig.world.settings
+    sender_fails = [RuntimeError("synthetic transient failure")] * 9
+    rig.sender = RecordingPushSender(script=sender_fails)  # the row is still unsent at the close
+    run = HeldRun()
+    # No wake-up here: its post is a real thread, which the virtual clock cannot wait on; the
+    # re-wake after an abandoned run is pinned in tests/app/test_warm_media.py.
+    warm = WarmMedia(run, wakeup=None, clock=rig.world.clock, settings=s, sleep=rig.time.sleep)
+    asked_at: list[datetime] = []
+
+    class Late(Probe):
+        async def captured(self, moment_id: uuid.UUID) -> bool:
+            asked_at.append(rig.world.clock.now())
+            return False
+
+    t0 = rig.world.clock.now()
+    deadline = t0 + timedelta(
+        seconds=s.moment_replica_timeout_seconds - s.moment_pass_margin_seconds
+    )
+    moment = _at(rig.moments[0], 30, t0 + timedelta(seconds=60))
+    before = len(rig.world.events)
+    moment_pass = MomentPass(
+        store=UnfiredMoments(rig.world, [moment]),
+        service=rig.service(probe=Late(), warm=warm),
+        clock=rig.world.clock,
+        settings=s,
+        sleep=rig.time.sleep,
+    )
+
+    [report] = await rig.time.run(moment_pass.run_once())
+
+    assert run.calls == 1  # single flight: one held run for the whole window
+    # The window's give-up and the probe came on time, as with no warm run at all.
+    [row] = rig.snap_rows()
+    assert (row.last_error, row.sent_at) == (WINDOW_CLOSED, None)
+    at = _triggered_at(rig.new_events(before)[0], s)
+    window = timedelta(seconds=s.snap_window_seconds + s.snap_upload_grace_seconds)
+    assert asked_at == [at + window]
+    assert _types_of(rig, before, moment) == [MOMENT_TRIGGERED, MOMENT_MISSED]
+    assert report == PassReport(due=1, triggered=1, missed=1)
+    # The pass settled the run by its deadline: it waited for it, then abandoned it there.
+    assert rig.world.clock.now() == deadline
+    assert run.cancelled
+    assert not warm.in_flight

@@ -19,8 +19,9 @@ what succeeds, and a method of the other phase fails on the database's privilege
   text in the user's pacts, the forfeit text of the pacts the user created and of their forfeit
   entries, ``game_facts.verifier_id`` where the user verified (the replay drops it with the
   payload's ``by``, so stored and replayed facts agree, AC-6.6; the caller rebuilds the XP and
-  badges of the pacts returned), and the body of every chat message the user sent (revision
-  0014, W12a; the row stays);
+  badges of the pacts returned), the body of every chat message the user sent (revision
+  0014, W12a; the row stays), and every snap's blob names, size and failure code (revision 0016,
+  W14a; the row stays, ``erased``: its blobs went at request time through the ``BlobEraser``);
 - kept as a pseudonym: the user row (with ``erased_at``) and every key to it, so the partner's
   shared history stays (W10 decision 1).
 """
@@ -135,6 +136,9 @@ _ERASE_ROWS: tuple[str, ...] = (
     "(SELECT pact_id FROM pact_members WHERE user_id = :user_id))",
     # The pair chat (revision 0014, W12a): the erased user's message bodies; the rows stay.
     "UPDATE timeline_items SET body = NULL WHERE actor_id = :user_id AND kind = 'message'",
+    # The stored snaps (revision 0016, W14a): the blobs went at request time; the rows stay.
+    "UPDATE snaps SET status = 'erased', byte_size = NULL, upload_blob = NULL, "
+    "display_blob = NULL, thumb_blob = NULL, failure_code = NULL WHERE user_id = :user_id",
 )
 _CLEAR_VERIFIER = text(
     "UPDATE game_facts SET verifier_id = NULL WHERE verifier_id = :user_id RETURNING pact_id"

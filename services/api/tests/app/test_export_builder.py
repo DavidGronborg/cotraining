@@ -86,3 +86,20 @@ def test_the_readme_names_every_file() -> None:
     assert all(f"{group}.json" in README for group in GROUPS)
     assert "partner's messages and reactions" in README
     assert "not part of this export" in README
+
+
+def test_the_snaps_file_lists_the_users_snaps_without_a_blob_name() -> None:
+    # W14a (wp4-media-pipeline): metadata only; the store never selects a blob column.
+    data = _data()
+    snap = {
+        "record": "snap",
+        "id": "snap-demo-1",
+        "planned_session_id": "session-demo-1",
+        "side": "back",
+        "status": "ready",
+    }
+    groups = {**data.groups, "snaps": [snap]}
+    blob = build_export(ExportData(user_id=A, groups=groups, others=data.others), AT)
+    rows = json.loads(_files(blob)["snaps.json"])
+    assert rows == [snap]
+    assert "snaps.json" in README

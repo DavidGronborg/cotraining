@@ -35,8 +35,13 @@
 //   - MIGRATE-JOB: no manually triggered caj-cotraining-migrate job running alembic;
 //   - TICK-JOB: the tick job without its own database URL secretRef (database-url-jobs, as ct_jobs, through
 //     tickSecretRefs and tickEnv); the moment job not on exactly the tick's tickSecretRefs and tickEnv (W15b), or
-//     with any other database access; or the media job with database access
-//     (any job's database references or env, a kvDbUrl*/kvRole* variable, a database-url-/db-password- name).
+//     with any other database access; the media job without its own lists carrying that URL (mediaSecretRefs
+//     and mediaEnv, W14a wp4-media-pipeline: it claims snaps as ct_jobs), with the Expo access token or the
+//     push switch in them (rework round 1 on the W14c base), or with any other database access (any job's
+//     database references or env, a kvDbUrl*/kvRole* variable, a database-url-/db-password- name);
+//   - STORAGE: the storage account without allowSharedKeyAccess: false or allowBlobPublicAccess: false, or the
+//     uploads or proofs container without publicAccess: 'None' (W14a wp4-media-pipeline, rework round 2, F-M2:
+//     AC-4.1 no account key, AC-4.4 no public URL rest on these flags).
 //
 // Zero dependencies. Resolves the repository root from this file, never from the cwd. Every argument list
 // is a constant and the Bicep CLI is spawned directly, never through a shell. Compiled output goes to a
@@ -311,13 +316,19 @@ function topLevelBlock(tpl, head) {
 // or env, any database URL or role password variable (kvDbUrl*, kvRole*), either secret's literal name, or the
 // database URL env name itself.
 const DB_ACCESS =
-  /\b(tickSecretRefs|tickSecretNames|tickEnv|apiSecretRefs|apiSecretNames|apiEnv|migrateSecretRefs|migrateSecretNames|kvDbUrl[A-Za-z]+|kvRole[A-Za-z]+)\b|database-url-|db-password-|COTRAINING_DATABASE_URL|COTRAINING_DB_PASSWORD_/;
+  /\b(tickSecretRefs|tickSecretNames|tickEnv|mediaSecretRefs|mediaSecretNames|mediaEnv|apiSecretRefs|apiSecretNames|apiEnv|migrateSecretRefs|migrateSecretNames|kvDbUrl[A-Za-z]+|kvRole[A-Za-z]+)\b|database-url-|db-password-|COTRAINING_DATABASE_URL|COTRAINING_DB_PASSWORD_/;
+
+// The push wiring only the tick job carries (W14c): the Expo access token's name or env, and the push switch.
+const PUSH_WIRING = /\bexpoAccessTokenSecretName\b|COTRAINING_EXPO_ACCESS_TOKEN|COTRAINING_PUSH_SENDER/;
 
 /**
  * The tick job's database wiring (W7 wp0-hosted-jobs-db decision 1): its own references and env, carrying
  * COTRAINING_DATABASE_URL by secretRef to database-url-jobs. The moment job shares exactly the tick's references
  * and env (W15b wp4-moment-job: it reads the moments and writes the outbox as ct_jobs) and nothing else that gives
- * database access; the media job carries no database access.
+ * database access. The media job has its own references and env (mediaSecretRefs, mediaEnv) carrying the same
+ * URL, never the Expo access token or the push switch the tick's lists carry since W14c, and no other database
+ * access (W14a wp4-media-pipeline, DECISIONS W14a item 5: it claims snaps as ct_jobs; own lists since rework
+ * round 1 on the W14c base).
  */
 export function tickJobProblems(templateText) {
   const tpl = templateText.replace(/\r\n/g, '\n');
@@ -347,10 +358,47 @@ export function tickJobProblems(templateText) {
     const rest = moment.split('\n').filter((l) => !secrets.test(l) && !env.test(l)).join('\n');
     if (DB_ACCESS.test(rest)) problems.push('momentJob: has other database access');
   }
-  for (const job of ['mediaJob']) {
-    const block = topLevelBlock(tpl, `resource ${job} `);
-    if (!block) problems.push(`no resource ${job}`);
-    else if (DB_ACCESS.test(block)) problems.push(`${job}: has database access`);
+  const mediaNames = lines.find((l) => l.startsWith('var mediaSecretNames ')) ?? '';
+  if (!/\bkvDbUrlJobs\b/.test(mediaNames)) problems.push('mediaSecretNames lacks kvDbUrlJobs');
+  if (PUSH_WIRING.test(mediaNames)) problems.push('mediaSecretNames carries the push token');
+  const mediaEnv = topLevelBlock(tpl, 'var mediaEnv ');
+  const mediaEnvLines = mediaEnv.split('\n').map((l) => l.trim()).filter(Boolean);
+  const mediaAt = mediaEnvLines.indexOf("name: 'COTRAINING_DATABASE_URL'");
+  if (mediaAt < 0 || mediaEnvLines[mediaAt + 1] !== 'secretRef: kvDbUrlJobs') problems.push('mediaEnv has no COTRAINING_DATABASE_URL secretRef kvDbUrlJobs');
+  if (PUSH_WIRING.test(mediaEnv)) problems.push('mediaEnv carries the push switch or token');
+  const media = topLevelBlock(tpl, 'resource mediaJob ');
+  if (!media) {
+    problems.push('no resource mediaJob');
+  } else {
+    if (!/^\s*secrets: mediaSecretRefs$/m.test(media)) problems.push('media job: secrets is not mediaSecretRefs');
+    if (!/^\s*env: mediaEnv$/m.test(media)) problems.push('media job: env is not mediaEnv');
+    const rest = media.split('\n').filter((l) => !/^\s*(secrets: mediaSecretRefs|env: mediaEnv)$/.test(l)).join('\n');
+    if (DB_ACCESS.test(rest)) problems.push('mediaJob: has database access beyond its own wiring');
+    if (PUSH_WIRING.test(rest)) problems.push('mediaJob: carries the push switch or token');
+  }
+  return problems;
+}
+
+// The storage flags AC-4.1 and AC-4.4 rest on (W14a wp4-media-pipeline, rework round 2, F-M2).
+const STORAGE_FLAGS = ['allowSharedKeyAccess: false', 'allowBlobPublicAccess: false'];
+const PRIVATE_CONTAINERS = ['uploadsContainer', 'proofsContainer'];
+
+/** The storage account's shared keys and public blob access off, and both containers private. */
+export function storageAccessProblems(templateText) {
+  const tpl = templateText.replace(/\r\n/g, '\n');
+  const problems = [];
+  const account = topLevelBlock(tpl, 'resource storage ');
+  if (!account) problems.push('no resource storage');
+  else {
+    const lines = account.split('\n').map((l) => l.trim());
+    for (const flag of STORAGE_FLAGS) if (!lines.includes(flag)) problems.push(`storage: no ${flag}`);
+  }
+  for (const name of PRIVATE_CONTAINERS) {
+    const block = topLevelBlock(tpl, `resource ${name} `);
+    if (!block) problems.push(`no resource ${name}`);
+    else if (!block.split('\n').map((l) => l.trim()).includes("publicAccess: 'None'")) {
+      problems.push(`${name}: publicAccess is not 'None'`);
+    }
   }
   return problems;
 }
@@ -456,7 +504,7 @@ function selfTest() {
   ].join('\n');
   const job = "name: 'caj-cotraining-migrate'\ntriggerType: 'Manual'\ncommand: ['alembic']\n";
   // The tick job's wiring in main.bicep's shape: the moment job on the tick's refs and env (W15b), the media job
-  // on the shared refs.
+  // on its own lists (W14a wp4-media-pipeline; own lists since rework round 1 on the W14c base).
   const tickTpl = [
     "var kvDbUrlJobs = 'database-url-jobs'",
     'var tickSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)',
@@ -466,6 +514,10 @@ function selfTest() {
     env('COTRAINING_DATABASE_URL', 'secretRef: kvDbUrlJobs'),
     '  ]',
     ')',
+    'var mediaSecretNames = union([kvDbUrlJobs], keyVaultSecretNames)',
+    'var mediaEnv = concat(sharedEnv, [',
+    env('COTRAINING_DATABASE_URL', 'secretRef: kvDbUrlJobs'),
+    '])',
     "resource tickJob 'Microsoft.App/jobs@2025-01-01' = {",
     '      secrets: tickSecretRefs',
     '          env: tickEnv',
@@ -475,8 +527,28 @@ function selfTest() {
     '          env: tickEnv',
     '}',
     "resource mediaJob 'Microsoft.App/jobs@2025-01-01' = {",
-    '      secrets: vaultSecretRefs',
-    '          env: sharedEnv',
+    '      secrets: mediaSecretRefs',
+    '          env: mediaEnv',
+    '}',
+    '',
+  ].join('\n');
+  // The storage account and its two containers in main.bicep's shape (rework round 2, F-M2).
+  const storageTpl = [
+    "resource storage 'Microsoft.Storage/storageAccounts@2025-01-01' = {",
+    '  properties: {',
+    '    allowSharedKeyAccess: false',
+    '    allowBlobPublicAccess: false',
+    '  }',
+    '}',
+    "resource uploadsContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {",
+    '  properties: {',
+    "    publicAccess: 'None'",
+    '  }',
+    '}',
+    "resource proofsContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {",
+    '  properties: {',
+    "    publicAccess: 'None'",
+    '  }',
     '}',
     '',
   ].join('\n');
@@ -607,17 +679,38 @@ var x = [
     ['moment job on the tick refs and env', tickJobProblems(momentWith('tickSecretRefs', 'tickEnv')).length, 0],
     ['moment job on the shared refs', tickJobProblems(momentWith('vaultSecretRefs', 'tickEnv')).length, 1],
     ['moment job on the shared env', tickJobProblems(momentWith('tickSecretRefs', 'sharedEnv')).length, 1],
-    // Review F-m3: the tick job's env branch, and the media job (the last shared env and shared refs).
+    // Review F-m3: the tick job's env branch. W14a: the media job takes its own wiring and nothing else.
     ['tick job on the shared env', tickJobProblems(tickTpl.replace('env: tickEnv', 'env: sharedEnv')).length, 1],
-    ['media job given the tick env', tickJobProblems(replaceLast(tickTpl, 'env: sharedEnv', 'env: tickEnv')).length, 1],
+    ['media job on the shared env', tickJobProblems(tickTpl.replace('env: mediaEnv', 'env: sharedEnv')).length, 1],
+    ['media job on the shared refs', tickJobProblems(tickTpl.replace('secrets: mediaSecretRefs', 'secrets: vaultSecretRefs')).length, 1],
+    // Rework round 1 on the W14c base: the media job back on the tick's lists (which carry the Expo token), or
+    // the push token or switch in its own lists, is refused. Back on a tick list counts twice: not its own
+    // list, and database access beyond its own wiring.
+    ['media job back on the tick refs', tickJobProblems(tickTpl.replace('secrets: mediaSecretRefs', 'secrets: tickSecretRefs')).length, 2],
+    ['media job back on the tick env', tickJobProblems(tickTpl.replace('env: mediaEnv', 'env: tickEnv')).length, 2],
+    ['mediaSecretNames given the Expo token', tickJobProblems(tickTpl.replace('var mediaSecretNames = union([kvDbUrlJobs], ', 'var mediaSecretNames = union([kvDbUrlJobs], [expoAccessTokenSecretName], ')).length, 1],
+    ['mediaEnv given the Expo token', tickJobProblems(tickTpl.replace('var mediaEnv = concat(sharedEnv, [', `var mediaEnv = concat(sharedEnv, [\n${env('COTRAINING_EXPO_ACCESS_TOKEN', 'secretRef: expoAccessTokenSecretName')}`)).length, 1],
+    ['mediaEnv given the push switch', tickJobProblems(tickTpl.replace('var mediaEnv = concat(sharedEnv, [', `var mediaEnv = concat(sharedEnv, [\n${env('COTRAINING_PUSH_SENDER', 'value: pushSender')}`)).length, 1],
+    ['media job given the Expo token directly', tickJobProblems(tickTpl.replace('          env: mediaEnv', `          env: mediaEnv\n${env('COTRAINING_EXPO_ACCESS_TOKEN', 'secretRef: expoAccessTokenSecretName')}`)).length, 1],
+    ['mediaSecretNames without the jobs URL', tickJobProblems(tickTpl.replace('var mediaSecretNames = union([kvDbUrlJobs], ', 'var mediaSecretNames = union([], ')).length, 1],
     // Review F-m2: the api's and the migrate job's database access are refused on the moment and media jobs too
-    // (W15b: beside the moment job's tick refs and env).
+    // (W15b: beside the moment job's tick refs and env). Round 3: the moment job on the media env counts twice,
+    // not the tick env, and database access beyond it.
     ['moment job given the api refs', tickJobProblems(momentWith('tickSecretRefs', 'tickEnv', '      secrets: apiSecretRefs')).length, 1],
-    ['media job given the api env', tickJobProblems(replaceLast(tickTpl, 'env: sharedEnv', 'env: apiEnv')).length, 1],
-    ['media job given the migrate refs', tickJobProblems(replaceLast(tickTpl, 'secrets: vaultSecretRefs', 'secrets: migrateSecretRefs')).length, 1],
+    ['moment job given the media env', tickJobProblems(momentWith('tickSecretRefs', 'mediaEnv')).length, 2],
+    ['media job given the api env', tickJobProblems(tickTpl.replace('env: mediaEnv', 'env: apiEnv')).length, 2],
+    ['media job given the migrate refs', tickJobProblems(tickTpl.replace('secrets: mediaSecretRefs', 'secrets: migrateSecretRefs')).length, 2],
+    ['media job given a role password too', tickJobProblems(tickTpl.replace('          env: mediaEnv', `          env: mediaEnv\n${env('COTRAINING_DB_PASSWORD_CT_API', 'secretRef: kvRoleApi')}`)).length, 1],
     ['moment job given a role password', tickJobProblems(momentWith('tickSecretRefs', 'tickEnv', env('COTRAINING_DB_PASSWORD_CT_API', 'secretRef: kvRoleApi'))).length, 1],
     // An empty template: no kv name, no names list, no env entry, and none of the three jobs.
-    ['no tick job', tickJobProblems('').length, 6],
+    ['no tick job', tickJobProblems('').length, 8], // 6, plus mediaSecretNames and mediaEnv (rework round 1)
+    ['storage keys and public access off, containers private', storageAccessProblems(storageTpl).length, 0],
+    ['storage shared keys on', storageAccessProblems(storageTpl.replace('allowSharedKeyAccess: false', 'allowSharedKeyAccess: true')).length, 1],
+    ['storage public blob access on', storageAccessProblems(storageTpl.replace('allowBlobPublicAccess: false', 'allowBlobPublicAccess: true')).length, 1],
+    ['uploads container public', storageAccessProblems(storageTpl.replace("publicAccess: 'None'", "publicAccess: 'Blob'")).length, 1],
+    ['proofs container public', storageAccessProblems(replaceLast(storageTpl, "publicAccess: 'None'", "publicAccess: 'Container'")).length, 1],
+    ['storage flag only in a comment', storageAccessProblems(storageTpl.replace('    allowSharedKeyAccess: false', '    // allowSharedKeyAccess: false')).length, 1],
+    ['no storage account or containers', storageAccessProblems('').length, 3],
   ];
   let failed = 0;
   for (const [name, got, want] of cases) {
@@ -754,6 +847,11 @@ const tickProblems = tickJobProblems(templateText);
 for (const p of tickProblems) console.log(`verify: TICK-JOB ${p}`);
 console.log(`verify: tick job database wiring ${tickProblems.length ? 'FAIL' : 'ok'} (${tickProblems.length} problem(s))`);
 if (tickProblems.length) failed += 1;
+
+const storageProblems = storageAccessProblems(templateText);
+for (const p of storageProblems) console.log(`verify: STORAGE ${p}`);
+console.log(`verify: storage access ${storageProblems.length ? 'FAIL' : 'ok'} (${storageProblems.length} problem(s))`);
+if (storageProblems.length) failed += 1;
 
 if (failed) {
   console.log(`verify: ${failed} check(s) failed`);

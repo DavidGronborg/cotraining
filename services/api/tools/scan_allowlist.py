@@ -26,4 +26,8 @@ ALLOWED_SITES: dict[tuple[str, int | float], str] = {
     # 1000 became a settings default with push_receipt_ids_max (W14c, wp7-expo-push-sender).
     ("cotraining/adapters/auth/ids.py", 1000): "milliseconds per second for UUIDv7, not a rule",
     ("cotraining/adapters/db/stats.py", 1000): "the replay read's page size, a query bound",
+    # The media pipeline (W14a, wp4-media-pipeline).
+    ("cotraining/adapters/azure/queue.py", 32): (
+        "Azure Queue's Get Messages limit per call, the provider's, not a CoTraining rule"
+    ),
 }

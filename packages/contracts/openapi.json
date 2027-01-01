@@ -1618,6 +1618,15 @@
         "title": "RefreshRequest",
         "type": "object"
       },
+      "Rendition": {
+        "description": "The processed images a partner reads (AC-4.3).",
+        "enum": [
+          "display",
+          "thumb"
+        ],
+        "title": "Rendition",
+        "type": "string"
+      },
       "ReportClose": {
         "additionalProperties": false,
         "properties": {
@@ -2026,6 +2035,60 @@
         "title": "SlotRequest",
         "type": "object"
       },
+      "SnapSide": {
+        "description": "Which camera took the image: the front (the user) or the back (the scene).",
+        "enum": [
+          "front",
+          "back"
+        ],
+        "title": "SnapSide",
+        "type": "string"
+      },
+      "SnapStatusResponse": {
+        "description": "A snap's status after ``complete``: ``uploaded`` (queued for processing) or later.",
+        "properties": {
+          "snap_id": {
+            "format": "uuid",
+            "title": "Snap Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snap_id",
+          "status"
+        ],
+        "title": "SnapStatusResponse",
+        "type": "object"
+      },
+      "SnapUrlResponse": {
+        "description": "A short-lived read URL of one rendition, and the snap's side (``front`` or ``back``).",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "side": {
+            "title": "Side",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at",
+          "side"
+        ],
+        "title": "SnapUrlResponse",
+        "type": "object"
+      },
       "StartBody": {
         "additionalProperties": false,
         "description": "The camera Start request (AC-4.5, AC-9.5): the planned length in minutes, in which the\nmoments are drawn, and the consent sheet's text version and locale the owner agreed to. A\nbody without a version is the 409 ``consent_required``; a version without a locale, or a\nlocale without a version, is 422 (W15a decision 5).",
@@ -2204,6 +2267,74 @@
           "expires_in"
         ],
         "title": "TokenPairResponse",
+        "type": "object"
+      },
+      "UploadUrlRequest": {
+        "additionalProperties": false,
+        "description": "One snap to upload: the live session, which camera, and what the client will PUT.",
+        "properties": {
+          "byte_size": {
+            "maximum": 8388608.0,
+            "minimum": 1.0,
+            "title": "Byte Size",
+            "type": "integer"
+          },
+          "content_type": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Content Type",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/SnapSide"
+          }
+        },
+        "required": [
+          "session_id",
+          "side",
+          "content_type",
+          "byte_size"
+        ],
+        "title": "UploadUrlRequest",
+        "type": "object"
+      },
+      "UploadUrlResponse": {
+        "description": "Where to PUT the image, until when, and the headers to send with it.",
+        "properties": {
+          "blob_headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Blob Headers",
+            "type": "object"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "snap_id": {
+            "format": "uuid",
+            "title": "Snap Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snap_id",
+          "url",
+          "expires_at",
+          "blob_headers"
+        ],
+        "title": "UploadUrlResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -3585,6 +3716,179 @@
         "summary": "Get Export File",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/v1/media/upload-url": {
+      "post": {
+        "description": "An upload URL for one new snap of the caller's live camera session.",
+        "operationId": "createUploadUrl",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadUrlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such session of the caller"
+          },
+          "409": {
+            "description": "the session takes no snap now; the code"
+          },
+          "422": {
+            "description": "type or size refused; the code"
+          },
+          "503": {
+            "description": "storage not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create Upload Url",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/v1/media/{snap_id}/complete": {
+      "post": {
+        "description": "The PUT is done: check the stored image and queue it for processing.",
+        "operationId": "completeUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snap_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snap Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no such snap of the caller"
+          },
+          "409": {
+            "description": "nothing uploaded yet, or the upload URL expired; the code"
+          },
+          "422": {
+            "description": "the upload was refused; the code"
+          },
+          "503": {
+            "description": "storage not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Complete Upload",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/v1/media/{snap_id}/url": {
+      "get": {
+        "description": "A read URL of a ready snap's rendition, for a member of its pact.",
+        "operationId": "getSnapUrl",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snap_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snap Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rendition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Rendition",
+              "default": "display"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapUrlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "not authenticated"
+          },
+          "404": {
+            "description": "no ready snap for this caller"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "storage not configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Snap Url",
+        "tags": [
+          "media"
         ]
       }
     },

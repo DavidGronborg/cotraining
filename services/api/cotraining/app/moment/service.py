@@ -36,7 +36,8 @@ no event and no row, so the moment fires once under at-least-once execution (AC-
 Then the owner of the moment waits the foreground ack (``AckWaiter``; ``NeverAcks`` until the live
 channel publishes ``moment.ack``, W15b decision 6): on an ack it gives its own row up
 (``foreground_acked``), else it drains the outbox itself (the tick drains only once per beat). It
-waits out the window, calling the ``WarmProcessor`` each step (ADR-03), gives the row up at the
+waits out the window, calling the ``WarmProcessor`` each step (ADR-03; it never waits for the run
+it starts, and the pass settles it by its deadline, W14a round 3), gives the row up at the
 window's close if it is still unsent (``window_closed``), and after ``snap_upload_grace_seconds``
 writes ``moment_missed`` (``window_expired``, AC-4.10) unless the ``CaptureProbe`` finds a capture.
 State lives in the outbox row and the event log only: no migration (W15b decision 4).
@@ -126,18 +127,24 @@ class NeverAcks:
 
 
 class NoCaptureYet:
-    """The production ``CaptureProbe`` until ``wp4-media-pipeline``'s ``snaps`` read replaces it
-    (W15b decision 7): no snap can be captured in this tree, so every window is missed."""
+    """A ``CaptureProbe`` that finds no capture, so every window is missed: the test double.
+    Production wires ``cotraining.adapters.db.captures.SqlCaptureProbe`` over ``snaps`` since
+    integration round 3 of ``wp4-media-pipeline`` (W15b decision 7; DECISIONS W14a item 22)."""
 
     async def captured(self, moment_id: UUID) -> bool:
         return False
 
 
 class NoWarmProcessing:
-    """The production ``WarmProcessor`` until a media processor exists (ADR-03; W15b decision 8):
-    nothing can be uploaded yet, so there is nothing to process."""
+    """A ``WarmProcessor`` that does nothing: the fallback when ``build_moment_pass`` has no
+    storage account, and the test double. With one, production wires
+    ``cotraining.app.snaps.warm.WarmMedia`` (ADR-03; W15b decision 8; DECISIONS W14a item 22);
+    the media job stays the backstop."""
 
     async def process(self, moment_id: UUID) -> None:
+        return None
+
+    async def settle(self, until: datetime) -> None:
         return None
 
 
@@ -235,6 +242,14 @@ class MomentService:
             await call
         except Exception as error:
             self._log(f"moment: outbox call failed {type(error).__name__}")
+
+    async def settle(self, until: datetime) -> None:
+        """End or abandon the warm processor's work by ``until`` (the pass's deadline), after
+        every moment's task has ended. A failure is logged by class name only (T7)."""
+        try:
+            await self._warm.settle(until)
+        except Exception as error:
+            self._log(f"moment: warm settle failed {type(error).__name__}")
 
     async def _keep_warm(self, moment_id: UUID, until: datetime) -> None:
         step = self._settings.moment_wait_step_seconds
@@ -429,6 +444,7 @@ class MomentPass:
                 break
             await self._sleep(min(s.moment_reread_seconds, (deadline - now).total_seconds()))
         results = await asyncio.gather(*(task for _, task in tasks), return_exceptions=True)
+        await self._service.settle(deadline)  # no warm run outlives the pass (W14a r3, F-M1)
         outcomes: Counter[MomentOutcome] = Counter()
         handled: set[UUID] = set()
         for (moment_id, _), result in zip(tasks, results, strict=True):

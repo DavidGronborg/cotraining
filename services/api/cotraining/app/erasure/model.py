@@ -144,6 +144,20 @@ PERSONAL_DATA_MAP: Mapping[str, Mapping[str, Handling]] = {
     # The moments drawn at Start (revision 0015, W12a wp4-session-start-draw): codes only, no free
     # text and no user key; a moment belongs to a session row, which erasure keeps.
     "snap_moments": {"delivery": _N, "status": _N, "missed_reason": _N},
+    # The stored snaps (revision 0016, W14a wp4-media-pipeline; ARCHITECTURE 7): the blobs go at
+    # request time (``BlobEraser``, both containers); the completion step marks the user's rows
+    # ``erased`` and clears the blob names and the failure code, so no row points at an image. The
+    # owner is kept as a pseudonym of the user row, so the partner's view of the session stays.
+    "snaps": {
+        "user_id": _P,
+        "side": _N,
+        "status": _N,
+        "content_type": _N,
+        "upload_blob": _C,
+        "display_blob": _C,
+        "thumb_blob": _C,
+        "failure_code": _C,
+    },
 }
 
 # Uuid columns with no foreign key that hold no user id (rework round 2, F-M6): the coverage test

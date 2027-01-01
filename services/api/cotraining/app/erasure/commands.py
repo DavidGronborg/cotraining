@@ -13,10 +13,22 @@ second request answers the open request's id, and so does a concurrent second ca
 the insert race (``ErasureRequestTaken``, review of round 2, F-m8). Runs as ``ct_api``; the
 anonymisation is the tick's ``ErasureTick`` as ``ct_erasure`` (ADR-05), which also waits while an
 active or paused pact still holds the user (a pending one never blocks, rework round 3).
+
+Once the request is recorded the user's blobs are erased a second time (W14a wp4-media-pipeline,
+rework round 2, F-C1): a media job run that wrote a rendition after the first erase and made its
+snap ``ready`` before ``erasure_requested_at`` committed leaves nothing behind; from that commit on
+the media job refuses the owner and deletes what it wrote itself. That second erase is
+best-effort (rework round 1 on the W14c base, F-m8): when it raises, the class is logged and the
+committed request's id is answered, because a 500 would send the caller's retry into the open
+request. No later step erases them: the completion step only marks the user's snap rows
+``erased`` and clears their blob names (W14a item 12), so a rendition that raced the first erase
+outlives a raising second erase until the 90-day ``proofs`` lifecycle rule; an accepted
+residual, W14a item 20.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import timedelta
 from uuid import UUID
@@ -40,6 +52,8 @@ from cotraining.settings import Settings
 USER_ERASURE_REQUESTED = "user_erasure_requested"
 
 _TERMINAL = frozenset(status.value for status in TERMINAL)
+
+_log = logging.getLogger(__name__)
 
 
 class _AlreadyRequested(Exception):
@@ -71,8 +85,11 @@ class ErasureService:
         self._blobs = blobs
 
     async def request_erasure(self, user_id: UUID) -> UUID:
-        """Leave the pacts, erase the blobs, then record the request and cut the user's access;
-        return the request's id. A concurrent second call answers the open request's id (F-m8)."""
+        """Leave the pacts, erase the blobs, record the request and cut the user's access, then
+        erase the blobs again; return the request's id. A concurrent second call answers the
+        open request's id (F-m8). The second erase is best-effort: one that raises is logged by
+        its class and the request id is still answered, since the request is committed and a retry
+        would only reach the open request; the residual is W14a item 20's (F-m8, F-m1)."""
         async with self._uow_factory() as uow:
             if await uow.identity.get_user(user_id) is None:
                 raise NotFound
@@ -120,6 +137,10 @@ class ErasureService:
             if found is None:
                 raise
             answered = found.id
+        try:  # after the commit: the media job race (F-C1)
+            await self._blobs.erase_user_blobs(user_id)
+        except Exception as exc:  # best-effort: committed; no later erase (W14a item 20)
+            _log.warning("erasure: second blob erase failed: %s", type(exc).__name__)
         return answered
 
     async def _leave_pacts(self, user_id: UUID) -> None:

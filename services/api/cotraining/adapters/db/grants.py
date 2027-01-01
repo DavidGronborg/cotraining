@@ -62,6 +62,12 @@ wp4-session-start-draw): ``ct_api`` inserts ``snap_moments`` and holds nothing e
 or readonly grant reaches; ``ct_jobs`` reads the table for the moment job; ``ct_api`` and
 ``ct_jobs`` also update ``planned_sessions.planned_minutes`` with the check-in columns and
 ``ct_readonly`` reads it.
+The stored snaps (revision 0016, W14a wp4-media-pipeline): ``ct_api`` reads every ``snaps`` column
+but ``claimed_at``, inserts, and updates only the columns upload completion writes; ``ct_jobs``
+reads it and updates the processing and retention columns, and reads ``users.erasure_requested_at``
+(the media job refuses an erasing owner's snap); ``ct_erasure`` reads ``user_id`` and
+updates only the columns erasure clears; ``ct_readonly`` reads every column but the three blob
+names. Nobody deletes a snap row.
 """
 
 from __future__ import annotations
@@ -151,9 +157,14 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
     },
     "users": {
         API: _api(update={"email", "display_name", "timezone", "locale", "erasure_requested_at"}),
-        # The plan-lock step reads the recipients' name, zone and language (W6).
+        # The plan-lock step reads the recipients' name, zone and language (W6); the media job
+        # whether the snap owner's deletion is requested (revision 0016, W14a rework round 2).
         JOBS: RoleGrant(
-            column_privileges={"SELECT": frozenset({"id", "display_name", "timezone", "locale"})}
+            column_privileges={
+                "SELECT": frozenset(
+                    {"id", "display_name", "timezone", "locale", "erasure_requested_at"}
+                )
+            }
         ),
         # The completion step clears the names and stamps erased_at (W10).
         ERASURE: RoleGrant(
@@ -601,6 +612,91 @@ GRANTS: Mapping[str, Mapping[str, RoleGrant]] = {
             "status",
             "missed_reason",
             "created_at",
+        ),
+    },
+    # The stored snaps (revision 0016, W14a wp4-media-pipeline): no delete; the blob names are
+    # hidden from readonly, the claim instant from the API.
+    "snaps": {
+        API: RoleGrant(
+            table_privileges=frozenset({"INSERT"}),
+            column_privileges={
+                "SELECT": frozenset(
+                    {
+                        "id",
+                        "user_id",
+                        "planned_session_id",
+                        "moment_id",
+                        "side",
+                        "status",
+                        "content_type",
+                        "byte_size",
+                        "upload_blob",
+                        "display_blob",
+                        "thumb_blob",
+                        "attempts",
+                        "failure_code",
+                        "created_at",
+                        "upload_expires_at",
+                        "uploaded_at",
+                        "ready_at",
+                        "expired_at",
+                    }
+                ),
+                "UPDATE": frozenset(
+                    {"status", "byte_size", "uploaded_at", "failure_code", "upload_blob"}
+                ),
+            },
+        ),
+        JOBS: RoleGrant(
+            table_privileges=frozenset({"SELECT"}),
+            column_privileges={
+                "UPDATE": frozenset(
+                    {
+                        "status",
+                        "attempts",
+                        "claimed_at",
+                        "failure_code",
+                        "display_blob",
+                        "thumb_blob",
+                        "upload_blob",
+                        "ready_at",
+                        "expired_at",
+                    }
+                )
+            },
+        ),
+        ERASURE: RoleGrant(
+            column_privileges={
+                "SELECT": frozenset({"user_id"}),
+                "UPDATE": frozenset(
+                    {
+                        "status",
+                        "byte_size",
+                        "upload_blob",
+                        "display_blob",
+                        "thumb_blob",
+                        "failure_code",
+                    }
+                ),
+            }
+        ),
+        READONLY: _readonly(
+            "id",
+            "user_id",
+            "planned_session_id",
+            "moment_id",
+            "side",
+            "status",
+            "content_type",
+            "byte_size",
+            "attempts",
+            "failure_code",
+            "claimed_at",
+            "created_at",
+            "upload_expires_at",
+            "uploaded_at",
+            "ready_at",
+            "expired_at",
         ),
     },
 }

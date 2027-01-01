@@ -27,6 +27,7 @@ GROUPS: tuple[str, ...] = (
     "game",
     "chat",
     "nudges",
+    "snaps",
     "events",
 )
 
@@ -45,10 +46,12 @@ This archive holds the data CoTraining keeps about your account, one JSON file p
 - game.json: your XP, badges and forfeit entries
 - chat.json: the messages you wrote in your pacts' chats and the reactions you gave
 - nudges.json: the nudges and call-outs you sent and received (sent_by_me says which)
+- snaps.json: the snaps you took: which camera, their status and when (not the images yet)
 - events.json: the events your own actions recorded
 
 Your pact partner's identifiers are shown as "partner". Your partner's messages and reactions
-are your partner's data and are not part of this export. Snaps are not part of this export yet.
+are your partner's data and are not part of this export. The snap images themselves are not part
+of this export yet; snaps.json lists them.
 """
 
 

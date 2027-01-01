@@ -126,6 +126,20 @@ class Settings:
     ws_max_connections_per_user: int = 3  # TECH:129 (T11)
     uploads_lifecycle_days: int = 1  # TECH:130 quarantine container
 
+    # --- Media pipeline (W14a, wp4-media-pipeline): see docs/DECISIONS.md W14a; proposals ---
+    snap_content_types: tuple[str, ...] = ("image/jpeg",)  # PATTERNS:83 client re-encodes to JPEG
+    media_max_attempts: int = 3  # PATTERNS:54 a snap fails visibly after three tries (AC-4.3)
+    media_claim_lease_seconds: int = 300  # infra media job replicaTimeout: a stale claim is retaken
+    media_batch_max: int = 10  # W14a decision: snaps one media claim takes, and claims per run
+    snap_jpeg_quality: int = 85  # W14a decision: the renditions' JPEG quality
+    sas_start_skew_seconds: int = 60  # W14a decision: a SAS starts this early (clock skew)
+    delegation_key_minutes: int = 60  # W14a decision: a user-delegation key is reused this long
+    storage_request_timeout_seconds: int = 5  # W14a decision: one queue REST call's timeout
+    media_retry_backoff_seconds: int = 30  # W14a rework r2 (F-M1): a released snap waits this long
+    media_run_budget_seconds: int = (
+        150  # W14a rework r2 (F-m6): no new claim after this, < replicaTimeout
+    )
+
     # --- BRIEF Gamification: game projections (E6-1 to E6-3; SPEC AC-6.1 to AC-6.3) ---
     xp_session_verified: int = 10  # BRIEF:77 session verified
     xp_fast_proof_bonus: int = 5  # BRIEF:78 proof within fast_proof_minutes of slot start

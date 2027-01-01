@@ -1,0 +1,489 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-media-pipeline-r2",
+  "run": "wf-wave-wp4-media-pipeline-r2",
+  "label": "review:wp4-media-pipeline-r2",
+  "sealedAt": "2026-12-31T22:16:41.271Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2026-12-31/wp4-media-pipeline-r2-review.md",
+    "sha256": "3ab2cb1a19e123962a77f1c155f4672b734593541fb7ed9a85dca8e4ec837b98"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "9d8cb16d86e63f5e49c59c197b3bf423848cb837"
+  },
+  "head": "9d8cb16d86e63f5e49c59c197b3bf423848cb837",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "0ba768a7f3d050f4425109d58c1b51cc362d979af818eeca1ace806150a62ac8",
+  "files": [
+    {
+      "status": "M",
+      "path": "infra/main.bicep",
+      "sha256": "0975181ee515b7e096c88009ba8293a1aef02bbfcd9e718c9ed42c8a7548e52e",
+      "delta": "65836b865e95cc5244854485ea92be9f5f7555c8945652e2d9dbc11057bf2715"
+    },
+    {
+      "status": "M",
+      "path": "infra/verify.mjs",
+      "sha256": "71fea66cf354b5620457e686623099b5cbe525bb35b550001ae9e9be87779a5c",
+      "delta": "24e6cfda1ba28cb854b2129460c563794085d52992850a314fa2233cca2bb5b4"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/openapi.json",
+      "sha256": "57105ff595698b9029fabc539e6ac4ae3cfc2f8bbe4a3602be3220f47f136e7f",
+      "delta": "103ec3314819af0704b12a7034c6895fcf86e725f3d22c3d8f7bef28b6769f98"
+    },
+    {
+      "status": "M",
+      "path": "packages/contracts/src/schema.d.ts",
+      "sha256": "faef3ea1dbbf1a1b1a4c51039c1ffcf2c85f0ef5587912e8ddcc5d1d65a452b7",
+      "delta": "a2c4b400e7ae00b824687e3cd01077bfdd197bb379c0b318c02e4ffdf26af780"
+    },
+    {
+      "status": "A",
+      "path": "services/api/alembic/versions/0016_snaps.py",
+      "sha256": "eaca92c6ece56d2534a99ca7b2e423346f7ff8b0770247f7ba8e7c450b4aa218",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/azure/__init__.py",
+      "sha256": "743ba8043fb05f1ee144b0f0436b8af150608df792477a7616fb80e4f69feae5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/azure/blobs.py",
+      "sha256": "9395677e7823633ac6a02fdc6a0e207d8e5412149def61b429a58eabbb93a925",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/azure/config.py",
+      "sha256": "403982dadc443e3a38f66442bfe700084feb1d0bdf36e7f75de818a1c4aca715",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/azure/queue.py",
+      "sha256": "55f2214c64b1c0c6817f7f00eaea07b90f1d46fd88a03fe770fa6c0f4fe11971",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/blobs.py",
+      "sha256": "3dde601b1327c3c3b58697a00f54fdbc104cfdd775c50025dab5a46a1f5827b4",
+      "delta": "9a271128712fa03db58f8366b50d370989a20db24e3f4acf1e9b2bbe3f1bdf13"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/erasure.py",
+      "sha256": "88138e3fa3d36f5b6b27651bdad426efdba8413ef2f35779bdf9e4f7e7444060",
+      "delta": "06d9d32fbf23dea6320f99f95fba34bf4204e3bbe260ccd825829bd0c596b0a0"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/export.py",
+      "sha256": "c6b5a5aed6c3d227401cccacf51ac7904addb192c9c1308398e123c827fe5335",
+      "delta": "cac8aa6faaedccb999d66a775cdb8765c9114f7a3c55f3d924abca284450ba7e"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/grants.py",
+      "sha256": "da1a5b3365c1bb44cb4aff07bab07431710f88555acdf41a006b97687d88eae9",
+      "delta": "19d3ee2736ff8f5f9995d6ee6ea82c4921b1012360359340419ce19a6e75c189"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/adapters/db/snaps.py",
+      "sha256": "237a5b3e95299d7675d46ca8a61ed02b44888a82811c26686dd4b07851d20137",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/adapters/db/uow.py",
+      "sha256": "f0c468f2fd47a54cd0366daab483ba21746083b577af99061787130cdd6035a3",
+      "delta": "43aedb9bf7ab035f44733fba37af684372e39edbdb9579cfa97c940d807cc3e2"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/erasure/commands.py",
+      "sha256": "c85a9edbe2eda76d5ccd18ef00e778d9e7d9e285c0d74b02ce81ced200d4a0c6",
+      "delta": "80b17d34d8f0124af57002104fa0f3e120e2c35cf2e5b049ca69c02e6f9a8dba"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/erasure/model.py",
+      "sha256": "46569010f1c8880992314a2bfc73ac2f425b8548c54349ed6036d8941a927577",
+      "delta": "f7df5ad744ed8676ad551fc93259bc291bb7a389a5372d8a4acf70dde2a80748"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/events.py",
+      "sha256": "46fc47ce65adb326d1b032cf9605d0115a0f8905cbfdef2ac95492458500b41c",
+      "delta": "1e85bb547046c33010afc5460752e30bd34a3e3578d4f16cbc487b07df083d16"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/export/builder.py",
+      "sha256": "5d63bba61de0a86262da7399ee40f3f3de79aba6350af63eba4933275f6685fc",
+      "delta": "030ca0f095119d982f8e7ec4c05e43405c775527f88a508fd16a13f09d6a4d4d"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/ports.py",
+      "sha256": "fa6ae17649cc5f66af03a826d0509ed01e99b8460f8a2f70cbac6e0b6a94cbe6",
+      "delta": "f7ac5e10629211b8ba863ff5ca005315fc2122a285372b006159165bfc051465"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/app/retention/tick.py",
+      "sha256": "ac060e8b4fe5ae29820fa02af77c3a7ca637be71fbd264cd57e225837e279098",
+      "delta": "14b876578d196ce6e908f72ef30a181d8a62ad8e2b49baeb5d9bb8ccfe362ec1"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/snaps/__init__.py",
+      "sha256": "913ce4ea751d0f3257b60a3080c1d10a585a65a67e2f6e0ef93ac6998b627bc1",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/snaps/commands.py",
+      "sha256": "55f57ffd2db5b72276ee488febda18ff136172cb7272c2a2eda479a91ea53bfe",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/snaps/images.py",
+      "sha256": "7a0cf1a4fdbc2e6c4ffddeb1b24831f59a0926a3f0c2e278f641284658be94f5",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/snaps/model.py",
+      "sha256": "0865a7ed5d322436f511ac392a9f48696f4abb27e4d6f7bdad52e9f85d3ae674",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/app/snaps/processor.py",
+      "sha256": "752ddd9248a1d5b4e242a0d190bea43f62d33a52c2bff282606b6a832de89d13",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/composition.py",
+      "sha256": "f67117cb9c722ff2c0ab9b136f0b8264f5a2b6140f3ed7e6d26a32764ac8bc38",
+      "delta": "a80eb78d63ca78933abdfa971a178fcbe40eecd9d4527ccab566e30877fb84ad"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/domain/snaps.py",
+      "sha256": "e90ab2687436e2bba77e2e4546bcd6a2c003c357ef3ffc456bc3746e92097c87",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/__init__.py",
+      "sha256": "d73ea0134b65404355140f55d9e806f00bb04a888b3442854f488d04e87a4430",
+      "delta": "c1a2ed9ae894da3c5f6758129415a1f16294a3a047fde224f299a037cc0dbe16"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/http/deps.py",
+      "sha256": "47fcdfc90a4caaca4f6a78d873ef690e8ac92dd5aa1fc97e2b5086d14f5e5d46",
+      "delta": "3c012dd9dc5f1d7119378c176e8126fe2c4229e2e2f223d74efb30a5d0264a75"
+    },
+    {
+      "status": "A",
+      "path": "services/api/cotraining/http/snaps.py",
+      "sha256": "51adf04ee8e0f7e0ce28b4d78af895be680aed403e3f5262b8e48c5d46816b70",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/jobs/media.py",
+      "sha256": "d32b7d881c5fe917adef0b104b5ec406aef4bfe5448454d17f45de441db54b31",
+      "delta": "f0f84e4504a1d3b243ab9258bd99fcc2f2fa6bb34193c921baf918e7908a3c7b"
+    },
+    {
+      "status": "M",
+      "path": "services/api/cotraining/settings.py",
+      "sha256": "cd23d5c473065e7f3650c2696b993f22afcc547c43165e476182b2762854185f",
+      "delta": "816f91e94673b179d8ffd3b454728418fc996d4c9723d56344cd081053ab5d6a"
+    },
+    {
+      "status": "M",
+      "path": "services/api/pyproject.toml",
+      "sha256": "9648385a49bbf2325fb391425441e2afbac75be33717840b6b20690e973a913c",
+      "delta": "1b34905a2c8c3879295cbfe11f21594869f1880ce2eb14bd69e52c3591b1657e"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/snaps_support.py",
+      "sha256": "718fb4b87cd4e0d921ddf2670ac78c4104dc4021a3bba3b28924c0d427c43082",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_erasure_commands.py",
+      "sha256": "cc52d73d44b2666b61e61c38b9e412d9a53769c8189761e75f38fcd7cf5f85c0",
+      "delta": "45fb43e5a86034a96d6b040c27b7c7d4cfc68e17249f1d5bc00ebfeb6c66cb34"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/app/test_export_builder.py",
+      "sha256": "d580d8e5126e3c5377d31ddc9d2c7ce2c5d7875c6a067e84ae33941824552ba2",
+      "delta": "0e87854c8c4cd6bb8df284277204c0542b73e8b40036ff78fdd6a9ab4b46d941"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_media_processor.py",
+      "sha256": "6addbed2afde162604366d46b4e63995bee5d5ec8fac4dc49225bc9eff33b120",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/app/test_snap_commands.py",
+      "sha256": "5b56b6c00bf31e08066a2de2059bcfe67ac31d2df7d355edb360ba9310f6773b",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/support.py",
+      "sha256": "7d0c78b1bed75b4d7556164db98637451b46c69707052cb56e4c8965e3a22bc4",
+      "delta": "00176fcad64fac7912ecc268d9df89be23ee7af0c1c051a8d7e0c0df448aef30"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/db/test_migration_admin.py",
+      "sha256": "b27f162d4fdbc340fc0adf6d9626b57c55f5c3e897f2dea07ca7acc6f3c402fe",
+      "delta": "e4d007eac2824643acee6e63c6488ee06a9713c5f54d2c38ef73f1994cfc110c"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_snaps_migration.py",
+      "sha256": "bd9587d332b6ddc04488d20c49b1df4fd58fdcd6944e91206ca65e4c35ac1f5b",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/db/test_snaps_store.py",
+      "sha256": "2212e7100746861ff188be1e183f1435d1b9a58361991561893518bac409a85e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/domain/test_snaps.py",
+      "sha256": "e37b5c6f89d974c299143ab1b0439d9528f45e7bbb3ea47a6732ba8fef24e0fb",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/fakes.py",
+      "sha256": "5395be20fb8adcf7c41fd0b01ef3d69a15ff45f03c7bd6999bcae909f36ac6fc",
+      "delta": "dddb5bf6ec644aa326c19e635a888b5242a5d03504fcd2178165798fd5c280c1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/http/conftest.py",
+      "sha256": "2583f174d87714ae80f58ea54a5ba29a8bedd245d0aa043b04e78683e25e10ae",
+      "delta": "3db00e7210f1340ab0ca391655ff7f5d211b2736f433aa7d38fc45b624fc374f"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_media_membership.py",
+      "sha256": "5d9ecbfb03d1ff23fc634d51f47edba433f750d68d0523e8c8f9adb7ea5872ef",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/http/test_media_routes.py",
+      "sha256": "5d0dc0d8baf22363a5af99d9c38c13b325d4357884b98063fdf9ad3e07a27505",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_azure_blobs.py",
+      "sha256": "31c59e2dad9d9f0d314682fb2fabbf0dd6817776021eef8ce1b6ac4049fe0199",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_azure_queue.py",
+      "sha256": "11a07c7acb61824393e232f6390567d02777efea935480c7c28a962467c8db5e",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_composition.py",
+      "sha256": "01b9060bc2500bd26883156b0a4bb2a17b03aee59e07c34935551216198bbd36",
+      "delta": "3ac774d7d9c71024fee4240bd5a1aba870147678d156c805a34fc43c5a24d8fc"
+    },
+    {
+      "status": "A",
+      "path": "services/api/tests/test_media_job.py",
+      "sha256": "8c6fdae69583ffe208c1d435309d9cf4bba7be070b83f2adc4e29913e6d856a0",
+      "delta": null
+    },
+    {
+      "status": "M",
+      "path": "services/api/tests/test_settings.py",
+      "sha256": "32e0a4e933e6792e306b702ac934be60813c8d4b049bf0c36c4a697e5456f1b8",
+      "delta": "ff722ba521c6b26316683659e62fc1f5991b68cfb995c026ddeebbbe0dbf9bf9"
+    },
+    {
+      "status": "M",
+      "path": "services/api/tools/scan_allowlist.py",
+      "sha256": "15317c97aec420e45c334e8670db3d28171365633db0a84dd79edff817a5f854",
+      "delta": "995a9913419fa5044e75afbbf7767c0906430db4adddbe6f93d1d12e1fec47a1"
+    },
+    {
+      "status": "M",
+      "path": "services/api/uv.lock",
+      "sha256": "fa8129c2d9df88aaf9f46044817b40ad0dc48a470c57b7cda97bb6e808b6691f",
+      "delta": "10507a3687e5747f1d780e5353ab079711d08d6d58f4ea67f3b6d6b7ba0dee1b"
+    },
+    {
+      "status": "M",
+      "path": "services/worker/Dockerfile",
+      "sha256": "c1b99fb8f5d58ebd01c454293c85d2b3a9e36a9ff37fa409b9efdc4ae809f539",
+      "delta": "cb4096ef5dce4d1ca681047eb6be31c5618cf37550a84d24b97a0f67e8d5bed5"
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-media-pipeline-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-media-pipeline-r1-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2026-12-31/wp4-media-pipeline-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-media-pipeline-r1.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-media-pipeline-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2026-12-31/wp4-media-pipeline.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-media-pipeline-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-media-pipeline-r1-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2026-12-31/wp4-media-pipeline-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-media-pipeline-r1-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-media-pipeline-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2026-12-31/wp4-media-pipeline-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-media-pipeline-r1-review-carried.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-media-pipeline-r1-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-media-pipeline-r1-union-review.seal.json",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-media-pipeline-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2026-12-31/wp4-media-pipeline-review-carried.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DEPLOY.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "infra/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "services/api/AGENTS.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

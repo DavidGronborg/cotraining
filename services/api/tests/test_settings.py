@@ -73,6 +73,17 @@ EXPECTED: dict[str, tuple[type, object]] = {
     "ws_heartbeat_seconds": (int, 25),
     "ws_max_connections_per_user": (int, 3),
     "uploads_lifecycle_days": (int, 1),
+    # Media pipeline (W14a, wp4-media-pipeline)
+    "snap_content_types": (tuple, ("image/jpeg",)),
+    "media_max_attempts": (int, 3),
+    "media_claim_lease_seconds": (int, 300),
+    "media_batch_max": (int, 10),
+    "snap_jpeg_quality": (int, 85),
+    "sas_start_skew_seconds": (int, 60),
+    "delegation_key_minutes": (int, 60),
+    "storage_request_timeout_seconds": (int, 5),
+    "media_retry_backoff_seconds": (int, 30),
+    "media_run_budget_seconds": (int, 150),
     # BRIEF Gamification: game projections (E6-1 to E6-3)
     "xp_session_verified": (int, 10),
     "xp_fast_proof_bonus": (int, 5),
@@ -186,8 +197,8 @@ def test_exactly_the_expected_keys() -> None:
     # + 6 outbox keys + 3 planning keys + 2 check-in keys + 3 spike keys + 2 trust keys
     # + 10 erasure keys + 2 metrics keys (W12b) + 1 notify schedule key (W12a)
     # + 5 push keys (W14c), + 1 email sender key (W14d), + 10 moment-job keys (W15b, W15f)
-    # + 7 live channel keys (W14e)
-    assert len(names) == 126
+    # + 7 live channel keys (W14e), + 10 media pipeline keys (W14a): 103 + 5 + 1 + 10 + 7 + 10
+    assert len(names) == 136
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED))

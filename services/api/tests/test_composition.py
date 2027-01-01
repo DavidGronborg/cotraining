@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,9 +20,18 @@ from cotraining.adapters.analytics.noop import NoopAnalytics
 from cotraining.adapters.auth.email_acs import AcsEmailSender
 from cotraining.adapters.auth.email_logging import LoggingEmailSender
 from cotraining.adapters.auth.providers import HttpsJwks
+from cotraining.adapters.azure.blobs import AzureBlobEraser
+from cotraining.adapters.azure.queue import AzureQueueWakeup
+from cotraining.adapters.blobs import NoBlobsYet
+from cotraining.adapters.db.captures import SqlCaptureProbe
+from cotraining.adapters.db.snaps import SqlAssetRetention
 from cotraining.app.analytics import AnalyticsRecorder, NoConsentYet
 from cotraining.app.checkin.commands import CheckInService, PlanningLiveSessions
+from cotraining.app.moment.service import MomentPass, NoCaptureYet, NoWarmProcessing
 from cotraining.app.planning.commands import PlanningService
+from cotraining.app.snaps.commands import SnapService
+from cotraining.app.snaps.processor import MediaProcessor
+from cotraining.app.snaps.warm import WarmMedia
 from cotraining.app.stats.service import StatsService
 from cotraining.composition import LazyContainer, ServiceUnavailable, build_container
 from cotraining.settings import DEFAULTS
@@ -334,3 +344,121 @@ def test_the_wake_is_off_with_a_database_but_no_identity(
     assert partial_pass is not None and partial_pass.wake is None
     full_pass = composition.build_moment_pass(DEFAULTS, full)
     assert full_pass is not None and full_pass.wake is not None
+
+
+# --- Storage (W14a, wp4-media-pipeline) -------------------------------------------------------
+
+
+def _configured(monkeypatch: pytest.MonkeyPatch, *, storage: bool) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a socket was opened")
+
+    monkeypatch.setenv("COTRAINING_DATABASE_URL", "postgresql+asyncpg://user-synthetic@127.0.0.1/x")
+    monkeypatch.setenv(
+        "COTRAINING_JWT_SIGNING_KEY", secrets.token_urlsafe(DEFAULTS.signing_key_min_bytes)
+    )
+    if storage:
+        monkeypatch.setenv("CT_STORAGE_ACCOUNT", "stsynthetic01")
+        monkeypatch.setenv("AZURE_CLIENT_ID", "00000000-0000-0000-0000-000000000000")
+    else:
+        monkeypatch.delenv("CT_STORAGE_ACCOUNT", raising=False)
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_without_storage_no_media_is_wired(monkeypatch: pytest.MonkeyPatch) -> None:
+    _configured(monkeypatch, storage=False)
+    container = build_container()
+    assert container.snaps is None  # the media routes answer 503
+    assert isinstance(container.erasure._blobs, NoBlobsYet)  # type: ignore[union-attr]  # noqa: SLF001
+    retention = composition.build_retention_tick()
+    assert retention is not None
+    assert retention._assets is None  # noqa: SLF001 - wiring under test
+    assert composition.build_media_job() is None
+
+
+def test_with_storage_the_azure_adapters_are_wired_without_connecting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configured(monkeypatch, storage=True)
+    container = build_container()
+    assert isinstance(container.snaps, SnapService)
+    assert isinstance(container.erasure._blobs, AzureBlobEraser)  # type: ignore[union-attr]  # noqa: SLF001
+    retention = composition.build_retention_tick()
+    assert retention is not None
+    assert isinstance(retention._assets, SqlAssetRetention)  # noqa: SLF001 - wiring under test
+    job = composition.build_media_job()
+    assert job is not None
+    assert isinstance(job.wakeup, AzureQueueWakeup)
+    assert isinstance(job.processor, MediaProcessor)
+
+
+def test_the_media_job_needs_a_database_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    _configured(monkeypatch, storage=True)
+    monkeypatch.delenv("COTRAINING_DATABASE_URL")
+    assert composition.build_media_job() is None
+
+
+# --- The moment job's capture and warm ports (integration round 3, RT2) -------------------------
+
+
+def _ports(moment_pass: MomentPass | None) -> tuple[object, object]:
+    assert moment_pass is not None
+    service = moment_pass._service  # noqa: SLF001 - wiring under test
+    return service._probe, service._warm  # noqa: SLF001 - wiring under test
+
+
+def test_the_moment_pass_probes_snaps_and_has_no_warm_run_without_storage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configured(monkeypatch, storage=False)
+    probe, warm = _ports(composition.build_moment_pass(DEFAULTS, {}))
+    assert isinstance(probe, SqlCaptureProbe)  # never the NoCaptureYet placeholder again
+    assert not isinstance(probe, NoCaptureYet)
+    assert isinstance(warm, NoWarmProcessing)
+
+
+def test_the_moment_pass_warms_with_a_storage_account_without_connecting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configured(monkeypatch, storage=True)
+    probe, warm = _ports(composition.build_moment_pass())  # the process environment
+    assert isinstance(probe, SqlCaptureProbe)
+    assert isinstance(warm, WarmMedia)
+    # An injected environment decides on its own: no account there, no warm run.
+    _probe, injected = _ports(composition.build_moment_pass(DEFAULTS, {}))
+    assert isinstance(injected, NoWarmProcessing)
+    _probe, named = _ports(composition.build_moment_pass(DEFAULTS, {"CT_STORAGE_ACCOUNT": "st1a"}))
+    assert isinstance(named, WarmMedia)
+
+
+def test_the_warm_run_re_wakes_the_media_job_through_its_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Rework F-M2: the warm run posts its re-wake through the storage's media-jobs wake-up.
+    _configured(monkeypatch, storage=True)
+    _probe, warm = _ports(composition.build_moment_pass())
+    assert isinstance(warm, WarmMedia)
+    assert isinstance(warm._wakeup, AzureQueueWakeup)  # noqa: SLF001 - wiring under test
+
+
+def test_an_injected_environment_decides_the_identity_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Rework F-m1: one environment decides both the account and the managed identity's client id.
+    from cotraining.adapters.azure import config as azure_config
+
+    seen: list[object] = []
+    from azure.identity import DefaultAzureCredential as real
+
+    def recording(**kwargs: Any) -> object:  # builds the real one: it connects on first use only
+        seen.append(kwargs.get("managed_identity_client_id"))
+        return real(**kwargs)
+
+    _configured(monkeypatch, storage=True)  # the process environment has another client id
+    monkeypatch.setattr(azure_config, "DefaultAzureCredential", recording)
+    injected = {"CT_STORAGE_ACCOUNT": "st1a", "AZURE_CLIENT_ID": "client-synthetic-injected"}
+    _probe, warm = _ports(composition.build_moment_pass(DEFAULTS, injected))
+    assert isinstance(warm, WarmMedia)
+    assert seen == ["client-synthetic-injected"]
+    seen.clear()
+    azure_config.credential()  # no environment given: the process environment, as before
+    assert seen == ["00000000-0000-0000-0000-000000000000"]

@@ -7,7 +7,7 @@ import copy
 import random
 import threading
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
@@ -16,6 +16,9 @@ from typing import TYPE_CHECKING, Self
 from cotraining.app.analytics import AnalyticsEvent
 from cotraining.app.ports import (
     HOLD_USER,
+    BlobInfo,
+    BlobMissing,
+    BlobTooLarge,
     BlockRecord,
     ChatItemRecord,
     DeviceRecord,
@@ -49,6 +52,8 @@ from cotraining.app.ports import (
     ReportRecord,
     RescheduleRecord,
     RetentionCandidate,
+    SignedUrl,
+    SnapRecord,
     UserRecord,
     VerifiedIdentity,
     WeekPlanRecord,
@@ -58,6 +63,7 @@ from cotraining.app.stats.mapper import StoredEvent
 from cotraining.domain.badges import BadgeAward, BadgeOwner
 from cotraining.domain.game_facts import GameFact, SessionMissedFact, SessionVerifiedFact
 from cotraining.domain.media_asset import MediaAssetState, MediaStatus
+from cotraining.domain.snaps import SnapStatus, counts_toward_cap
 from cotraining.domain.xp import XpEntry
 from cotraining.settings import DEFAULTS, Settings
 
@@ -1341,7 +1347,7 @@ class FakeUnitOfWork:
     """Records what ``run_command`` does with a unit of work; no database.
 
     ``identity``, ``pacts``, ``outbox``, ``planning``, ``stats``, ``trust``, ``nudges``,
-    ``chat`` and ``snap_moments`` (W12a) are
+    ``chat`` and ``snap_moments`` (W12a) and ``snaps`` (W14a) are
     in-memory stores (shared when passed in) whose writes are undone unless the unit of work
     commits.
     ``log``, when given, collects every committed event, so a test can count events across the
@@ -1366,6 +1372,7 @@ class FakeUnitOfWork:
         chat: InMemoryChatStore | None = None,
         snap_moments: InMemorySnapMomentStore | None = None,
         live: FakeLiveBus | None = None,
+        snaps: InMemorySnapStore | None = None,
     ) -> None:
         self.appended: list[tuple[NewEvent, datetime]] = []
         self._seqs: list[int] = []
@@ -1393,6 +1400,7 @@ class FakeUnitOfWork:
         )
         self._nudges = nudges if nudges is not None else InMemoryNudgeStore()
         self._snap_moments = snap_moments if snap_moments is not None else InMemorySnapMomentStore()
+        self._snaps = snaps if snaps is not None else InMemorySnapStore()
         self._log = log
         self._saved: IdentityTables | None = None
         self._saved_pacts: PactTables | None = None
@@ -1408,6 +1416,7 @@ class FakeUnitOfWork:
         # The live channel (W14e): notifications wait here and reach ``live`` on commit only.
         self._live = live
         self.notified: list[tuple[str, str]] = []
+        self._saved_snaps: dict[uuid.UUID, SnapRecord] | None = None
 
     @property
     def identity(self) -> InMemoryIdentityStore:
@@ -1453,6 +1462,10 @@ class FakeUnitOfWork:
     def snap_moments(self) -> InMemorySnapMomentStore:
         return self._snap_moments
 
+    @property
+    def snaps(self) -> InMemorySnapStore:
+        return self._snaps
+
     async def __aenter__(self) -> Self:
         self.entered = True
         self._saved = self._identity.snapshot()
@@ -1466,6 +1479,7 @@ class FakeUnitOfWork:
         self._saved_nudges = self._nudges.snapshot()
         self._saved_chat = self._chat.snapshot()
         self._saved_moments = self._snap_moments.snapshot()
+        self._saved_snaps = self._snaps.snapshot()
         return self
 
     async def __aexit__(
@@ -1500,6 +1514,7 @@ class FakeUnitOfWork:
         self._saved_nudges = None
         self._saved_chat = None
         self._saved_moments = None
+        self._saved_snaps = None
         if self._log is not None:
             self._log.extend(event for event, _ in self.appended)
         for (event, occurred_at), seq in zip(self.appended, self._seqs, strict=True):
@@ -1553,6 +1568,9 @@ class FakeUnitOfWork:
         if self._saved_moments is not None:
             self._snap_moments.restore(self._saved_moments)
             self._saved_moments = None
+        if self._saved_snaps is not None:
+            self._snaps.restore(self._saved_snaps)
+            self._saved_snaps = None
 
 
 class FakeLiveBus:
@@ -1919,13 +1937,21 @@ class InMemoryExportSink:
 
 
 class RecordingBlobEraser:
-    """``BlobEraser`` that records each call; no blob exists. Tests only."""
+    """``BlobEraser`` that records each call; no blob exists. ``journal`` (optional) gets
+    ``"erase"`` on each call, so a test can order it against commits; the ``fail_on_call``-th
+    call (1-based) raises after recording. Tests only."""
 
-    def __init__(self) -> None:
+    def __init__(self, journal: list[str] | None = None, fail_on_call: int | None = None) -> None:
         self.calls: list[uuid.UUID] = []
+        self.journal = journal
+        self.fail_on_call = fail_on_call
 
     async def erase_user_blobs(self, user_id: uuid.UUID) -> int:
         self.calls.append(user_id)
+        if self.journal is not None:
+            self.journal.append("erase")
+        if self.fail_on_call == len(self.calls):
+            raise RuntimeError("synthetic erase failure")
         return 0
 
 
@@ -2100,3 +2126,257 @@ class GrantedConsent:
 
     async def has_analytics_consent(self, user_id: uuid.UUID) -> bool:
         return self.granted is None or user_id in self.granted
+
+
+# --- Media (W14a, wp4-media-pipeline) -------------------------------------------------------
+
+
+class InMemorySnapStore:
+    """``SnapStore`` over a dict of ``SnapRecord`` by id, with the table's conditional updates.
+    ``FakeMediaClaims`` shares it as the media job's view of the same rows. Tests only."""
+
+    def __init__(self) -> None:
+        self.rows: dict[uuid.UUID, SnapRecord] = {}
+        self.claimed_at: dict[uuid.UUID, datetime] = {}
+
+    def snapshot(self) -> dict[uuid.UUID, SnapRecord]:
+        return dict(self.rows)
+
+    def restore(self, saved: dict[uuid.UUID, SnapRecord]) -> None:
+        self.rows = saved
+
+    async def insert(self, snap: SnapRecord) -> None:
+        if snap.id in self.rows:
+            raise ConstraintViolation("snaps.id")
+        self.rows[snap.id] = snap
+
+    async def get(self, snap_id: uuid.UUID) -> SnapRecord | None:
+        return self.rows.get(snap_id)
+
+    async def lock(self, snap_id: uuid.UUID) -> SnapRecord | None:
+        return self.rows.get(snap_id)
+
+    async def count_open(self, session_id: uuid.UUID, side: str, now: datetime) -> int:
+        return sum(
+            1
+            for s in self.rows.values()
+            if s.planned_session_id == session_id
+            and s.side == side
+            and counts_toward_cap(SnapStatus(s.status), s.upload_expires_at, now)
+        )
+
+    async def mark_uploaded(self, snap_id: uuid.UUID, byte_size: int, at: datetime) -> bool:
+        snap = self.rows.get(snap_id)
+        if snap is None or snap.status != "pending_upload":
+            return False
+        # The SQL twin's ``upload_expires_at > :at``: an expired URL is never completed (F-M3).
+        if at >= snap.upload_expires_at:
+            return False
+        self.rows[snap_id] = replace(snap, status="uploaded", byte_size=byte_size, uploaded_at=at)
+        return True
+
+    async def mark_rejected(self, snap_id: uuid.UUID, code: str) -> bool:
+        snap = self.rows.get(snap_id)
+        if snap is None or snap.status != "pending_upload":
+            return False
+        self.rows[snap_id] = replace(snap, status="rejected", failure_code=code, upload_blob=None)
+        return True
+
+
+class FakeMediaClaims:
+    """``MediaClaims`` over an ``InMemorySnapStore``'s rows, with the SQL adapter's rules: a
+    claim takes ``uploaded`` rows whose last claim is at least the backoff old and ``processing``
+    rows past the lease, oldest upload first, and counts the attempt; ``finish_ready`` refuses an
+    owner whose deletion is requested in ``identity``'s user rows. ``fail_claim``
+    makes the next claim raise; ``before_finish`` runs just before ``finish_ready`` decides (a
+    race in a test). Tests only."""
+
+    def __init__(
+        self, store: InMemorySnapStore, identity: InMemoryIdentityStore | None = None
+    ) -> None:
+        self.store = store
+        self.identity = InMemoryIdentityStore() if identity is None else identity
+        self.fail_claim: Exception | None = None
+        self.before_finish: Callable[[uuid.UUID], Awaitable[None]] | None = None
+
+    async def claim(
+        self, now: datetime, lease_seconds: int, limit: int, backoff_seconds: int = 0
+    ) -> Sequence[SnapRecord]:
+        if self.fail_claim is not None:
+            err, self.fail_claim = self.fail_claim, None
+            raise err
+        stale = now - timedelta(seconds=lease_seconds)
+        retry_at = now - timedelta(seconds=backoff_seconds)
+        rows = self.store.rows
+        claimed_at = self.store.claimed_at
+        due = [
+            s
+            for s in rows.values()
+            if (s.status == "uploaded" and claimed_at.get(s.id, retry_at) <= retry_at)
+            or (s.status == "processing" and claimed_at.get(s.id, now) < stale)
+        ]
+        due.sort(key=lambda s: (s.uploaded_at or s.created_at, s.id))
+        taken: list[SnapRecord] = []
+        for snap in due[:limit]:
+            claimed = replace(snap, status="processing", attempts=snap.attempts + 1)
+            rows[snap.id] = claimed
+            self.store.claimed_at[snap.id] = now
+            taken.append(claimed)
+        return taken
+
+    def _processing(self, snap_id: uuid.UUID) -> SnapRecord | None:
+        snap = self.store.rows.get(snap_id)
+        return snap if snap is not None and snap.status == "processing" else None
+
+    async def erasure_requested(self, user_id: uuid.UUID) -> bool:
+        user = self.identity.tables.users.get(user_id)
+        return user is not None and user.erasure_requested_at is not None
+
+    async def finish_ready(
+        self, snap_id: uuid.UUID, display: str, thumb: str, at: datetime
+    ) -> bool:
+        if self.before_finish is not None:
+            await self.before_finish(snap_id)
+        snap = self._processing(snap_id)
+        if snap is None or await self.erasure_requested(snap.user_id):
+            return False
+        self.store.rows[snap_id] = replace(
+            snap,
+            status="ready",
+            display_blob=display,
+            thumb_blob=thumb,
+            upload_blob=None,
+            failure_code=None,
+            ready_at=at,
+        )
+        return True
+
+    async def release_retry(self, snap_id: uuid.UUID, code: str) -> bool:
+        snap = self._processing(snap_id)
+        if snap is None:
+            return False
+        self.store.rows[snap_id] = replace(snap, status="uploaded", failure_code=code)
+        return True
+
+    async def mark_failed(self, snap_id: uuid.UUID, code: str) -> bool:
+        snap = self._processing(snap_id)
+        if snap is None:
+            return False
+        self.store.rows[snap_id] = replace(
+            snap, status="failed", failure_code=code, upload_blob=None
+        )
+        return True
+
+
+@dataclass
+class StoredBlob:
+    data: bytes
+    content_type: str | None
+
+
+class FakeBlobStore:
+    """``BlobStore`` in memory, per container. Signed URLs are ``fake://<container>/<name>?...``
+    and every call is recorded with the thread it ran on, so a test can prove the application
+    called it off the event loop. ``fail`` maps a method name to the exception its next call
+    raises. ``simulate_upload`` is the client's PUT with the issued URL. Tests only."""
+
+    def __init__(self) -> None:
+        self.containers: dict[str, dict[str, StoredBlob]] = {}
+        self.calls: list[tuple[str, str, str]] = []
+        self.threads: list[int] = []
+        self.fail: dict[str, Exception] = {}
+
+    def _record(self, method: str, container: str, name: str) -> None:
+        self.calls.append((method, container, name))
+        self.threads.append(threading.get_ident())
+        err = self.fail.pop(method, None)
+        if err is not None:
+            raise err
+
+    def _box(self, container: str) -> dict[str, StoredBlob]:
+        return self.containers.setdefault(container, {})
+
+    def simulate_upload(
+        self, container: str, name: str, data: bytes, content_type: str | None
+    ) -> None:
+        self._box(container)[name] = StoredBlob(data, content_type)
+
+    def blob(self, container: str, name: str) -> StoredBlob | None:
+        return self.containers.get(container, {}).get(name)
+
+    def names(self, container: str) -> list[str]:
+        return sorted(self.containers.get(container, {}))
+
+    def upload_url(
+        self, container: str, name: str, content_type: str, expires_at: datetime
+    ) -> SignedUrl:
+        self._record("upload_url", container, name)
+        return SignedUrl(
+            url=f"fake://{container}/{name}?sp=cw&se={expires_at.isoformat()}",
+            expires_at=expires_at,
+        )
+
+    def read_url(self, container: str, name: str, expires_at: datetime) -> SignedUrl:
+        self._record("read_url", container, name)
+        return SignedUrl(
+            url=f"fake://{container}/{name}?sp=r&se={expires_at.isoformat()}",
+            expires_at=expires_at,
+        )
+
+    def stat(self, container: str, name: str) -> BlobInfo | None:
+        self._record("stat", container, name)
+        found = self.blob(container, name)
+        return None if found is None else BlobInfo(len(found.data), found.content_type)
+
+    def download(self, container: str, name: str, max_bytes: int) -> bytes:
+        self._record("download", container, name)
+        found = self.blob(container, name)
+        if found is None:
+            raise BlobMissing
+        if len(found.data) > max_bytes:
+            raise BlobTooLarge
+        return found.data
+
+    def put(self, container: str, name: str, data: bytes, content_type: str) -> None:
+        self._record("put", container, name)
+        self._box(container)[name] = StoredBlob(data, content_type)
+
+    def delete(self, container: str, name: str) -> None:
+        self._record("delete", container, name)
+        self._box(container).pop(name, None)
+
+    def delete_prefix(self, container: str, prefix: str) -> int:
+        self._record("delete_prefix", container, prefix)
+        box = self._box(container)
+        gone = [n for n in box if n.startswith(prefix)]
+        for name in gone:
+            del box[name]
+        return len(gone)
+
+
+class RecordingMediaWakeup:
+    """``MediaWakeup`` that counts wake-ups as waiting messages; ``fail_next`` makes the next
+    ``wake`` raise. Records the thread of each call. Tests only."""
+
+    def __init__(self) -> None:
+        self.waiting = 0
+        self.woken = 0
+        self.drained = 0
+        self.fail_next = False
+        self.threads: list[int] = []
+        self.delays: list[int] = []  # the delay of every wake-up posted, in order
+
+    def wake(self, delay_seconds: int = 0) -> None:
+        self.threads.append(threading.get_ident())
+        if self.fail_next:
+            self.fail_next = False
+            raise OSError("synthetic queue failure")
+        self.delays.append(delay_seconds)
+        self.woken += 1
+        self.waiting += 1
+
+    def drain(self) -> int:
+        self.threads.append(threading.get_ident())
+        taken, self.waiting = self.waiting, 0
+        self.drained += taken
+        return taken

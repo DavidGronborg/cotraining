@@ -14,6 +14,7 @@ import uuid
 
 import pytest
 
+from cotraining.app.erasure.commands import ErasureService
 from cotraining.app.identity.model import (
     InvalidCredentials,
     NotFound,
@@ -23,6 +24,7 @@ from cotraining.app.identity.model import (
 )
 from cotraining.app.pact.model import PactView
 from tests.app.erasure_support import ErasureWorld
+from tests.fakes import FakeUnitOfWork, RecordingBlobEraser
 
 PUSH = "push-synthetic-erasure"
 
@@ -74,7 +76,7 @@ async def test_the_request_writes_one_event_and_cuts_access_at_once() -> None:
     )
     assert not [d for d in world.store.tables.devices.values() if d.user_id == a]
     assert (await world.pacts.get(b, pact.id)).status == "ended"
-    assert world.blobs.calls == [a]
+    assert world.blobs.calls == [a, a]  # before the request and after its commit (W14a, F-C1)
     payload = next(e.payload for e in world.events if e.type == "user_erasure_requested")
     assert payload == {"user_id": str(a)}  # never the request id (it would link the tombstone)
 
@@ -82,6 +84,54 @@ async def test_the_request_writes_one_event_and_cuts_access_at_once() -> None:
         await world.service.refresh(pair.refresh)
     with pytest.raises(InvalidCredentials):
         await _sign_in(world, "a")
+
+
+def _journaled(world: ErasureWorld, journal: list[str]) -> ErasureService:
+    """The world's erasure service on a unit of work whose commit is written to ``journal``."""
+
+    def uow() -> FakeUnitOfWork:
+        unit = world.uow()
+        commit = unit.commit
+
+        async def journaled_commit() -> None:
+            await commit()
+            journal.append("commit")
+
+        unit.commit = journaled_commit  # type: ignore[method-assign]
+        return unit
+
+    return ErasureService(
+        uow_factory=uow,
+        clock=world.clock,
+        ids=world.ids,
+        settings=world.settings,
+        pacts=world.pacts,
+        blobs=world.blobs,
+    )
+
+
+async def test_the_second_erase_runs_after_the_request_commits() -> None:
+    # W14a rework round 1 on the W14c base, F-m8 (RT26): the order, not only the count.
+    journal: list[str] = []
+    world = ErasureWorld(blobs=RecordingBlobEraser(journal=journal))
+    a, _, _ = await _pair_in_pact(world)
+    await _journaled(world, journal).request_erasure(a)
+    assert journal == ["erase", "commit", "erase"]
+
+
+async def test_a_raising_second_erase_still_answers_the_request(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # F-m8: the request is committed and answered; no later erase follows (F-m1, W14a item 20).
+    world = ErasureWorld(blobs=RecordingBlobEraser(fail_on_call=2))
+    a, _, _ = await _pair_in_pact(world)
+    request_id = await world.erasure.request_erasure(a)
+    (request,) = world.erasure_store.tables.requests.values()
+    assert (request.id, request.user_id, request.status) == (request_id, a, "open")
+    assert world.store.tables.users[a].erasure_requested_at is not None
+    assert world.blobs.calls == [a, a]
+    assert "RuntimeError" in caplog.text
+    assert "synthetic erase failure" not in caplog.text
 
 
 async def test_a_repeated_request_answers_the_open_request() -> None:
@@ -92,7 +142,7 @@ async def test_a_repeated_request_answers_the_open_request() -> None:
     assert await world.erasure.request_erasure(a) == first
     assert world.event_types()[before:] == []  # no second request, the pact already left
     assert len(world.erasure_store.tables.requests) == 1
-    assert world.blobs.calls == [a, a]  # erasing no blob twice is harmless
+    assert world.blobs.calls == [a, a, a, a]  # erasing no blob twice is harmless
 
 
 async def test_two_concurrent_requests_answer_the_open_request_id() -> None:
@@ -173,4 +223,4 @@ async def test_after_a_failed_leave_the_repeat_leaves_and_records_the_request() 
     assert world.event_types()[before:] == ["pact_ended", "user_erasure_requested"]
     assert world.erasure_store.tables.requests[request_id].status == "open"
     assert (await world.pacts.get(b, pact.id)).status == "ended"
-    assert world.blobs.calls == [a]  # erased once, by the call that went through
+    assert world.blobs.calls == [a, a]  # by the call that went through, before and after it

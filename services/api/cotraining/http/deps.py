@@ -22,6 +22,11 @@ the pair chat): 404 with the same body whether the item is missing, the caller i
 member of its pact, or a block stands between the pact's two members.
 ``tests/http/test_timeline_membership.py`` enumerates those routes.
 
+``require_snap_member`` is the same check for every ``/v1/media/{snap_id}`` route (W14a, the
+media pipeline): 404 with the same body whether the snap is missing, the caller is not a current
+member of its session's pact, or a block stands between the two members; 503 without a storage
+account. ``tests/http/test_media_membership.py`` enumerates those routes.
+
 ``require_admin`` guards every ``/v1/admin`` route (W10): 404 with the same body unless the
 bearer token carries the admin claim (ARCHITECTURE 6). ``tests/http/test_admin_routes.py``
 enumerates those routes.
@@ -115,6 +120,20 @@ async def require_timeline_member(
 
 
 TimelineMember = Annotated[UUID, Depends(require_timeline_member)]
+
+
+async def require_snap_member(snap_id: UUID, user_id: CurrentUser, container: ContainerDep) -> UUID:
+    """The ``{snap_id}`` of a snap the caller may see; 404 otherwise (AC-X7, W14a)."""
+    if container.snaps is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="service unavailable"
+        )
+    if not await container.snaps.can_see_snap(user_id, snap_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    return snap_id
+
+
+SnapMember = Annotated[UUID, Depends(require_snap_member)]
 
 
 def require_admin(

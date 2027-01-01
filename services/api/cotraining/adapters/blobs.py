@@ -1,8 +1,9 @@
-"""The production ``BlobEraser`` before the WP4 gate (W10, D6).
+"""The ``BlobEraser`` without a storage account (W10; W14a, wp4-media-pipeline).
 
-No snap or other blob exists before WP4, and no blob client may be wired (D6), so ``NoBlobsYet``
-erases nothing and says so by returning zero. The Azure Blob adapter that deletes both containers'
-blobs of a user at once (ARCHITECTURE 7) is the named WP4 follow-up.
+When ``CT_STORAGE_ACCOUNT`` is unset (locally, in tests, in compose without Azure) no blob can
+exist, so ``NoBlobsYet`` erases nothing and says so by returning zero. With a storage account
+composition wires ``cotraining.adapters.azure.blobs.AzureBlobEraser``, which deletes the user's
+blobs in both containers at once (ARCHITECTURE 7), and the media routes answer 503 without one.
 """
 
 from __future__ import annotations
