@@ -1,0 +1,236 @@
+{
+  "schema": "review-seal/1",
+  "kind": "review",
+  "slug": "wp4-dual-capture-module-r2",
+  "run": "wf-wave-wp4-dual-capture-module-r2",
+  "label": "review:wp4-dual-capture-module-r2",
+  "sealedAt": "2027-01-01T13:03:05.620Z",
+  "verdict": "complete",
+  "review": {
+    "root": "worktree",
+    "path": ".rpi-tracking/reviews/2027-01-01/wp4-dual-capture-module-r2-review.md",
+    "sha256": "7b3d61066abde4e4443a054c894d520fa3e4311da11d5cd58f5b64003f953ef0"
+  },
+  "base": {
+    "ref": "main",
+    "commit": "14750ffe23430cd4425e6e01cbb34ac476509be0"
+  },
+  "head": "14750ffe23430cd4425e6e01cbb34ac476509be0",
+  "tracking": ".rpi-tracking",
+  "fingerprint": "3f976535a04f7fe373264835f598fc9e34728b6248a0dcc2025e91a3d6303a7e",
+  "files": [
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.push.test.ts",
+      "sha256": "ca81a01febc526f649e503aaf551dc2ceb4460dc5be1381c0dca8415b82fd139",
+      "delta": "6edeedb51477bc5cd3d4c79cd532434eb1e9608ac0785e594003cc79afda76fd"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.test.ts",
+      "sha256": "57010fffb305dea7e0d535cfcc0de95415add4bae54082fba18ffced8b9b7988",
+      "delta": "fa3e7c318e11f0c0092e3835af8ed8b5a6e396c5ead2fb1bbe171e6ef779f8f9"
+    },
+    {
+      "status": "M",
+      "path": "apps/mobile/app.config.ts",
+      "sha256": "4be753d16b82baa71c5fd95d19b397bfce8da336e002a41eb6d5ca3a0a588fe2",
+      "delta": "cb9757ab4ede44822a1b58988b8bb5fec465e56991f84875cf60a3a92e3671d0"
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/capture/boundary.test.ts",
+      "sha256": "9ea87a9cc14404ca6f953db7e2eb72383b70dad924599f8255f270e2b9b9769e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/capture/dual-capture.test.ts",
+      "sha256": "a36c83566e305049ba3f1dc524678c6d0f755f0b6c488c7801924eee9ed444cf",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/capture/dual-capture.ts",
+      "sha256": "13973d216ecab6e6512aefab87617df705f5e2a53fd21dd5dc3412f4519b2174",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/capture/errors.ts",
+      "sha256": "26e18821259454c790ba5d7b35b4758ac862ddf120f234fd746028041bba860a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/capture/index.ts",
+      "sha256": "43294423a37fe7737ac9b645c0f3b1ce25706acfa54838cf41ec9c88e7670902",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/features/capture/native-sources.test.ts",
+      "sha256": "ed6592da6cfa9001316b864e8655d6e25cf817bc8bedbca532275b2ddddf5a74",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/android/build.gradle",
+      "sha256": "722f544d8911acfbef5c67862fed819250b314cb5806ff63b1c3cb3c147d5689",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/android/src/main/AndroidManifest.xml",
+      "sha256": "21058c692532098e42afc39cf09de946c38229ec414bb7ac32f4fc90ba9a5f45",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/android/src/main/java/expo/modules/dualcapture/DualCaptureModule.kt",
+      "sha256": "bc7ff984d9a5c5a7b334b3137bb72827d0e3e4055ddfcede028bbc7690ca986a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/expo-module.config.json",
+      "sha256": "7f915b1c5b20ba56963be71ffe274b2963c737181f139eda13af22d6038b8058",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/index.ts",
+      "sha256": "53b23dfef72446d46a664e07dc772670206577192f38db383d718ed759ef3d4e",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/ios/DualCapture.podspec",
+      "sha256": "86ad3bd1d13525cc8e9a19cb76651181fea87f3665bf7b8bba7184f9c104034a",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/ios/DualCaptureModule.swift",
+      "sha256": "15a2670f4d6a08e509f789539d03c9df99d531e817fa067c4ef4a7244815a365",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/src/native.ts",
+      "sha256": "e377295dff51d8e3cf9add77ab36b3ec1f23f6576b341cbaa0790b3c53423092",
+      "delta": null
+    },
+    {
+      "status": "A",
+      "path": "apps/mobile/modules/dual-capture/src/types.ts",
+      "sha256": "1a3a410917d7407616b2833c14bde7ab77c1779ad69422f901c14ba7c70f386a",
+      "delta": null
+    }
+  ],
+  "excluded": {
+    "patterns": {
+      "docs": [
+        "\\.md$",
+        "\\.txt$",
+        "^docs/",
+        "CHANGELOG"
+      ],
+      "tracking": "^.rpi-tracking/",
+      "evidence": "^delivery/[^/]+/build/",
+      "runOutput": "^\\.[a-z0-9]+-out\\.(json|log|txt)$",
+      "hookOwned": [
+        ".agentfabrikken/LATEST.md",
+        ".agentfabrikken/checkpoints/**",
+        "data/events.jsonl",
+        "data/hive.json"
+      ]
+    },
+    "keep": [
+      "^\\.claude/",
+      "(^|/)CLAUDE\\.md$"
+    ],
+    "paths": [
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2027-01-01/wp4-dual-capture-module-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/changes/2027-01-01/wp4-dual-capture-module-r2-changes.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2027-01-01/wp4-dual-capture-module-r2.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/findings/2027-01-01/wp4-dual-capture-module.jsonl",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2027-01-01/wp4-dual-capture-module-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/plans/2027-01-01/wp4-dual-capture-module-r2-plan.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2027-01-01/wp4-dual-capture-module-r2-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/research/2027-01-01/wp4-dual-capture-module-research.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2027-01-01/wp4-dual-capture-module-r2-review.md",
+        "by": "tracking"
+      },
+      {
+        "status": "A",
+        "path": ".rpi-tracking/reviews/2027-01-01/wp4-dual-capture-module-review-carried.md",
+        "by": "tracking"
+      },
+      {
+        "status": "M",
+        "path": "apps/mobile/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "apps/mobile/features/capture/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "apps/mobile/modules/dual-capture/AGENTS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/DECISIONS.md",
+        "by": "docs"
+      },
+      {
+        "status": "M",
+        "path": "docs/adr/0004-dual-capture-module.md",
+        "by": "docs"
+      },
+      {
+        "status": "A",
+        "path": "docs/spikes/S-1.md",
+        "by": "docs"
+      }
+    ]
+  }
+}

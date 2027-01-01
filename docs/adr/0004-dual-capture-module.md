@@ -2,11 +2,13 @@ Source: delivery/cotraining/design/TECH-SPEC.md section 3, ADR-04
 
 # ADR 0004: Own Expo module for dual capture
 
-- **Status:** Proposed; S-1 confirms or sends it back.
+- **Status:** Accepted (built W16b, slice `wp4-dual-capture-module`); the S-1 device checks in `docs/spikes/S-1.md` confirm it or send it back (cotraining-D12 made S-1 evidence from the built feature).
 
 ## Decision
 
 `modules/dual-capture` exposes `capability()`, `open({preview})`, `setPreview(on)`, `capture() -> {front, back, mode}`, `close()`. It refuses to open unless the app is active (iOS `UIApplication.State.active`, Android lifecycle `RESUMED`), never runs in the background, writes only to the app cache directory (excluded from backup), and has no network code. A code-level check allows imports of it only from `features/capture/` (T17).
+
+W16b adds two functions, `permissionStatus()` and `requestPermission()` (`granted`, `undetermined` or `blocked`, the names of `features/session/permission.ts`), so the camera permission needs no other dependency, and `capture()` answers `{front, back, mode, gapMs}`: `gapMs` is measured from the first saved photo to the second, so in sequential mode it includes the swap (iOS) or rebind (Android); 0 when simultaneous; the gap limit applies to this figure. `capability()` is an upper bound: `open` may settle on sequential (iOS over the multi-cam hardware or pressure budget), so a pair's `mode` is authoritative and is what a snap records (AC-4.9). The rules sit in the TypeScript wrapper `features/capture/dual-capture.ts`, not in native code: one call at a time, `capture` only after `open`, a sequential pair over `dual_capture_max_gap_ms` (default 1500) rejected `gap_exceeded` and never returned, and every failure a typed code (`not_active`, `permission_denied`, `unsupported`, `busy`, `thermal`, `not_open`, `capture_failed`, `gap_exceeded`) so the caller can fall back to the prompt path (AC-4.8). Where no native module is linked (jest, web, Expo Go) the wrapper is a JS fallback with capability `none`. The guards are `features/capture/boundary.test.ts` and `native-sources.test.ts`. Review round 2 added `discard(uris)`, which only the wrapper calls to delete a pair it refuses (the native side deletes only files inside its own cache directory), a bound on a native capture that never settles (`capture_failed` after 10 s, then the wrapper closes), and a session identity on both platforms: a close settles the capture in flight with `not_open`, and no camera is bound, swapped or stored for a closed session. Review round 3 made the app build its wrapper with `createAppDualCapture({ maxGapMs })`, so the server setting `dual_capture_max_gap_ms` reaches the real module; on Android every sequential failure restores the front camera or holds a critical `busy` fault until close, and on iOS the sequential path swaps to a named input and refuses the next capture `busy` when the front input cannot be restored.
 
 ## Consequences
 

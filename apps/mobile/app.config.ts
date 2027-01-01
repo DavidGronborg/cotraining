@@ -29,7 +29,11 @@
 // (localhost, loopback or a private network), because the phone could never reach it: TestFlight
 // build 1 shipped calling localhost. The development profile keeps the local default.
 //
-// No camera, microphone or photo library permission is declared (D6). Push is declared only with
+// The camera is declared, always (W16b, slice wp4-dual-capture-module, decision 5): the DualCapture module
+// (modules/dual-capture) is autolinked into every build, and iOS terminates a process that touches the camera without
+// NSCameraUsageDescription, so a flag would leave that trap in any build without it. iOS gets the usage string in da
+// (the default and the fallback) and en through `locales`; Android declares android.permission.CAMERA only. No
+// microphone or photo library permission is declared, and no background mode. Push is declared only with
 // COTRAINING_PUSH=on (cotraining-D12 lifted D6's build lock for push on David's devices with synthetic
 // testers). This file imports no other repository file, so Expo's config loader only has to evaluate this one.
 import type { ConfigContext, ExpoConfig } from 'expo/config';
@@ -65,6 +69,13 @@ export const PUSH_OFF_MARK = 'off: COTRAINING_PUSH is not on';
 
 export const withoutPush: ConfigPlugin = (config) =>
   History.addHistoryItem(config, { name: PUSH_PLUGIN, version: PUSH_OFF_MARK });
+
+// COPY FOR DAVID AND COUNSEL TO READ (W15a decision 11): the iOS camera permission dialog's reason, da and en. It
+// names what the camera is used for and who sees the result (the pact partner, SPEC 3.7), nothing more.
+export const CAMERA_USAGE = {
+  da: 'CoTraining bruger kameraet foran og bagpå til de billeder, der tages under en session, du selv har startet. Kun din makker i pagten ser dem.',
+  en: 'CoTraining uses the front and back cameras for the photos taken during a session you start yourself. Only your pact partner sees them.',
+} as const;
 
 const PLACEHOLDER_BUNDLE_ID = 'invalid.cotraining.placeholder';
 const DEFAULT_API_BASE_URL = 'http://localhost:4710';
@@ -159,6 +170,13 @@ export function buildConfig(env: Env, base: Partial<ExpoConfig>): ExpoConfig {
       ...(linkDomain !== undefined ? { associatedDomains: [`applinks:${linkDomain}`] } : {}),
       // The Sign in with Apple capability, explicit beside the plugin's entitlement (W14d).
       ...(appleSignIn ? { usesAppleSignIn: true } : {}),
+      // The camera reason in the default language; `locales` below gives each language its own (W16b).
+      infoPlist: { NSCameraUsageDescription: CAMERA_USAGE.da, CFBundleAllowMixedLocalizations: true },
+    },
+    android: { permissions: ['android.permission.CAMERA'] },
+    locales: {
+      da: { ios: { NSCameraUsageDescription: CAMERA_USAGE.da } },
+      en: { ios: { NSCameraUsageDescription: CAMERA_USAGE.en } },
     },
     plugins: [
       'expo-router',

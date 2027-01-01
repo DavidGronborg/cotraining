@@ -131,15 +131,44 @@ describe('the api address in an EAS build', () => {
   });
 });
 
-describe('D6: the shell declares no camera, microphone, photo or push capability', () => {
+describe('W16b: the shell declares the camera only, and no microphone, photo or push capability', () => {
   const cfg = buildConfig(
     { COTRAINING_IOS_BUNDLE_ID: BUNDLE, COTRAINING_EAS_PROJECT_ID: PROJECT },
     base,
   );
+  type Locales = Record<string, { ios?: Record<string, unknown> }>;
+  const locales = (cfg.locales ?? {}) as Locales;
 
-  it('has no permission strings in infoPlist', () => {
-    const keys = Object.keys(cfg.ios?.infoPlist ?? {});
-    expect(keys.filter((k) => /Camera|Microphone|PhotoLibrary/.test(k))).toEqual([]);
+  it('declares the camera usage string in da by default, and in da and en through locales', () => {
+    const plist = cfg.ios?.infoPlist ?? {};
+    const da = locales.da?.ios?.NSCameraUsageDescription;
+    const en = locales.en?.ios?.NSCameraUsageDescription;
+    expect(typeof da).toBe('string');
+    expect((da as string).trim()).not.toBe('');
+    expect(typeof en).toBe('string');
+    expect((en as string).trim()).not.toBe('');
+    expect(en).not.toBe(da);
+    expect(plist.NSCameraUsageDescription).toBe(da);
+    expect(plist.CFBundleAllowMixedLocalizations).toBe(true);
+  });
+
+  it('declares the camera with the flags unset too (the module is autolinked into every build)', () => {
+    const bare = buildConfig({}, base);
+    expect(bare.ios?.infoPlist?.NSCameraUsageDescription).toBe(cfg.ios?.infoPlist?.NSCameraUsageDescription);
+    expect(bare.android?.permissions).toEqual(['android.permission.CAMERA']);
+  });
+
+  it('has no microphone, photo library or background key, in infoPlist or any locale', () => {
+    const keys = [
+      ...Object.keys(cfg.ios?.infoPlist ?? {}),
+      ...Object.values(locales).flatMap((l) => Object.keys(l.ios ?? {})),
+    ];
+    expect(keys.filter((k) => /Microphone|PhotoLibrary|UIBackgroundModes/.test(k))).toEqual([]);
+    expect(Object.keys(locales).sort()).toEqual(['da', 'en']);
+  });
+
+  it('asks Android for the camera permission only', () => {
+    expect(cfg.android?.permissions).toEqual(['android.permission.CAMERA']);
   });
 
   it('has no camera or notification plugin', () => {

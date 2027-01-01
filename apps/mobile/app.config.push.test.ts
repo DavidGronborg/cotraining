@@ -1,5 +1,5 @@
-// Push in the app config (COTRAINING_PUSH; WP7, slice wp7-push-client). app.config.test.ts's D6 block is left as it
-// is and stays green: without the flag there is no notification plugin, no `aps-environment` and no `extra.push`, and
+// Push in the app config (COTRAINING_PUSH; WP7, slice wp7-push-client). app.config.test.ts's capability block (D6, camera
+// since W16b) stays green: without the flag there is no notification plugin, no `aps-environment` and no `extra.push`, and
 // the plugin Expo's prebuild auto-applies for the installed package is marked as run, so it writes nothing. With the
 // flag the plugin is listed, with the entitlement mode of the build profile. Synthetic identifiers only.
 import type { ExpoConfig } from 'expo/config';
@@ -71,10 +71,11 @@ describe('push on (COTRAINING_PUSH=on)', () => {
     expect((withNotifications(cfg, props) as WithMods).mods?.ios?.entitlements).toBeDefined();
   });
 
-  it('declares no camera, microphone or photo permission with it', () => {
+  it('declares the camera (W16b) and no microphone or photo permission with it', () => {
     const cfg = buildConfig({ ...ids, COTRAINING_PUSH: 'on' }, base);
     const keys = Object.keys(cfg.ios?.infoPlist ?? {});
-    expect(keys.filter((k) => /Camera|Microphone|PhotoLibrary/.test(k))).toEqual([]);
+    expect(keys.filter((k) => /Camera|Microphone|PhotoLibrary/.test(k))).toEqual(['NSCameraUsageDescription']);
+    expect(cfg.android?.permissions).toEqual(['android.permission.CAMERA']);
     const names = (cfg.plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
     expect(names).not.toContain('expo-camera');
   });
