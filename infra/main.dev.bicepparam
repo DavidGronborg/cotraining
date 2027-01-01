@@ -55,7 +55,7 @@ param devSigninPassphraseSecretName = 'dev-signin-passphrase'
 // optionally create the vault secret expo-access-token and set expoAccessTokenSecretName to that name, then
 // set pushSender to expo and deploy. Only David's own devices and the synthetic testers until C1 to C4 close.
 // infra/verify.mjs refuses a token name while pushSender is off.
-param pushSender = 'off'
+param pushSender = 'expo'
 param expoAccessTokenSecretName = ''
 
 // Spike S-2 (docs/spikes/S-2.md): stays off here; the runbook switches it on the running app, never in this
