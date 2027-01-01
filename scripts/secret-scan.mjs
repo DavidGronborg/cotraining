@@ -95,6 +95,13 @@ export const ALLOWLIST = [
     reason:
       'An environment variable name assigned to its constant, quoted in the wp7-expo-push-sender plan (services/api/cotraining/adapters/push/config.py), not a credential; W14c, allowlisted in W15e (wp1-signin-live-r1)',
   },
+  {
+    kind: 'value',
+    match: 'token":"<synthetic>"',
+    rules: ['generic-assignment'],
+    reason:
+      'A synthetic placeholder in the first-frame auth shape, quoted in the wp4-mobile-live-client plan (apps/mobile features/live), not a credential; W16b, allowlisted in Scenelys S1',
+  },
 ];
 
 const BINARY_PROBE = 8000;
